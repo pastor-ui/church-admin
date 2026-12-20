@@ -91,6 +91,7 @@ export function MemberFormModal({
 }: MemberFormModalProps) {
   const tx = useLabelText();
   const { settings } = useChurchStore();
+  const newcomerTeamName = cellGroups.find((g) => isNewcomerTeamGroup(g))?.name;
   const firstRegularGroupId =
     cellGroups.find((g) => !isNewcomerTeamGroup(g))?.id ??
     cellGroups[0]?.id ??
@@ -838,7 +839,7 @@ export function MemberFormModal({
               </div>
             )}
 
-            {/* 소속 목장 (출석 · 장결자 — 전용 '새가족팀' 포함) */}
+            {/* 소속 목장 (출석 · 장결자 — 새가족 전용 목장 포함) */}
             {(status === "출석" || status === "장결자") && !isClergyRole(role, settings) && (
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
@@ -846,8 +847,8 @@ export function MemberFormModal({
                   <span className="text-slate-400 font-normal">
                     {status === "장결자"
                       ? tx("(단일 선택 · 목장 카드 맨 아래 [장결] 표시)")
-                      : cellGroups.some((g) => isNewcomerTeamGroup(g))
-                      ? "(단일 선택 · 새가족 섬김이는 '새가족팀' 선택)"
+                      : newcomerTeamName
+                      ? `(단일 선택 · 새가족 섬김이는 '${newcomerTeamName}' 선택)`
                       : "(단일 선택)"}
                   </span>
                 </label>

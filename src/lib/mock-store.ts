@@ -12,7 +12,14 @@ import React, {
 import { usePathname } from "next/navigation";
 import {
   NEWCOMER_TEAM_GROUP_ID,
+  getDefaultGroupId,
+  isHiddenGroup,
   isNewcomerTeamGroup,
+  keepHiddenAssignment,
+  listHiddenGroups,
+  markNewcomerTeam,
+  withoutHiddenGroups,
+  type HiddenGroupInfo,
   normalizeCellGroupColor,
   type CellGroup,
   type CellGroupYearSnapshot,
@@ -1345,8 +1352,9 @@ export function sortCellGroupsForDisplay(groups: CellGroup[]): CellGroup[] {
 /** `주일헌금` → `주정헌금` 명칭 변경 — 과거 기록·휴지통 표기도 불러올 때 같은 이름으로 */
 const LEGACY_SUNDAY_OFFERING_NAME = "주일헌금";
 const RENAMED_SUNDAY_OFFERING_NAME = "주정헌금";
-function renameLegacySundayOffering(name: string): string {
-  return typeof name === "string" && name.trim() === LEGACY_SUNDAY_OFFERING_NAME
+/** 교회가 직접 `주일헌금`이라는 이름을 정했으면(keepSundayOfferingName) 되돌리지 않음 */
+function renameLegacySundayOffering(name: string, keep = false): string {
+  return !keep && typeof name === "string" && name.trim() === LEGACY_SUNDAY_OFFERING_NAME
     ? RENAMED_SUNDAY_OFFERING_NAME
     : name;
 }
@@ -1356,23 +1364,21 @@ export function normalizeStoreData(raw: unknown): ChurchStoreData {
   if (!raw || typeof raw !== "object") return fallback;
 
   const obj = raw as Record<string, unknown>;
-  let cellGroups: CellGroup[] = Array.isArray(obj.cellGroups)
-    ? (obj.cellGroups as CellGroup[])
-    : [...fallback.cellGroups];
+  let cellGroups: CellGroup[] = markNewcomerTeam(
+    Array.isArray(obj.cellGroups)
+      ? (obj.cellGroups as CellGroup[])
+      : [...fallback.cellGroups]
+  );
 
   // 전용 목장 '새가족팀'이 없으면 자동 보강 및 팔레트 색상 방어 정규화
-  //  - 교회 설정에서 직접 삭제한 교회(newcomerTeamRemoved)는 다시 만들지 않음
+  //  - 예전 버전에서 직접 삭제한 교회(newcomerTeamRemoved)는 다시 만들지 않음 (설정의 [새가족팀 복원]으로 되살림)
   const newcomerTeamRemoved =
     (obj.settings as Partial<ChurchSettings> | null | undefined)
       ?.newcomerTeamRemoved === true;
   if (!newcomerTeamRemoved && !cellGroups.some((g) => isNewcomerTeamGroup(g))) {
     cellGroups = [{ ...INITIAL_CELL_GROUPS[0], leaderName: "미정" }, ...cellGroups];
   }
-  cellGroups = cellGroups.map((g) => ({
-    ...g,
-    color: normalizeCellGroupColor(g.color),
-    ...(isNewcomerTeamGroup(g) ? { isNewcomerTeam: true } : {}),
-  }));
+  cellGroups = cellGroups.map((g) => ({ ...g, color: normalizeCellGroupColor(g.color) }));
   cellGroups = sortCellGroupsForDisplay(cellGroups);
 
   // 사역팀에서 중복 '새가족팀' 제거
@@ -1662,7 +1668,8 @@ export function normalizeStoreData(raw: unknown): ChurchStoreData {
   const hasJujeongCat = migratedCats.offeringCategories.some(
     (c) => c.name.trim() === RENAMED_SUNDAY_OFFERING_NAME
   );
-  const normalizedOfferingCats = hasJujeongCat
+  const keepSundayName = rawSettings.keepSundayOfferingName === true;
+  const normalizedOfferingCats = hasJujeongCat || keepSundayName
     ? migratedCats.offeringCategories
     : migratedCats.offeringCategories.map((c) =>
         c.name.trim() === LEGACY_SUNDAY_OFFERING_NAME
@@ -1796,7 +1803,7 @@ export function normalizeStoreData(raw: unknown): ChurchStoreData {
   ).map((o) =>
     resolveMiscIncome({
       ...o,
-      categoryName: renameLegacySundayOffering(o.categoryName),
+      categoryName: renameLegacySundayOffering(o.categoryName, keepSundayName),
       method: normalizeMethod(o.method),
       accountId: validAccountIds.has(o.accountId) ? o.accountId : mainAccountId,
     })
@@ -1810,7 +1817,7 @@ export function normalizeStoreData(raw: unknown): ChurchStoreData {
     ...d,
     record: resolveMiscIncome({
       ...d.record,
-      categoryName: renameLegacySundayOffering(d.record?.categoryName),
+      categoryName: renameLegacySundayOffering(d.record?.categoryName, keepSundayName),
       method: normalizeMethod(d.record?.method),
       accountId: validAccountIds.has(d.record?.accountId)
         ? d.record.accountId
@@ -2732,8 +2739,11 @@ export interface ChurchStoreContextValue extends ChurchStoreData {
   addCellGroup: (input: Omit<CellGroup, "id">) => void;
   reorderCellGroups: (orderedIds: string[]) => void;
   updateCellGroup: (id: string, patch: Partial<CellGroup>) => void;
+  /** 일반 목장 삭제 — 새가족 전용 목장은 지우지 않고 isHidden 으로 숨김 */
   deleteCellGroup: (id: string) => void;
-  /** 삭제했던 새가족팀을 기본값(리더 미정)으로 다시 만들기 — 이미 있으면 아무 것도 하지 않음 */
+  /** 숨긴(미운영) 새가족 전용 목장 — cellGroups 에는 들어 있지 않음 */
+  hiddenCellGroups: HiddenGroupInfo[];
+  /** 예전 버전에서 삭제한 새가족팀을 기본값(리더 미정)으로 다시 만들기 — 이미 있으면 아무 것도 하지 않음 */
   restoreNewcomerTeam: () => void;
   saveGroupYearSnapshot: (year: number) => void;
   bulkAssignCellGroups: (
@@ -2806,19 +2816,23 @@ export interface ChurchStoreContextValue extends ChurchStoreData {
    * 지출 중분류 이름 수정 (표기 다듬기) — 분류 체계 + 지출 내역·휴지통의 항목명 + 예전 항목명을 제목으로 쓰던 고정 지출을 함께 바꿈.
    * 예산표(연도별 보관본 포함)·고정 지출 템플릿·자주 쓰는 지출은 항목 ID로 연결되어 자동으로 따라감.
    * 확인 잠금된 달의 지출은 서버 잠금과 맞춰 저장된 값은 두고, 화면에서만 새 이름으로 보임(withCurrentCategoryNames).
+   * groupName: 대분류도 함께 옮길 때 같은 이름이 있는지 확인할 대분류 (없으면 지금 대분류)
    */
   renameExpenseCategory: (
     id: string,
-    newName: string
+    newName: string,
+    groupName?: string
   ) => { ok: true; updated: number; lockedKept: number } | { ok: false; reason: string };
   deleteExpenseGroup: (groupName: string) => void;
   /**
    * 지출 중분류의 소속 대분류 변경 — 대상 대분류 맨 아래로 옮기고 지출 내역·휴지통의 대분류명을 함께 바꿈.
    * 연도별 예산·고정 지출은 항목 ID로 연결되어 그대로 따라가고, 확인 잠금된 달은 화면에서만 새 대분류로 보임.
+   * newName: 이름도 함께 바꿀 때 대상 대분류에 같은 이름이 있는지 확인할 새 이름
    */
   moveExpenseCategory: (
     id: string,
-    toGroupName: string
+    toGroupName: string,
+    newName?: string
   ) => { ok: true; updated: number; lockedKept: number } | { ok: false; reason: string };
   /**
    * 연도별 예산 저장 — 예산을 쓰는 유일한 통로. 바뀐 항목의 이전 → 변경 금액을 재정 변경 이력에 남김.
@@ -3420,10 +3434,7 @@ export function ChurchStoreProvider({
     let createdMember!: Member;
 
     setData((prev) => {
-      const defaultGroup =
-        prev.cellGroups.find((g) => !isNewcomerTeamGroup(g))?.id ??
-        prev.cellGroups[0]?.id ??
-        "";
+      const defaultGroup = getDefaultGroupId(prev.cellGroups);
       const normalized = applyStatusTransition(
         null,
         input,
@@ -3495,13 +3506,10 @@ export function ChurchStoreProvider({
     setData((prev) => {
       const current = prev.members.find((m) => m.id === id);
       if (!current) return prev;
-      const defaultGroup =
-        prev.cellGroups.find((g) => !isNewcomerTeamGroup(g))?.id ??
-        prev.cellGroups[0]?.id ??
-        "";
+      const defaultGroup = getDefaultGroupId(prev.cellGroups);
       const transitionPatch = applyStatusTransition(
         current,
-        patch,
+        keepHiddenAssignment(patch, current, prev.cellGroups),
         defaultGroup,
         prev.settings
       );
@@ -3546,10 +3554,7 @@ export function ChurchStoreProvider({
     setData((prev) => {
       const current = prev.members.find((m) => m.id === memberId);
       if (!current) return prev;
-      const firstRegular =
-        prev.cellGroups.find((g) => !isNewcomerTeamGroup(g))?.id ??
-        prev.cellGroups[0]?.id ??
-        "";
+      const firstRegular = getDefaultGroupId(prev.cellGroups);
       // 소속 목장이 지정된 장결자는 그 목장으로, 소속 목장이 없으면 미배정으로 복귀
       const restoredGroupId =
         current.previousGroupId &&
@@ -4161,41 +4166,9 @@ export function ChurchStoreProvider({
   const deleteCellGroup = useCallback((id: string) => {
     setData((prev) => {
       const target = prev.cellGroups.find((g) => g.id === id);
-      if (!target) return prev;
+      // 새가족 전용 목장은 섬김이 배정을 지키기 위해 지우지 않음 (교회 설정에서 숨김으로 전환)
+      if (!target || isNewcomerTeamGroup(target)) return prev;
       const remaining = prev.cellGroups.filter((g) => g.id !== id);
-      if (isNewcomerTeamGroup(target)) {
-        // 새가족팀: 다른 목장으로 옮기지 않고 소속만 미배정으로 비움 (성도 상태·출석·지난 기록은 그대로)
-        const undo = prev.settings.groupPlanUndo;
-        return {
-          ...prev,
-          cellGroups: remaining,
-          members: prev.members.map((m) => {
-            const inGroup = m.cellGroupId === id;
-            const hadGroup = m.previousGroupId === id && m.status !== "소천";
-            if (!inGroup && !hadGroup) return m;
-            return {
-              ...m,
-              ...(inGroup ? { cellGroupId: "" } : {}),
-              ...(hadGroup ? { previousGroupId: undefined } : {}),
-            };
-          }),
-          settings: {
-            ...prev.settings,
-            newcomerTeamRemoved: !remaining.some((g) => isNewcomerTeamGroup(g)),
-            // [직전 편성 되돌리기]가 없어진 새가족팀으로 되돌리지 않도록 정리
-            ...(undo
-              ? {
-                  groupPlanUndo: {
-                    ...undo,
-                    assignments: Object.fromEntries(
-                      Object.entries(undo.assignments).filter(([, gid]) => gid !== id)
-                    ),
-                  },
-                }
-              : {}),
-          },
-        };
-      }
       const fallbackId =
         remaining.find((g) => !isNewcomerTeamGroup(g))?.id ??
         remaining[0]?.id ??
@@ -4226,7 +4199,8 @@ export function ChurchStoreProvider({
   const saveGroupYearSnapshot = useCallback((year: number) => {
     const today = getTodayISO();
     setData((prev) => {
-      const entries = prev.cellGroups.map((cg) => {
+      const activeGroups = prev.cellGroups.filter((g) => !isHiddenGroup(g));
+      const entries = activeGroups.map((cg) => {
         const groupMembers = prev.members.filter(
           (m) => m.status === "출석" && m.cellGroupId === cg.id
         );
@@ -4256,7 +4230,7 @@ export function ChurchStoreProvider({
       // 각 성도의 개인 목장 이력에도 해당 연도 기록 자동 반영
       const nextMembers = prev.members.map((m) => {
         if (m.status !== "출석" || !m.cellGroupId) return m;
-        const cg = prev.cellGroups.find((g) => g.id === m.cellGroupId);
+        const cg = activeGroups.find((g) => g.id === m.cellGroupId);
         if (!cg) return m;
         const existingHistory = (m.groupHistory ?? []).filter(
           (h) => h.year !== year
@@ -4533,6 +4507,9 @@ export function ChurchStoreProvider({
         ...prev,
         settings: {
           ...prev.settings,
+          ...(item.name.trim() === LEGACY_SUNDAY_OFFERING_NAME
+            ? { keepSundayOfferingName: true }
+            : {}),
           offeringCategories: [
             ...prev.settings.offeringCategories,
             { ...item, id: `off-${Date.now()}` },
@@ -4599,6 +4576,7 @@ export function ChurchStoreProvider({
         ...prev,
         settings: {
           ...prev.settings,
+          ...(next === LEGACY_SUNDAY_OFFERING_NAME ? { keepSundayOfferingName: true } : {}),
           offeringCategories: prev.settings.offeringCategories.map((c) =>
             c.id === id ? { ...c, name: next } : c
           ),
@@ -4734,7 +4712,8 @@ export function ChurchStoreProvider({
   const renameExpenseCategory = useCallback(
     (
       id: string,
-      newName: string
+      newName: string,
+      groupName?: string
     ): { ok: true; updated: number; lockedKept: number } | { ok: false; reason: string } => {
       const next = newName.trim().replace(/\s+/g, " ");
       const cur = dataRef.current;
@@ -4742,16 +4721,17 @@ export function ChurchStoreProvider({
       if (!target) return { ok: false, reason: "항목을 찾을 수 없습니다." };
       if (!next) return { ok: false, reason: "항목 이름을 입력해 주세요." };
       if (next === target.name) return { ok: true, updated: 0, lockedKept: 0 };
+      const checkGroup = groupName ?? target.groupName;
       const dup = cur.settings.expenseCategories.some(
         (c) =>
           c.id !== id &&
-          c.groupName === target.groupName &&
+          c.groupName === checkGroup &&
           c.name.trim().toLowerCase() === next.toLowerCase()
       );
       if (dup) {
         return {
           ok: false,
-          reason: `'${target.groupName}' 대분류에 같은 이름의 중분류가 이미 있습니다.`,
+          reason: `'${checkGroup}' 대분류에 같은 이름의 중분류가 이미 있습니다.`,
         };
       }
       let updated = 0;
@@ -4809,7 +4789,8 @@ export function ChurchStoreProvider({
   const moveExpenseCategory = useCallback(
     (
       id: string,
-      toGroupName: string
+      toGroupName: string,
+      newName?: string
     ): { ok: true; updated: number; lockedKept: number } | { ok: false; reason: string } => {
       const cur = dataRef.current;
       const target = cur.settings.expenseCategories.find((c) => c.id === id);
@@ -4826,7 +4807,7 @@ export function ChurchStoreProvider({
         return { ok: false, reason: `'${toGroupName}' 대분류를 찾을 수 없습니다.` };
       }
       const key = (s: string) => s.replace(/\s+/g, "").toLowerCase();
-      const dup = siblings.find((c) => key(c.name) === key(target.name));
+      const dup = siblings.find((c) => key(c.name) === key(newName ?? target.name));
       if (dup) {
         return {
           ok: false,
@@ -6714,10 +6695,13 @@ export function ChurchStoreProvider({
     ]
   );
   // 화면용 데이터: 거래의 항목명은 항목 ID 기준 현재 이름으로 (저장·동기화는 원본 data 그대로)
+  //  숨긴(미운영) 새가족 전용 목장은 여기서 빼므로 모든 화면에서 한 번에 숨겨짐
+  const accessData = useMemo(() => applyAccessView(data, access), [data, access]);
   const viewData = useMemo(
-    () => withCurrentCategoryNames(applyAccessView(data, access)),
-    [data, access]
+    () => withCurrentCategoryNames(withoutHiddenGroups(accessData)),
+    [accessData]
   );
+  const hiddenCellGroups = useMemo(() => listHiddenGroups(accessData), [accessData]);
 
   const cloud = useMemo<CloudStatusInfo>(
     () => ({
@@ -6741,6 +6725,7 @@ export function ChurchStoreProvider({
   const value = useMemo<ChurchStoreContextValue>(
     () => ({
       ...viewData,
+      hiddenCellGroups,
       isHydrated,
       dataMode: DATA_MODE,
       access,
@@ -6852,6 +6837,7 @@ export function ChurchStoreProvider({
     }),
     [
       viewData,
+      hiddenCellGroups,
       isHydrated,
       access,
       cloud,

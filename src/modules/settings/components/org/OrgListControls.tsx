@@ -5,20 +5,25 @@ import { ArrowUpDown, Check, Pencil, Trash2 } from "lucide-react";
 import { MoveButtons } from "../FinanceItemControls";
 
 /**
- * 목장 · 직분 · 사역팀 · 과정 서브 탭의 공통 화면 요소
+ * 교회 설정 목록의 공통 화면 요소 (목장 · 직분 · 사역팀 · 과정 · 헌금 · 기타수입 · 지출 항목)
  *  - 평소: 1줄 요약 + [수정] / [↑↓ 순서 변경]을 켰을 때만 ▲▼
+ *  - 버튼과 오른쪽 칸의 크기를 고정해 순서 변경을 켜고 꺼도 화면이 움직이지 않음
  *  - [수정]을 누르면 그 줄이 편집 패널로 바뀌고, 삭제는 패널 안에서만 가능
  */
 
 export const FIELD_CLASS =
   "rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 disabled:bg-slate-100 disabled:text-slate-500";
 
+/** 카드 위쪽 도구 버튼의 공통 크기 (높이·테두리 두께가 같아야 줄이 흔들리지 않음) */
+export const TOOL_CLASS =
+  "inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl border text-xs font-semibold whitespace-nowrap transition-colors disabled:opacity-45";
+
 /** 한 번에 한 줄만 편집, 순서 변경 중에는 편집 닫기, 방금 옮긴 줄 강조 */
-export function useOrgList() {
+export function useOrgList<T extends HTMLElement = HTMLUListElement>() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [ordering, setOrdering] = useState(false);
   const [moved, setMoved] = useState<{ id: string } | null>(null);
-  const listRef = useRef<HTMLUListElement>(null);
+  const listRef = useRef<T>(null);
 
   useEffect(() => {
     if (!moved) return;
@@ -57,6 +62,7 @@ export function OrgCard({
   title,
   description,
   tools,
+  stacked,
   children,
 }: {
   icon: React.ReactNode;
@@ -64,11 +70,17 @@ export function OrgCard({
   title: string;
   description: React.ReactNode;
   tools: React.ReactNode;
+  /** 좁은 카드에 도구가 여러 개일 때: 제목 아래 줄에 도구 배치 */
+  stacked?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <section className="bg-white rounded-2xl border border-slate-300 shadow-sm p-4 sm:p-5 space-y-4">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div
+        className={`flex flex-col justify-between gap-3 ${
+          stacked ? "" : "lg:flex-row lg:items-center"
+        }`}
+      >
         <div className="flex items-center gap-2.5 min-w-0">
           <div
             className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${iconClassName}`}
@@ -108,15 +120,91 @@ export function OrderToggle({
           ? "▲▼를 누르면 바로 저장됩니다 · 누르면 순서 변경을 마칩니다"
           : "목록의 순서를 바꿉니다"
       }
-      className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors disabled:opacity-45 ${
+      className={`${TOOL_CLASS} min-w-[132px] shrink-0 ${
         ordering
-          ? "bg-teal-700 text-white hover:bg-teal-800"
-          : "bg-slate-100 hover:bg-slate-200 text-slate-700"
+          ? "border-teal-700 bg-teal-700 text-white hover:bg-teal-800"
+          : "border-slate-200 bg-slate-100 hover:bg-slate-200 text-slate-700"
       }`}
     >
-      {ordering ? <Check className="w-3.5 h-3.5" /> : <ArrowUpDown className="w-3.5 h-3.5" />}
+      {ordering ? (
+        <Check className="w-3.5 h-3.5 shrink-0" />
+      ) : (
+        <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
+      )}
       {ordering ? "순서 변경 완료" : "순서 변경"}
     </button>
+  );
+}
+
+/** [숨김 항목 표시 (N)] 체크 */
+export function ShowHiddenToggle({
+  checked,
+  onChange,
+  count,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  count: number;
+}) {
+  return (
+    <label
+      className={`${TOOL_CLASS} border-slate-300 bg-white text-slate-700 cursor-pointer select-none`}
+    >
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="rounded border-slate-300 accent-teal-700"
+      />
+      숨김 항목 표시{count > 0 ? ` (${count})` : ""}
+    </label>
+  );
+}
+
+/** 요약 줄의 `[숨김]` 배지 */
+export function RowHiddenBadge() {
+  return (
+    <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-md border border-slate-300 bg-slate-200/70 text-slate-600 whitespace-nowrap">
+      숨김
+    </span>
+  );
+}
+
+/** 편집 패널의 `사용 중 / 숨김` 전환 — [저장]을 눌러야 반영 */
+export function UsageSwitch({
+  hidden,
+  onChange,
+  hiddenLabel = "숨김",
+}: {
+  hidden: boolean;
+  onChange: (hidden: boolean) => void;
+  hiddenLabel?: string;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label="사용 여부"
+      className="inline-flex p-1 rounded-xl border border-slate-300 bg-slate-100"
+    >
+      {[false, true].map((value) => (
+        <button
+          key={String(value)}
+          type="button"
+          role="radio"
+          aria-checked={hidden === value}
+          onClick={() => onChange(value)}
+          className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap ${
+            hidden === value
+              ? value
+                ? "bg-slate-600 text-white"
+                : "bg-teal-700 text-white"
+              : "text-slate-600 hover:text-slate-900"
+          }`}
+        >
+          {value ? hiddenLabel : "사용 중"}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -125,7 +213,7 @@ export function OrgList({
   emptyText,
   children,
 }: {
-  listRef: React.RefObject<HTMLUListElement | null>;
+  listRef?: React.RefObject<HTMLUListElement | null>;
   /** 목록이 비었을 때만 전달 */
   emptyText?: string | false;
   children: React.ReactNode;
@@ -140,6 +228,25 @@ export function OrgList({
   );
 }
 
+/** 줄 오른쪽 고정 칸 — [수정]·▲▼·안내 글자가 바뀌어도 줄 높이와 왼쪽 내용 폭이 그대로 */
+export function RowActionSlot({
+  wide,
+  children,
+}: {
+  wide?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={`h-8 shrink-0 flex items-center justify-end ${
+        wide ? "min-w-[120px]" : "min-w-[76px]"
+      }`}
+    >
+      {children}
+    </div>
+  );
+}
+
 /** 목록 한 줄 — 평소 요약 + [수정], 순서 변경 중 ▲▼, 편집 중 editor */
 export function OrgRow({
   id,
@@ -151,6 +258,7 @@ export function OrgRow({
   onMove,
   onEdit,
   editor,
+  faded,
   children,
 }: {
   id: string;
@@ -165,40 +273,54 @@ export function OrgRow({
   onEdit: () => void;
   /** 편집 중이면 요약 대신 보여 줄 패널 */
   editor?: React.ReactNode;
+  /** 숨긴 항목: 흐린 톤 */
+  faded?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <li
       data-move-row={id}
-      className={`first:rounded-t-xl last:rounded-b-xl ${editor ? "bg-slate-50" : "bg-white"}`}
+      className={`first:rounded-t-xl last:rounded-b-xl ${
+        editor || faded ? "bg-slate-50" : "bg-white"
+      }`}
     >
       {editor || (
         <div className="flex items-center justify-between gap-2 px-3 sm:px-4 py-2 min-h-[52px]">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">{children}</div>
-          {ordering ? (
-            fixedText ? (
-              <span className="shrink-0 text-xs font-semibold text-slate-400">{fixedText}</span>
+          <div
+            className={`flex flex-1 flex-wrap items-center gap-x-2 gap-y-1 min-w-0 ${
+              faded ? "opacity-65" : ""
+            }`}
+          >
+            {children}
+          </div>
+          <RowActionSlot>
+            {ordering ? (
+              fixedText ? (
+                <span className="h-8 inline-flex items-center text-xs font-semibold text-slate-400 whitespace-nowrap">
+                  {fixedText}
+                </span>
+              ) : (
+                <MoveButtons label={label} index={index} count={count} onMove={onMove} />
+              )
             ) : (
-              <MoveButtons label={label} index={index} count={count} onMove={onMove} />
-            )
-          ) : (
-            <button
-              type="button"
-              onClick={onEdit}
-              aria-label={`${label} 수정`}
-              className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 whitespace-nowrap hover:bg-slate-50"
-            >
-              <Pencil className="w-3.5 h-3.5 text-slate-400" />
-              수정
-            </button>
-          )}
+              <button
+                type="button"
+                onClick={onEdit}
+                aria-label={`${label} 수정`}
+                className="h-8 inline-flex items-center gap-1 px-3 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 whitespace-nowrap hover:bg-slate-50"
+              >
+                <Pencil className="w-3.5 h-3.5 text-slate-400" />
+                수정
+              </button>
+            )}
+          </RowActionSlot>
         </div>
       )}
     </li>
   );
 }
 
-/** 편집 패널 — 왼쪽 [삭제], 오른쪽 [저장] [취소] */
+/** 편집 패널 — 왼쪽 [삭제] 또는 안내, 오른쪽 [취소] [저장] */
 export function OrgEditPanel({
   label,
   onSave,
@@ -206,16 +328,20 @@ export function OrgEditPanel({
   onDelete,
   saveDisabled,
   deleteDisabledReason,
+  note,
   footer,
   children,
 }: {
   label: string;
   onSave: () => void;
   onCancel: () => void;
-  onDelete: () => void;
+  /** 없으면 [삭제] 버튼을 보여 주지 않음 */
+  onDelete?: () => void;
   saveDisabled?: boolean;
   /** 값이 있으면 삭제 버튼을 잠그고 이유를 표시 */
   deleteDisabledReason?: string | false;
+  /** 왼쪽 아래 안내 (삭제 대신 숨김으로 관리하는 이유 등) */
+  note?: React.ReactNode;
   /** 버튼 줄 아래 추가 내용 (예: 대체 직분 선택) */
   footer?: React.ReactNode;
   children: React.ReactNode;
@@ -232,20 +358,31 @@ export function OrgEditPanel({
       {children}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <button
-            type="button"
-            onClick={onDelete}
-            disabled={Boolean(deleteDisabledReason)}
-            className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-rose-200 bg-white text-xs font-semibold text-rose-700 whitespace-nowrap hover:bg-rose-50 disabled:border-slate-200 disabled:text-slate-400 disabled:hover:bg-white"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            삭제
-          </button>
-          {deleteDisabledReason && (
-            <span className="text-xs text-slate-500 break-keep">{deleteDisabledReason}</span>
+          {onDelete && (
+            <button
+              type="button"
+              onClick={onDelete}
+              disabled={Boolean(deleteDisabledReason)}
+              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-rose-200 bg-white text-xs font-semibold text-rose-700 whitespace-nowrap hover:bg-rose-50 disabled:border-slate-200 disabled:text-slate-400 disabled:hover:bg-white"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              삭제
+            </button>
+          )}
+          {(deleteDisabledReason || note) && (
+            <span className="text-xs text-slate-500 break-keep">
+              {deleteDisabledReason || note}
+            </span>
           )}
         </div>
         <div className="flex items-center gap-2 ml-auto">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-600 whitespace-nowrap hover:bg-slate-50"
+          >
+            취소
+          </button>
           <button
             type="submit"
             disabled={saveDisabled}
@@ -253,13 +390,6 @@ export function OrgEditPanel({
           >
             <Check className="w-3.5 h-3.5" />
             저장
-          </button>
-          <button
-            type="button"
-            onClick={onCancel}
-            className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-600 whitespace-nowrap hover:bg-slate-50"
-          >
-            취소
           </button>
         </div>
       </div>

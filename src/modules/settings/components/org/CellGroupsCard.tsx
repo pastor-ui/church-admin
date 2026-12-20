@@ -6,6 +6,7 @@ import { useChurchStore } from "@/lib/mock-store";
 import {
   BulkGroupAssignModal,
   CELL_GROUP_COLOR_OPTIONS,
+  DEFAULT_NEWCOMER_TEAM_NAME,
   getSafeCellGroupStyle,
   GroupColorPicker,
   GroupHistoryModal,
@@ -18,8 +19,8 @@ import {
 } from "@/modules/groups";
 import { LeaderPickerInput } from "@/modules/groups/components/LeaderPickerInput";
 import { isCellRosterMember } from "@/modules/groups/roster";
+import { fixJosa } from "@/modules/settings/church-labels";
 import { useLabelText } from "@/modules/settings/use-church-labels";
-import { ConfirmDialog } from "../ConfirmDialog";
 import { moveItem } from "../FinanceItemControls";
 import {
   Field,
@@ -29,43 +30,55 @@ import {
   OrgEditPanel,
   OrgList,
   OrgRow,
+  RowHiddenBadge,
+  TOOL_CLASS,
+  UsageSwitch,
   useOrgList,
 } from "./OrgListControls";
-
-const NEWCOMER_TEAM_NAME = "새가족팀";
 
 function getColorLabel(color: CellGroupColor) {
   const normalized = normalizeCellGroupColor(color);
   return CELL_GROUP_COLOR_OPTIONS.find((c) => c.value === normalized)?.label ?? normalized;
 }
 
-/** 목장 수정 패널 — 이름 · 리더 · 16색 · 삭제 */
+/** 목장 수정 패널 — 이름 · 리더 · 16색 · 삭제 (새가족 전용 목장은 삭제 대신 사용 중 / 숨김) */
 function GroupEditor({
   group,
   onClose,
   onDelete,
   deleteDisabledReason,
+  helperCount,
   onNotice,
 }: {
   group: CellGroup;
   onClose: () => void;
   onDelete: () => void;
   deleteDisabledReason?: string | false;
+  /** 새가족 섬김이 수 (전용 목장에서만 사용) */
+  helperCount: number;
   onNotice: (msg: string) => void;
 }) {
   const tx = useLabelText();
-  const { cellGroups, members, settings, updateCellGroup } = useChurchStore();
+  const { cellGroups, hiddenCellGroups, members, settings, updateCellGroup } = useChurchStore();
   const isNewcomerTeam = isNewcomerTeamGroup(group);
   const [name, setName] = useState(group.name);
   const [leader, setLeader] = useState(group.leaderName === "미정" ? "" : group.leaderName);
   const [leaderId, setLeaderId] = useState<string | undefined>(group.leaderId);
   const [color, setColor] = useState<CellGroupColor | null>(normalizeCellGroupColor(group.color));
+  const [hidden, setHidden] = useState(Boolean(group.isHidden));
 
   const save = () => {
     const nextName = name.trim();
     if (!nextName) return;
-    if (!isNewcomerTeam && nextName === NEWCOMER_TEAM_NAME) {
-      onNotice(`'${NEWCOMER_TEAM_NAME}'은 전용 이름이라 다른 이름을 입력해 주세요.`);
+    const others = [...hiddenCellGroups.map((h) => h.group), ...cellGroups].filter(
+      (g) => g.id !== group.id
+    );
+    if (nextName !== group.name && others.some((g) => g.name.trim() === nextName)) {
+      onNotice(`'${nextName}' 이름이 이미 있습니다. 다른 이름을 입력해 주세요.`);
+      return;
+    }
+    if (!isNewcomerTeam && nextName === DEFAULT_NEWCOMER_TEAM_NAME) {
+      onNotice(`'${DEFAULT_NEWCOMER_TEAM_NAME}'은 전용 이름이라 다른 이름을 입력해 주세요.`);
       return;
     }
     updateCellGroup(group.id, {
@@ -73,9 +86,18 @@ function GroupEditor({
       leaderName: leader.trim() || "미정",
       leaderId: leader.trim() ? leaderId : undefined,
       ...(color ? { color } : {}),
+      ...(isNewcomerTeam
+        ? { isNewcomerTeam: true, isHidden: hidden ? true : undefined }
+        : {}),
     });
     onClose();
-    onNotice(`'${nextName}' 정보를 저장했습니다.`);
+    onNotice(
+      hidden === Boolean(group.isHidden)
+        ? `'${nextName}' 정보를 저장했습니다.`
+        : hidden
+        ? `'${nextName}'${fixJosa(nextName, "을")} 숨겼습니다. 섬김이 배정은 그대로 보관됩니다.`
+        : `'${nextName}'${fixJosa(nextName, "을")} 다시 사용합니다.`
+    );
   };
 
   return (
@@ -83,20 +105,24 @@ function GroupEditor({
       label={group.name}
       onSave={save}
       onCancel={onClose}
-      onDelete={onDelete}
+      onDelete={isNewcomerTeam ? undefined : onDelete}
       saveDisabled={!name.trim()}
       deleteDisabledReason={deleteDisabledReason}
+      note={isNewcomerTeam && "운영하지 않을 때는 삭제하지 않고 숨김으로 바꿉니다."}
     >
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl">
         <Field
           label={tx("목장 이름")}
-          hint={isNewcomerTeam ? "새가족팀은 이름을 바꿀 수 없습니다." : undefined}
+          hint={
+            isNewcomerTeam
+              ? "이름을 바꿔도 섬김이 배정과 새가족 기능은 그대로 이어집니다."
+              : undefined
+          }
         >
           <input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            disabled={isNewcomerTeam}
             aria-label={tx("목장 이름")}
             className={`${FIELD_CLASS} w-full font-semibold`}
           />
@@ -117,6 +143,20 @@ function GroupEditor({
           />
         </Field>
       </div>
+      {isNewcomerTeam && (
+        <Field
+          label="운영 여부"
+          hint={
+            hidden
+              ? tx(
+                  `섬김이 ${helperCount}명의 배정은 그대로 보관됩니다. 숨긴 동안 출석 체크·교적·통계에서는 이 목장이 빠지고 섬김이는 '미배정'으로 보이며, 새가족은 출석 체크의 '새가족' 카드에 표시됩니다.`
+                )
+              : tx("출석 체크·교적·목장 편성·통계에 표시됩니다.")
+          }
+        >
+          <UsageSwitch hidden={hidden} onChange={setHidden} hiddenLabel="숨김(미운영)" />
+        </Field>
+      )}
       <Field label={tx("목장 색상")}>
         <GroupColorPicker
           value={color}
@@ -133,6 +173,7 @@ export function CellGroupsCard({ onNotice }: { onNotice: (msg: string) => void }
   const tx = useLabelText();
   const {
     cellGroups,
+    hiddenCellGroups,
     groupSnapshots,
     members,
     settings,
@@ -186,37 +227,28 @@ export function CellGroupsCard({ onNotice }: { onNotice: (msg: string) => void }
     markMoved(id);
   };
 
-  // 새가족팀: 운영하지 않는 교회는 삭제, 나중에 [새가족팀 추가]로 복원
-  const hasNewcomerTeam = cellGroups.some((g) => isNewcomerTeamGroup(g));
-  const [newcomerTeamToDelete, setNewcomerTeamToDelete] = useState<CellGroup | null>(null);
-  const newcomerHelperCount = newcomerTeamToDelete
-    ? members.filter((m) => m.status === "출석" && m.cellGroupId === newcomerTeamToDelete.id)
-        .length
-    : 0;
-  const activeNewcomerCount = members.filter(
-    (m) => m.status === "새가족" && m.newcomerStage !== "보류·중단"
-  ).length;
-  const confirmDeleteNewcomerTeam = () => {
-    if (!newcomerTeamToDelete) return;
-    deleteCellGroup(newcomerTeamToDelete.id);
-    setNewcomerTeamToDelete(null);
-    setEditingId(null);
-    onNotice("새가족팀을 삭제했습니다. 필요하면 [+ 새가족팀 추가]로 다시 만들 수 있습니다.");
-  };
+  // 새가족 전용 목장: 숨긴 상태여도 이 목록에는 흐리게 남겨 [수정]에서 다시 켤 수 있게 함
+  //  예전 버전에서 삭제해 기록이 없는 교회만 [새가족팀 복원]으로 되살림
+  const listedGroups = [...hiddenCellGroups.map((h) => h.group), ...cellGroups];
+  const newcomerTeam = listedGroups.find((g) => isNewcomerTeamGroup(g));
   const handleRestoreNewcomerTeam = () => {
     restoreNewcomerTeam();
-    onNotice(`새가족팀을 다시 추가했습니다. [수정]에서 ${tx("리더를")} 지정해 주세요.`);
+    onNotice(`새가족팀을 복원했습니다. [수정]에서 ${tx("리더를")} 지정해 주세요.`);
   };
 
   const handleAddGroup = (e: React.FormEvent) => {
     e.preventDefault();
     const name = newName.trim();
     if (!name) return;
-    if (name === NEWCOMER_TEAM_NAME) {
+    if (listedGroups.some((g) => g.name.trim() === name)) {
+      onNotice(`'${name}' 이름이 이미 있습니다. 다른 이름을 입력해 주세요.`);
+      return;
+    }
+    if (name === DEFAULT_NEWCOMER_TEAM_NAME) {
       onNotice(
-        hasNewcomerTeam
-          ? "새가족팀은 이미 있습니다."
-          : "새가족팀은 위의 [+ 새가족팀 추가] 버튼으로 만들어 주세요."
+        newcomerTeam
+          ? `새가족 전용 '${newcomerTeam.name}'${fixJosa(newcomerTeam.name, "이")} 이미 있습니다. 다른 이름을 입력해 주세요.`
+          : "새가족팀은 위의 [+ 새가족팀 복원] 버튼으로 만들어 주세요."
       );
       return;
     }
@@ -240,10 +272,6 @@ export function CellGroupsCard({ onNotice }: { onNotice: (msg: string) => void }
   };
 
   const handleDeleteGroup = (cg: CellGroup) => {
-    if (isNewcomerTeamGroup(cg)) {
-      setNewcomerTeamToDelete(cg);
-      return;
-    }
     const count = members.filter((m) => m.status === "출석" && m.cellGroupId === cg.id).length;
     const msg =
       count > 0
@@ -257,38 +285,6 @@ export function CellGroupsCard({ onNotice }: { onNotice: (msg: string) => void }
 
   return (
     <>
-      {newcomerTeamToDelete && (
-        <ConfirmDialog
-          title={`'${newcomerTeamToDelete.name}'을 삭제할까요?`}
-          confirmLabel="새가족팀 삭제"
-          tone="amber"
-          onConfirm={confirmDeleteNewcomerTeam}
-          onCancel={() => setNewcomerTeamToDelete(null)}
-        >
-          {newcomerHelperCount + activeNewcomerCount > 0 && (
-            <div className="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-3 text-amber-950 space-y-1">
-              <p className="font-bold">
-                지금 새가족 섬김이 {newcomerHelperCount}명, 진행 중인 새가족{" "}
-                {activeNewcomerCount}명이 있습니다.
-              </p>
-              {newcomerHelperCount > 0 && (
-                <p>• 섬김이는 소속만 &lsquo;미배정&rsquo;으로 바뀝니다.</p>
-              )}
-              {activeNewcomerCount > 0 && (
-                <p>
-                  • 새가족은 상태가 그대로 유지되고, 출석 체크에서 &lsquo;새가족&rsquo; 카드로
-                  계속 체크할 수 있습니다.
-                </p>
-              )}
-            </div>
-          )}
-          <p>
-            성도 정보와 지난 출석 기록은 지워지지 않습니다. 나중에 [+ 새가족팀 추가]로 다시 만들
-            수 있지만, 섬김이는 새로 배정해야 합니다.
-          </p>
-        </ConfirmDialog>
-      )}
-
       <OrgCard
         icon={<Users className="w-4 h-4" />}
         iconClassName="bg-teal-50 text-teal-700"
@@ -296,20 +292,20 @@ export function CellGroupsCard({ onNotice }: { onNotice: (msg: string) => void }
         description={tx("순서는 출석 체크·교적·목장 편성·통계에 똑같이 쓰입니다.")}
         tools={
           <>
-            {!hasNewcomerTeam && (
+            {!newcomerTeam && (
               <button
                 type="button"
                 onClick={handleRestoreNewcomerTeam}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-semibold whitespace-nowrap transition-colors"
+                className={`${TOOL_CLASS} bg-amber-50 hover:bg-amber-100 border-amber-300 text-amber-900`}
               >
                 <Plus className="w-3.5 h-3.5" />
-                새가족팀 추가
+                새가족팀 복원
               </button>
             )}
             <button
               type="button"
               onClick={() => setIsHistoryOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold whitespace-nowrap transition-colors"
+              className={`${TOOL_CLASS} border-slate-200 bg-slate-100 hover:bg-slate-200 text-slate-700`}
             >
               <History className="w-3.5 h-3.5" />
               지난 기록 ({groupSnapshots.length})
@@ -317,7 +313,7 @@ export function CellGroupsCard({ onNotice }: { onNotice: (msg: string) => void }
             <button
               type="button"
               onClick={() => setShowSnapshotBox((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-xs font-semibold whitespace-nowrap transition-colors"
+              className={`${TOOL_CLASS} border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800`}
             >
               <Camera className="w-3.5 h-3.5" />
               {tx("연도별 목장 기록 저장(스냅샷)")}
@@ -325,7 +321,7 @@ export function CellGroupsCard({ onNotice }: { onNotice: (msg: string) => void }
             <button
               type="button"
               onClick={() => setIsBulkOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold whitespace-nowrap transition-colors shadow-2xs"
+              className={`${TOOL_CLASS} border-teal-700 bg-teal-700 hover:bg-teal-800 text-white`}
             >
               <Shuffle className="w-3.5 h-3.5" />
               {tx("목장 편성")}
@@ -382,14 +378,15 @@ export function CellGroupsCard({ onNotice }: { onNotice: (msg: string) => void }
         <OrgList
           listRef={listRef}
           emptyText={
-            cellGroups.length === 0 && tx("등록된 목장이 없습니다. 아래에서 추가해 주세요.")
+            listedGroups.length === 0 && tx("등록된 목장이 없습니다. 아래에서 추가해 주세요.")
           }
         >
-          {cellGroups.map((cg) => {
+          {listedGroups.map((cg) => {
             const isNewcomerTeam = isNewcomerTeamGroup(cg);
-            const memberCount = members.filter((m) =>
-              isCellRosterMember(m, cg.id, settings)
-            ).length;
+            const hiddenInfo = hiddenCellGroups.find((h) => h.group.id === cg.id);
+            const memberCount =
+              hiddenInfo?.memberCount ??
+              members.filter((m) => isCellRosterMember(m, cg.id, settings)).length;
             return (
               <OrgRow
                 key={cg.id}
@@ -401,12 +398,14 @@ export function CellGroupsCard({ onNotice }: { onNotice: (msg: string) => void }
                 fixedText={isNewcomerTeam ? "맨 앞 고정" : undefined}
                 onMove={(to) => moveGroup(cg.id, to)}
                 onEdit={() => setEditingId(cg.id)}
+                faded={Boolean(hiddenInfo)}
                 editor={
                   editingId === cg.id && (
                     <GroupEditor
                       group={cg}
                       onClose={() => setEditingId(null)}
                       onDelete={() => handleDeleteGroup(cg)}
+                      helperCount={memberCount}
                       deleteDisabledReason={
                         !isNewcomerTeam &&
                         regularGroupIds.length <= 1 &&
@@ -422,6 +421,7 @@ export function CellGroupsCard({ onNotice }: { onNotice: (msg: string) => void }
                   className={`w-3 h-3 rounded-full shrink-0 ${getSafeCellGroupStyle(cg.color).dot}`}
                 />
                 <span className="text-sm font-bold text-slate-900">{cg.name}</span>
+                {hiddenInfo && <RowHiddenBadge />}
                 {isNewcomerTeam && (
                   <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
                     {tx("전용 목장 · 섬김이")}

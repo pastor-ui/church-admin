@@ -1,4 +1,5 @@
 import { formatPhoneDisplay } from "@/lib/phone-format";
+import { DEFAULT_NEWCOMER_TEAM_NAME, isNewcomerTeamGroup } from "@/modules/groups/newcomer-team";
 import type { CellGroup } from "@/modules/groups/types";
 import { isClergyRole } from "./roles";
 import type {
@@ -331,6 +332,12 @@ export function validateMemberCsv(
   const unknownRoles = new Map<string, number>();
 
   const groupByKey = new Map(ctx.cellGroups.map((g) => [key(g.name), g] as const));
+  // 새가족 전용 그룹 이름을 바꾼 교회도 기본 이름(새가족팀)으로 적힌 파일을 읽을 수 있게
+  const newcomerTeam = ctx.cellGroups.find((g) => isNewcomerTeamGroup(g));
+  const defaultNewcomerKey = key(DEFAULT_NEWCOMER_TEAM_NAME);
+  if (newcomerTeam && !groupByKey.has(defaultNewcomerKey)) {
+    groupByKey.set(defaultNewcomerKey, newcomerTeam);
+  }
   const teamByKey = new Map(ctx.ministryTeams.map((t) => [key(t.name), t] as const));
   const roleNames = new Set(ctx.roleNames);
 

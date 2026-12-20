@@ -54,11 +54,12 @@ export function EmergencyDirectoryPanel({
           (m) => m.status === "새가족" && m.newcomerStage !== "보류·중단"
         )
         .sort((a, b) => a.name.localeCompare(b.name, "ko"));
+      const newcomerTeam = cellGroups.find((g) => isNewcomerTeamGroup(g));
       if (newcomers.length > 0) {
         groups.push({
           id: "dir-newcomers",
           name: "새가족 (진행중)",
-          leaderName: cellGroups.some((g) => isNewcomerTeamGroup(g)) ? "새가족팀 섬김" : "",
+          leaderName: newcomerTeam ? `${newcomerTeam.name} 섬김` : "",
           color: "emerald",
           members: newcomers,
         });

@@ -538,6 +538,8 @@ export function MembersView() {
     </button>
   );
 
+  const newcomerTeamName = cellGroups.find((g) => isNewcomerTeamGroup(g))?.name;
+
   const handleSaveMember = (
     payload: MemberUpsertPayload,
     editingId?: string
@@ -562,7 +564,7 @@ export function MembersView() {
               {absenteeMembers.length}명) · 해외·기타 {overseasMembers.length}명 ·
               새가족 {newcomerMembers.length}명 · 보관함 {totalArchiveCount}{tx("명 · 목장")}{" "}
               {cellGroups.length}개
-              {cellGroups.some((g) => isNewcomerTeamGroup(g)) ? "(새가족팀 포함)" : ""}
+              {newcomerTeamName ? `(${newcomerTeamName} 포함)` : ""}
             </>
           }
         />

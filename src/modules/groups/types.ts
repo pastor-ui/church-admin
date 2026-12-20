@@ -24,7 +24,9 @@ export interface CellGroup {
   leaderId?: string;
   color: CellGroupColor;
   description?: string;
-  isNewcomerTeam?: boolean; // 새가족팀 전용 목장 여부
+  isNewcomerTeam?: boolean; // 새가족 전용 목장 여부 (이름을 바꿔도 이 표시로 구분)
+  /** 새가족 전용 목장을 운영하지 않음 — 그룹 정보와 섬김이 배정은 보관하고 화면에서만 숨김 */
+  isHidden?: boolean;
   /** 표시 순서 (교회 설정 > 목장 관리 ▲▼) — 클라우드는 id순으로 불러오므로 이 값으로 정렬 */
   sortOrder?: number;
 }

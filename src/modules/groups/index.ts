@@ -1,3 +1,4 @@
+import { isNewcomerTeamGroup } from "./newcomer-team";
 import type { CellGroup, CellGroupColor } from "./types";
 
 export * from "./types";
@@ -6,18 +7,7 @@ export { BulkGroupAssignModal } from "./components/BulkGroupAssignModal";
 export { GroupHistoryModal } from "./components/GroupHistoryModal";
 export { GroupColorPicker } from "./components/GroupColorPicker";
 
-export const NEWCOMER_TEAM_GROUP_ID = "cg-newcomer-team";
-
-export function isNewcomerTeamGroup(
-  group: Pick<CellGroup, "id" | "name" | "isNewcomerTeam"> | undefined | null
-): boolean {
-  if (!group) return false;
-  return Boolean(
-    group.isNewcomerTeam ||
-      group.id === NEWCOMER_TEAM_GROUP_ID ||
-      group.name.trim() === "새가족팀"
-  );
-}
+export * from "./newcomer-team";
 
 /**
  * 16색 원형 컬러 팔레트 (교회 설정, 출석 체크, 교적, 대시보드 목장별 그래프 공통 사용)

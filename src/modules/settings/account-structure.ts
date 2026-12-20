@@ -273,8 +273,13 @@ export function pickSeasonalForDate<
   );
   if (inMonth.length === 0) return null;
   if (month === 12 && inMonth.length > 1) {
-    const christmas = inMonth.find((c) => compact(c.name).includes("성탄"));
-    const newYear = inMonth.find((c) => compact(c.name).includes("송구영신"));
+    // 기본 절기는 ID로 먼저 찾음 → 이름을 바꿔도 날짜별 자동 선택 유지
+    const christmas = inMonth.find(
+      (c) => c.id === "off-christmas" || compact(c.name).includes("성탄")
+    );
+    const newYear = inMonth.find(
+      (c) => c.id === "off-newyear" || compact(c.name).includes("송구영신")
+    );
     if (christmas && newYear) return day >= 26 ? newYear : christmas;
   }
   return inMonth[0];

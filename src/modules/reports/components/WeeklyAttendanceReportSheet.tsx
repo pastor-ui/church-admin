@@ -25,6 +25,7 @@ import {
   useChurchStore,
 } from "@/lib/mock-store";
 import { DateBadgePicker } from "@/components/DateBadgePicker";
+import { fixJosa } from "@/modules/settings/church-labels";
 import { getSafeCellGroupStyle, isNewcomerTeamGroup } from "@/modules/groups";
 import { useLabelText, useServiceOptions } from "@/modules/settings/use-church-labels";
 
@@ -204,6 +205,8 @@ export const WeeklyAttendanceReportSheet = forwardRef<
     settings,
     tx,
   ]);
+
+  const newcomerTeamName = data.groupRows.find((r) => r.isNewcomerTeam)?.group.name;
 
   // 오후예배 없음(휴회)은 기록 누락(0명 · 기록 없음)과 구분해 표시
   const afternoonOff = data.afternoonSummary.mode === "off";
@@ -453,7 +456,7 @@ export const WeeklyAttendanceReportSheet = forwardRef<
                 {tx("목장별 주일 오전 출석 현황 (")}{formatDotDate(sundayDate)})
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                {data.groupRows.some((r) => r.isNewcomerTeam) ? "새가족팀과 " : ""}
+                {newcomerTeamName ? `${newcomerTeamName}${fixJosa(newcomerTeamName, "과")} ` : ""}
                 {tx("각 목장별 출석 인원, 출석률, 출석·결석 명단을 한눈에 확인합니다.")}
               </p>
             </div>
