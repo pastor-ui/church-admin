@@ -185,7 +185,6 @@ function GroupLabelCard({ canEdit }: { canEdit: boolean }) {
       )}
 
       <p className="rounded-xl bg-teal-50/60 border border-teal-200/80 px-3.5 py-2.5 text-xs text-slate-700 break-keep">
-        <span className="font-bold text-teal-800 mr-1.5">화면 미리보기</span>
         {preview("내 목장 · 목장별 출석 · 목장 리더 보고 · 목원 명단 · 목장을 선택해 주세요")}
       </p>
       {!canEdit && (
@@ -209,7 +208,7 @@ function ServiceOperationCard({ canEdit }: { canEdit: boolean }) {
     <section className="bg-white rounded-2xl border border-slate-300 shadow-sm p-5 sm:p-6 space-y-4">
       <CardHeader
         icon={<BookOpenCheck className="w-5 h-5" />}
-        title="보조 예배 · 양육 과정 운영"
+        title="오후예배 · 양육 과정 운영"
       >
         결석 주의와 대표 출석률은 어떤 설정에서도 항상 <strong>주일 오전예배</strong> 기준입니다.
       </CardHeader>
@@ -217,15 +216,15 @@ function ServiceOperationCard({ canEdit }: { canEdit: boolean }) {
       <div className="rounded-xl border border-slate-200 p-4 space-y-3.5">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">보조 예배 사용</h3>
+            <h3 className="text-sm font-bold text-slate-900">오후예배 사용</h3>
             <p className="text-xs text-slate-500 mt-0.5 break-keep">
-              끄면 출석 탭, 홈 카드와 그래프, 보고서에서 보조 예배를 숨깁니다. 지금까지의 기록은
+              끄면 출석 탭, 홈 카드와 그래프, 보고서에서 오후예배를 숨깁니다. 지금까지의 기록은
               지워지지 않고, 다시 켜면 그대로 보입니다.
             </p>
           </div>
           <Switch
             checked={enabled}
-            label="보조 예배 사용"
+            label="오후예배 사용"
             disabled={!canEdit}
             onChange={(next) => updateSettings({ secondaryServiceEnabled: next })}
           />
@@ -233,7 +232,7 @@ function ServiceOperationCard({ canEdit }: { canEdit: boolean }) {
         {enabled && (
           <div className="pt-3.5 border-t border-slate-200 space-y-2">
             <label className="block text-xs font-semibold text-slate-700" htmlFor="service-name">
-              보조 예배 이름
+              오후예배 이름
             </label>
             <div className="flex flex-col sm:flex-row gap-2">
               <input
@@ -280,7 +279,7 @@ function ServiceOperationCard({ canEdit }: { canEdit: boolean }) {
       <div className="rounded-xl border border-slate-200 p-4 space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">보조 예배와 양육 과정 분리 운영</h3>
+            <h3 className="text-sm font-bold text-slate-900">오후예배와 양육 과정 분리 운영</h3>
             <p className="text-xs text-slate-500 mt-0.5 break-keep">
               {separate
                 ? "출석 체크에 양육 과정 탭이 따로 생깁니다. 주일뿐 아니라 수·목·토 등 평일 날짜도 골라 성경공부·제자훈련 출석부로 쓸 수 있습니다."
@@ -289,7 +288,7 @@ function ServiceOperationCard({ canEdit }: { canEdit: boolean }) {
           </div>
           <Switch
             checked={separate}
-            label="보조 예배와 양육 과정 분리 운영"
+            label="오후예배와 양육 과정 분리 운영"
             disabled={!canEdit}
             onChange={(next) => updateSettings({ separateProgramAttendance: next })}
           />
@@ -298,9 +297,9 @@ function ServiceOperationCard({ canEdit }: { canEdit: boolean }) {
           <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" />
           <span>
             {!enabled && !separate
-              ? "보조 예배를 끈 상태에서 양육 과정 출석을 체크하려면 분리 운영을 켜 주세요."
+              ? "오후예배를 끈 상태에서 양육 과정 출석을 체크하려면 분리 운영을 켜 주세요."
               : !enabled
-              ? "보조 예배를 꺼도 양육 과정 출석과 도장은 양육 과정 탭에서 계속 기록할 수 있습니다."
+              ? "오후예배를 꺼도 양육 과정 출석과 도장은 양육 과정 탭에서 계속 기록할 수 있습니다."
               : `통합으로 기록한 지난 출석과 도장은 바꿔도 그대로 남습니다. 분리 운영에서 새로 찍는 과정 출석은 ${savedName}${fixJosa(savedName, "과")} 별개로 집계됩니다.`}
           </span>
         </p>
