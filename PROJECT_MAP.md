@@ -60,6 +60,8 @@ church-admin/
 | `src/modules/auth/components/LoginScreen.tsx` | 로그인 · 사용 신청 · 승인 대기 화면 |
 | `src/modules/auth/permissions.ts` | 역할별 메뉴 · 쓰기 범위 |
 | `src/modules/settings/account-structure.ts` | 기본 수입 · 지출 계정 |
+| `src/modules/settings/components/OrgAndProgramsTab.tsx` | 소그룹 · 직분 · 사역팀 · 과정 설정의 서브 탭 4개 |
+| `src/modules/settings/components/org/` | 서브 탭별 화면(`CellGroupsCard` · `MemberRolesCard` · `MinistryTeamsCard` · `ProgramsCard`)과 공통 줄·수정 패널·순서 변경(`OrgListControls`) |
 | `src/modules/settings/church-labels.ts` | 소그룹 · 보조 예배 호칭 |
 | `src/modules/finance/opening-balance.ts` | 이월금 · 운영 잔액 계산 |
 | `src/modules/receipts/receipt-content.ts` | 기부금 영수증 집계 |

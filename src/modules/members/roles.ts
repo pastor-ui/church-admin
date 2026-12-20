@@ -1,8 +1,8 @@
 /**
  * 직분 목록 · 교역자(목회자) 구분 공통 규칙
  *
- *  - 직분 목록은 교회 설정(settings.memberRoles)에 순서대로 저장되며, 교회 설정 > 목장 · 직분에서
- *    추가·삭제·순서 변경할 수 있습니다. (church_meta settings JSONB → SQL 패치 불필요)
+ *  - 직분 목록은 교회 설정(settings.memberRoles)에 순서대로 저장되며, 교회 설정 > 직분 관리에서
+ *    추가·수정·삭제·순서 변경할 수 있습니다. (church_meta settings JSONB → SQL 패치 불필요)
  *  - isClergy 가 켜진 직분(기본: 목사 · 사모 · 강도사 · 전도사)은 일반 목장에 배정하지 않고
  *    '목회자'로 따로 묶어 출석 체크·교적 정렬에 표시합니다.
  */
@@ -14,6 +14,11 @@ export interface MemberRoleItem {
 }
 
 export const PASTOR_FAMILY_LABEL = "목회자";
+/**
+ * 앱이 자동으로 쓰는 직분 이름 (새 성도의 기본 직분 · 새가족 정착 시 성도로 전환)
+ * — 이름을 바꾸면 새로 등록하는 성도와 어긋나므로 교회 설정에서 이름 수정만 막음
+ */
+export const FIXED_ROLE_NAMES: ReadonlySet<string> = new Set(["성도", "새가족"]);
 export const UNASSIGNED_GROUP_LABEL = "미배정";
 
 /**

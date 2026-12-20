@@ -1309,6 +1309,15 @@ function migrateStatus(rawStatus: string | undefined): MemberStatus {
  * 1단계(v1) / 2단계(v2) / 3단계(v3) 스키마 방어 정규화 및 자동 마이그레이션
  */
 
+/** 양육 과정 표시 순서: 순서를 정한 적이 없으면 받은 순서 그대로 */
+function sortPrograms(programs: Program[]): Program[] {
+  if (!programs.some((p) => typeof p.sortOrder === "number")) return programs;
+  return programs
+    .map((p, i) => ({ p, key: typeof p.sortOrder === "number" ? p.sortOrder : i }))
+    .sort((a, b) => a.key - b.key)
+    .map(({ p }) => p);
+}
+
 /**
  * 목장 표시 순서: 저장된 sortOrder 우선. 순서를 한 번도 저장하지 않은 기존 자료는
  * 새가족팀 → 이름 앞 숫자(1목장·2목장…) → 그 외(추가된 순서)로 정렬
@@ -1852,9 +1861,9 @@ export function normalizeStoreData(raw: unknown): ChurchStoreData {
     visitations: Array.isArray(obj.visitations)
       ? (obj.visitations as VisitationRecord[])
       : fallback.visitations,
-    programs: Array.isArray(obj.programs)
-      ? (obj.programs as Program[])
-      : fallback.programs,
+    programs: sortPrograms(
+      Array.isArray(obj.programs) ? (obj.programs as Program[]) : fallback.programs
+    ),
     sundayMorningAttendance: Array.isArray(obj.sundayMorningAttendance)
       ? (obj.sundayMorningAttendance as SundayMorningAttendance[])
       : fallback.sundayMorningAttendance,
@@ -2670,6 +2679,8 @@ export interface ChurchStoreContextValue extends ChurchStoreData {
   updateFamilyAddresses: (memberIds: string[], address: string) => void;
   /** 직분 일괄 변경 (직분 삭제·이름 변경 시 해당 성도들을 다른 직분으로 옮김) */
   reassignMemberRole: (fromRole: string, toRole: string) => void;
+  /** 직분 이름·교역자 구분 수정 — 이름이 바뀌면 그 직분의 성도도 새 이름으로 함께 변경 (같은 이름이 이미 있으면 무시) */
+  updateMemberRoleItem: (name: string, next: MemberRoleItem) => void;
   // Pastoral
   updatePastoralNote: (memberId: string, note: string) => void;
   addVisitation: (input: {
@@ -2752,6 +2763,8 @@ export interface ChurchStoreContextValue extends ChurchStoreData {
       >
     >
   ) => void;
+  /** 과정 순서 변경 (전체 ID 순서) — sortOrder 를 0,1,2… 로 매김 */
+  reorderPrograms: (orderedIds: string[]) => void;
   deleteProgram: (id: string) => void;
   // Settings
   updateSettings: (patch: Partial<ChurchSettings>) => void;
@@ -3675,6 +3688,39 @@ export function ChurchStoreProvider({
     [setData]
   );
 
+  const updateMemberRoleItem = useCallback((name: string, next: MemberRoleItem) => {
+    const from = name.trim();
+    const to = next.name.trim();
+    if (!from || !to) return;
+    setData((prev) => {
+      const items = getMemberRoleItems(prev.settings);
+      if (!items.some((i) => i.name === from)) return prev;
+      const renamed = from !== to;
+      if (
+        renamed &&
+        (items.some((i) => i.name === to) ||
+          prev.members.some((m) => (m.role ?? "").trim() === to))
+      ) {
+        return prev;
+      }
+      return {
+        ...prev,
+        members:
+          renamed && prev.members.some((m) => (m.role ?? "").trim() === from)
+            ? prev.members.map((m) =>
+                (m.role ?? "").trim() === from ? { ...m, role: to } : m
+              )
+            : prev.members,
+        settings: {
+          ...prev.settings,
+          memberRoles: items.map((i) =>
+            i.name === from ? (next.isClergy ? { name: to, isClergy: true } : { name: to }) : i
+          ),
+        },
+      };
+    });
+  }, []);
+
   const updateFamilyAddresses = useCallback(
     (memberIds: string[], address: string) => {
       if (memberIds.length === 0) return;
@@ -4360,7 +4406,17 @@ export function ChurchStoreProvider({
       };
       setData((prev) => ({
         ...prev,
-        programs: [...prev.programs, newProgram],
+        programs: [
+          ...prev.programs,
+          // 순서를 정해 둔 교회는 새 과정을 맨 끝에 (정한 적이 없으면 기존처럼 순서 값 없이 추가)
+          prev.programs.some((p) => typeof p.sortOrder === "number")
+            ? {
+                ...newProgram,
+                sortOrder:
+                  Math.max(...prev.programs.map((p, i) => p.sortOrder ?? i)) + 1,
+              }
+            : newProgram,
+        ],
       }));
     },
     []
@@ -4401,6 +4457,20 @@ export function ChurchStoreProvider({
     },
     []
   );
+
+  const reorderPrograms = useCallback((orderedIds: string[]) => {
+    setData((prev) => {
+      const byId = new Map(prev.programs.map((p) => [p.id, p]));
+      const picked = orderedIds
+        .map((id) => byId.get(id))
+        .filter((p): p is Program => Boolean(p));
+      const rest = prev.programs.filter((p) => !orderedIds.includes(p.id));
+      return {
+        ...prev,
+        programs: [...picked, ...rest].map((p, i) => ({ ...p, sortOrder: i })),
+      };
+    });
+  }, []);
 
   const deleteProgram = useCallback((id: string) => {
     setData((prev) => ({
@@ -6695,6 +6765,7 @@ export function ChurchStoreProvider({
       deleteManualTraining,
       updateFamilyAddresses,
       reassignMemberRole,
+      updateMemberRoleItem,
       updatePastoralNote,
       addVisitation,
       updateVisitation,
@@ -6718,6 +6789,7 @@ export function ChurchStoreProvider({
       deleteMinistryTeam,
       addProgram,
       updateProgram,
+      reorderPrograms,
       deleteProgram,
       updateSettings,
       updateSupportingDocument,
@@ -6806,6 +6878,7 @@ export function ChurchStoreProvider({
       deleteManualTraining,
       updateFamilyAddresses,
       reassignMemberRole,
+      updateMemberRoleItem,
       updatePastoralNote,
       addVisitation,
       updateVisitation,
@@ -6829,6 +6902,7 @@ export function ChurchStoreProvider({
       deleteMinistryTeam,
       addProgram,
       updateProgram,
+      reorderPrograms,
       deleteProgram,
       updateSettings,
       updateSupportingDocument,
