@@ -65,7 +65,7 @@ church-admin/
 | `src/modules/settings/components/OrgAndProgramsTab.tsx` | 소그룹 · 직분 · 사역팀 · 과정 설정의 서브 탭 4개 |
 | `src/modules/settings/components/finance/` | 헌금·기타수입·지출 항목의 한 줄 요약과 수정 패널(`IncomeItemRow` · `IncomeItemsCard` · `ExpenseItemRow`), 항목별 사용 현황(`use-item-usage`) |
 | `src/modules/groups/newcomer-team.ts` | 새가족 전용 소그룹 판별 · 숨김(미운영) 처리 |
-| `src/modules/settings/components/org/` | 서브 탭별 화면(`CellGroupsCard` · `MemberRolesCard` · `MinistryTeamsCard` · `ProgramsCard`)과 공통 줄·수정 패널·순서 변경(`OrgListControls`) |
+| `src/modules/settings/components/org/` | 서브 탭별 화면(`CellGroupsCard` · `MemberRolesCard` · `MinistryTeamsCard` · `ProgramsCard`), 소그룹 호칭 · 오후예배 운영 카드(`ChurchOperationCards`)와 공통 줄·수정 패널·순서 변경(`OrgListControls`) |
 | `src/modules/settings/church-labels.ts` | 소그룹 · 보조 예배 호칭 |
 | `src/modules/finance/opening-balance.ts` | 이월금 · 운영 잔액 계산 |
 | `src/modules/receipts/receipt-content.ts` | 기부금 영수증 집계 |

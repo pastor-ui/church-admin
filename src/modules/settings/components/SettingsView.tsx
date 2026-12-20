@@ -20,7 +20,6 @@ import { PageTitle } from "@/components/PageTitle";
 import { useChurchStore } from "@/lib/mock-store";
 import { useAuth } from "@/modules/auth/AuthProvider";
 import { useLabelText } from "@/modules/settings/use-church-labels";
-import { ChurchOperationCards } from "./ChurchOperationCards";
 
 type SettingsTabKey = "info" | "seal" | "org" | "finance" | "users" | "backup";
 
@@ -109,12 +108,7 @@ export function SettingsView() {
 
       {/* Active Tab Content */}
       <div>
-        {activeTab === "info" && (
-          <div className="space-y-5">
-            <ChurchInfoTab />
-            <ChurchOperationCards />
-          </div>
-        )}
+        {activeTab === "info" && <ChurchInfoTab />}
         {activeTab === "seal" && <SealAndDocsTab />}
         {activeTab === "org" && <OrgAndProgramsTab />}
         {activeTab === "finance" && <FinanceItemsTab />}

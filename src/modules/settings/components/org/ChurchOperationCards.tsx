@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { BookOpenCheck, Check, Info, UsersRound } from "lucide-react";
 import { useChurchStore } from "@/lib/mock-store";
-import type { GroupLabelSet } from "../types";
+import type { GroupLabelSet } from "../../types";
 import {
   createLabelText,
   DEFAULT_SECONDARY_SERVICE_NAME,
@@ -15,7 +15,7 @@ import {
   isSameGroupLabels,
   isSecondaryServiceEnabled,
   LABEL_MAX_LENGTH,
-} from "../church-labels";
+} from "../../church-labels";
 
 const SERVICE_NAME_EXAMPLES = [DEFAULT_SECONDARY_SERVICE_NAME, "주일 2부", "오후찬양예배"];
 
@@ -73,7 +73,7 @@ function CardHeader({
 }) {
   return (
     <div className="flex items-start gap-2.5">
-      <div className="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center shrink-0">
+      <div className="w-8 h-8 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center shrink-0">
         {icon}
       </div>
       <div>
@@ -84,9 +84,10 @@ function CardHeader({
   );
 }
 
-/** 소그룹 호칭 — 프리셋은 누르면 바로 저장, 직접 입력은 3칸을 채워 저장 */
-function GroupLabelCard({ canEdit }: { canEdit: boolean }) {
-  const { settings, updateSettings } = useChurchStore();
+/** 목장 관리 서브 탭 > 소그룹 호칭 — 프리셋은 누르면 바로 저장, 직접 입력은 3칸을 채워 저장 */
+export function GroupLabelCard() {
+  const { settings, updateSettings, access } = useChurchStore();
+  const canEdit = access.isAdmin;
   const saved = getGroupLabels(settings);
   const isPreset = GROUP_LABEL_PRESETS.some((p) => isSameGroupLabels(p, saved));
   const [customOpen, setCustomOpen] = useState(!isPreset);
@@ -111,8 +112,8 @@ function GroupLabelCard({ canEdit }: { canEdit: boolean }) {
   });
 
   return (
-    <section className="bg-white rounded-2xl border border-slate-300 shadow-sm p-5 sm:p-6 space-y-4">
-      <CardHeader icon={<UsersRound className="w-5 h-5" />} title="소그룹 호칭">
+    <section className="bg-white rounded-2xl border border-slate-300 shadow-sm p-4 sm:p-5 space-y-4">
+      <CardHeader icon={<UsersRound className="w-4 h-4" />} title="소그룹 호칭">
         우리 교회에서 부르는 이름을 고르면 홈, 출석 체크, 교적 관리, 통계, 권한 화면의 글자가 함께
         바뀝니다. <strong>1목장</strong>처럼 이미 지어 둔 조직 이름과 저장된 기록은 바뀌지 않습니다.
       </CardHeader>
@@ -194,9 +195,10 @@ function GroupLabelCard({ canEdit }: { canEdit: boolean }) {
   );
 }
 
-/** 보조 예배 · 양육 과정 운영 방식 */
-function ServiceOperationCard({ canEdit }: { canEdit: boolean }) {
-  const { settings, updateSettings } = useChurchStore();
+/** 오후예배 · 양육 과정 서브 탭 > 보조 예배 · 양육 과정 운영 방식 (누르면 바로 저장) */
+export function ServiceOperationCard() {
+  const { settings, updateSettings, access } = useChurchStore();
+  const canEdit = access.isAdmin;
   const enabled = isSecondaryServiceEnabled(settings);
   const separate = isProgramAttendanceSeparate(settings);
   const savedName = getSecondaryServiceName(settings);
@@ -205,9 +207,9 @@ function ServiceOperationCard({ canEdit }: { canEdit: boolean }) {
   const nextName = name.replace(/\s+/g, " ").trim();
 
   return (
-    <section className="bg-white rounded-2xl border border-slate-300 shadow-sm p-5 sm:p-6 space-y-4">
+    <section className="bg-white rounded-2xl border border-slate-300 shadow-sm p-4 sm:p-5 space-y-4">
       <CardHeader
-        icon={<BookOpenCheck className="w-5 h-5" />}
+        icon={<BookOpenCheck className="w-4 h-4" />}
         title="오후예배 · 양육 과정 운영"
       >
         결석 주의와 대표 출석률은 어떤 설정에서도 항상 <strong>주일 오전예배</strong> 기준입니다.
@@ -308,17 +310,5 @@ function ServiceOperationCard({ canEdit }: { canEdit: boolean }) {
         <p className="text-[12px] text-slate-400">담임목사만 변경할 수 있습니다.</p>
       )}
     </section>
-  );
-}
-
-/** 교회 설정 > 교회 정보 — 교회마다 다른 호칭·예배 운영 방식 (담임목사만 변경 · 누르면 바로 저장) */
-export function ChurchOperationCards() {
-  const { access } = useChurchStore();
-  const canEdit = access.isAdmin;
-  return (
-    <>
-      <GroupLabelCard canEdit={canEdit} />
-      <ServiceOperationCard canEdit={canEdit} />
-    </>
   );
 }

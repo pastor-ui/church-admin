@@ -2,8 +2,9 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2 } from "lucide-react";
-import { useLabelText, useServiceOptions } from "@/modules/settings/use-church-labels";
+import { useLabelText } from "@/modules/settings/use-church-labels";
 import { CellGroupsCard } from "./org/CellGroupsCard";
+import { GroupLabelCard, ServiceOperationCard } from "./org/ChurchOperationCards";
 import { MemberRolesCard } from "./org/MemberRolesCard";
 import { MinistryTeamsCard } from "./org/MinistryTeamsCard";
 import { ProgramsCard } from "./org/ProgramsCard";
@@ -18,8 +19,6 @@ const SUB_TABS = [
 /** 교회 설정 > 목장 · 직분 · 사역팀 · 과정 — 4개 서브 탭 (재정 · 예산 설정과 같은 모양) */
 export function OrgAndProgramsTab() {
   const tx = useLabelText();
-  const { secondaryOn, separate } = useServiceOptions();
-  const programsIntegrated = secondaryOn && !separate;
   const [activeKey, setActiveKey] = useState<(typeof SUB_TABS)[number]["key"]>("groups");
   const { Panel } = SUB_TABS.find((t) => t.key === activeKey) ?? SUB_TABS[0];
 
@@ -54,8 +53,8 @@ export function OrgAndProgramsTab() {
                   : "border-transparent text-slate-500 hover:text-slate-800"
               }`}
             >
-              {/* 과정을 따로 운영하거나 보조 예배가 없는 교회는 '양육 과정'만 표시 */}
-              {t.key === "programs" && !programsIntegrated ? "양육 과정" : tx(t.label)}
+              {/* 오후예배 사용 스위치가 이 안에 있으므로, 꺼 둔 교회에도 같은 이름으로 항상 표시 */}
+              {tx(t.label)}
             </button>
           );
         })}
@@ -71,7 +70,9 @@ export function OrgAndProgramsTab() {
         </div>
       )}
 
+      {activeKey === "programs" && <ServiceOperationCard />}
       <Panel onNotice={showNotice} />
+      {activeKey === "groups" && <GroupLabelCard />}
 
       <p className="px-1 text-xs text-slate-500 break-keep">
         {tx("여기서 바꾼 내용은 교적 관리, 출석 체크, 대시보드 목장별 그래프에 즉시 반영됩니다.")}
