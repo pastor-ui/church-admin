@@ -1,0 +1,191 @@
+# 교회 교적·재정 관리
+
+성도 교적부터 출석, 심방, 헌금, 예산, 기부금 영수증까지 한곳에서 관리하는 **무료 교회 행정 프로그램**입니다.
+우리 교회 전용 서버를 무료로 만들어 쓰기 때문에, 자료는 제작자가 아닌 **우리 교회 계정에만** 저장됩니다.
+
+코딩을 몰라도 괜찮습니다. 아래 4단계를 순서대로 따라 하시면 **약 15분**이면 설치가 끝납니다.
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fpastor-ui%2Fchurch-admin&env=NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY&envDescription=Supabase%20Project%20URL%EA%B3%BC%20anon%20%2F%20Publishable%20key%EB%A5%BC%20%EB%B6%99%EC%97%AC%EB%84%A3%EC%96%B4%20%EC%A3%BC%EC%84%B8%EC%9A%94&envLink=https%3A%2F%2Fgithub.com%2Fpastor-ui%2Fchurch-admin%23readme&project-name=church-admin&repository-name=church-admin)
+
+> 위 버튼은 **3단계**에서 누릅니다. 먼저 1단계부터 시작해 주세요.
+
+---
+
+## 무엇을 할 수 있나요?
+
+| 분야 | 주요 기능 |
+| --- | --- |
+| **교적** | 성도 카드·사진, 신앙 가계도, 새가족 과정, 전교인 명단·비상연락망 인쇄, CSV 일괄 등록 |
+| **소그룹** | 목장·구역·셀 등 우리 교회가 쓰는 이름으로 변경, 소그룹 편성, 리더 전용 간편 화면 |
+| **출석·심방** | 주일·오후 예배와 양육 과정 출석, 결석자 돌봄, 심방 기록과 목회 노트 |
+| **재정** | 빠른 헌금 입력, 지출 관리, 단식 회계, 고정 지출, 월별 결재 잠금, 변경 이력 |
+| **예산·결산** | 연간 예산 편성, 결산 보고서, 제직회·공동의회용 회의 양식 인쇄 |
+| **기부금 영수증** | 법정 서식 영수증, 직인 등록, 발급 대장, 홈택스용 CSV |
+| **권한** | 담임목사 · 열람 전용 · 재정 담당자 · 소그룹 리더 4종 분리 |
+| **기기** | PC와 스마트폰 모두 사용, 홈 화면에 앱처럼 설치(PWA) |
+
+---
+
+## 설치하기 (약 15분)
+
+준비물은 **이메일 주소**와 **GitHub 계정**입니다. GitHub 계정이 없으면 [github.com](https://github.com)에서 무료로 만들어 주세요.
+
+### ① 자료를 저장할 서버 만들기 (Supabase)
+
+1. [supabase.com](https://supabase.com)에서 무료로 가입합니다.
+2. **New project**를 누르고 아래처럼 입력합니다.
+   - **Name**: 원하는 이름 (예: `our-church`)
+   - **Database Password**: 자동 생성 후 안전한 곳에 적어 두기
+   - **Region**: **Northeast Asia (Seoul)** (목록에서 `Specific region`을 골라야 보일 수 있습니다)
+3. 프로젝트가 만들어지면 위쪽의 **Connect** 버튼을 누릅니다. 여기서 두 값을 복사해 메모장에 붙여 둡니다.
+   - **Project URL**: `https://your-project-id.supabase.co` 모양의 주소
+   - **anon / Publishable key**: 공개용 키 (`Project Settings > API Keys`에서도 볼 수 있습니다)
+
+> ⚠️ **`secret` 또는 `service_role` 키는 절대 사용하지 마세요.** 모든 자료를 열 수 있는 마스터 키입니다.
+
+4. **이메일 인증을 꺼 주세요.** `Authentication > Sign In / Providers > Email`에서 **Confirm email**을 끄고 저장합니다. (화면에 따라 `Authentication > Providers > Email`로 보입니다.)
+
+> 💡 **왜 끄나요?** Supabase가 기본으로 보내 주는 인증 메일은 보낼 수 있는 양이 매우 적고, 프로젝트 관리자가 아닌 사람에게는 도착하지 않습니다. 켜 두면 직분자들이 가입할 때 막히게 됩니다.
+> 끄더라도 두 번째 가입자부터는 담임목사가 승인하기 전까지 교회 자료를 볼 수 없습니다. 승인하기 전에 본인이 맞는지 꼭 확인해 주세요.
+> 인증을 꼭 쓰고 싶다면 외부 메일 발송 서비스(Custom SMTP)를 연결하면 됩니다.
+
+### ② 교회 장부 틀 만들기 (SQL 1번 실행)
+
+1. [`supabase/install.sql`](https://github.com/pastor-ui/church-admin/blob/main/supabase/install.sql)을 열고, 오른쪽 위의 **복사 아이콘(Copy raw file)** 을 누릅니다.
+2. Supabase 왼쪽 메뉴에서 **SQL Editor**를 열고 빈 칸에 붙여 넣습니다.
+3. **Run**을 한 번 누릅니다. 확인 창이 뜨면 실행을 계속합니다. 처음 설치할 때 정상적으로 나올 수 있는 안내입니다.
+4. 아래 결과에 **설치 완료**가 보이면 성공입니다. 실수로 두 번 실행해도 괜찮습니다.
+
+### ③ 우리 교회 접속 주소 만들기 (Vercel)
+
+1. 이 안내서 맨 위의 **Deploy with Vercel** 버튼을 누르고 GitHub 계정으로 로그인합니다.
+2. 저장소는 **Private(비공개)** 그대로 두고 만듭니다.
+3. 두 칸에 ①에서 복사한 값을 붙여 넣습니다.
+   - `NEXT_PUBLIC_SUPABASE_URL` → **Project URL**
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` → **anon / Publishable key**
+4. **Deploy**를 누르고 2~3분 기다리면 `https://church-admin-○○.vercel.app` 같은 주소가 만들어집니다.
+5. 이 주소를 Supabase의 **Authentication > URL Configuration > Site URL**에 붙여 넣고 저장합니다.
+
+### ④ 담임목사 가입하고 시작하기
+
+1. **배포가 끝나면 바로** 새 주소에 접속해 **사용 신청 (회원가입)** 을 누르고 가입합니다.
+   **맨 처음 가입한 1명이 자동으로 담임목사 권한**을 받습니다. 주소를 다른 분께 알리기 전에 먼저 가입해 주세요.
+2. **교회 설정**에서 차례대로 입력합니다.
+   - **교회 정보**: 교회 이름, 고유번호, 대표자, 주소, 소그룹 호칭(구역·목장·셀 등)
+   - **직인 · 증빙 서류**: 영수증에 찍힐 직인
+   - **목장 · 직분 · 사역팀 · 과정**: 소그룹 이름과 리더, 직분, 사역팀, 양육 과정
+   - **재정 · 예산 설정 > 고정 지출 · 통장 · 이월금**: 통장과 올해 시작 이월금
+3. **교적 관리 > CSV 일괄 등록**에서 양식을 내려받아 성도 명단을 한 번에 옮깁니다.
+4. 직분자들도 같은 주소에서 사용 신청을 하도록 안내하고, **교회 설정 > 사용자 · 권한**에서 승인합니다.
+
+> 🔒 필요한 분들이 모두 가입했다면 Supabase의 `Authentication > Sign In / Providers`에서 새 회원가입(**Allow new users to sign up**)을 꺼 두면 더 안전합니다.
+
+---
+
+## 스마트폰에 앱으로 설치하기
+
+- **갤럭시 (크롬)**: 교회 주소 접속 → 오른쪽 위 `⋮` → **홈 화면에 추가** 또는 **앱 설치**
+- **아이폰 (사파리)**: 교회 주소 접속 → 공유 버튼 → **홈 화면에 추가**
+
+## 첫 화면에 우리 교회 이름 표시하기 (선택)
+
+로그인한 뒤에는 교회 설정에 저장한 이름이 보입니다. 로그인 전 화면과 브라우저 탭에도 교회 이름을 넣고 싶다면:
+
+1. Vercel 프로젝트의 **Settings > Environment Variables**에서 `NEXT_PUBLIC_CHURCH_NAME`을 추가하고 교회 이름을 입력합니다.
+2. **Deployments**에서 최근 배포의 `⋯` → **Redeploy**를 누릅니다.
+
+---
+
+## 새 기능 업데이트 받기
+
+업데이트를 해도 성도·재정 자료는 Supabase에 따로 있으므로 그대로 유지됩니다. 그래도 업데이트 전에 **교회 설정 > 백업 · 자료**에서 백업 파일을 한 번 내려받아 두세요.
+
+**처음 한 번만: 업데이트 통로 연결하기**
+
+Deploy 버튼은 프로그램을 우리 교회 저장소로 복사하기 때문에, 그 저장소에는 `Sync fork` 버튼이 보이지 않습니다. 아래처럼 한 번만 연결해 주세요.
+
+1. [이 저장소](https://github.com/pastor-ui/church-admin) 오른쪽 위의 **Fork**를 눌러 내 GitHub에 만듭니다.
+2. Vercel 프로젝트의 **Settings > Git**에서 기존 저장소 연결을 끊고(**Disconnect**), 방금 만든 Fork 저장소를 연결합니다.
+
+Fork한 저장소는 공개되지만 프로그램 코드만 들어 있습니다. 성도 자료와 접속 키는 들어가지 않으니, 백업 파일이나 키를 저장소에 직접 올리지만 마세요.
+
+**그다음부터: 버튼 한 번**
+
+1. 내 GitHub의 Fork 저장소에서 **Sync fork > Update branch**를 누릅니다.
+2. Vercel이 자동으로 새 버전을 다시 배포합니다.
+3. 업데이트 안내에 "install.sql 다시 실행"이 적혀 있을 때만 ②단계를 한 번 더 합니다.
+
+---
+
+## 무료로 어디까지 쓸 수 있나요?
+
+출석 50~200명 규모의 중소형 교회는 **무료 플랜으로 충분히 운영**할 수 있습니다. 성도가 많은 교회이거나 사진 등 큰 파일을 많이 보관한다면 유료 플랜 전환을 권장합니다.
+
+- **Supabase 무료 플랜**: 데이터베이스 500MB (2026년 12월 확인). **일주일 동안 아무도 쓰지 않으면 자동으로 멈춥니다.** 자료는 남아 있으며 Supabase 대시보드에서 다시 켤 수 있습니다.
+- **Vercel 무료(Hobby) 플랜**: 개인·비상업 용도로 제공됩니다. 교회 상황에 맞는지 [이용 조건](https://vercel.com/docs/plans/hobby)을 확인해 주세요.
+- 한도와 가격은 바뀔 수 있습니다: [Supabase 요금](https://supabase.com/pricing) · [Vercel 요금](https://vercel.com/pricing)
+
+**백업은 꼭 해 주세요.** 매달 한 번 **교회 설정 > 백업 · 자료**에서 백업 파일을 내려받아 안전한 곳에 보관하시길 권합니다. 이 파일에는 개인정보가 들어 있으니 메신저나 공개된 곳에 올리지 마세요.
+
+---
+
+## 막힐 때 확인하세요
+
+<details>
+<summary><b>"로컬 미리보기 모드"라고 나오고 로그인 화면이 안 보여요</b></summary>
+
+Supabase 키가 연결되지 않은 상태입니다. Vercel의 **Settings > Environment Variables**에서 두 값을 확인하고 **Redeploy**를 눌러 주세요. 이 상태에서 입력한 내용은 해당 브라우저에만 저장됩니다.
+</details>
+
+<details>
+<summary><b>가입했는데 인증 메일이 오지 않아요</b></summary>
+
+①단계 4번처럼 **Confirm email**을 꺼 주세요. 이미 가입한 계정이 계속 막히면 **SQL Editor**에서 아래를 실행합니다. (이메일 주소만 바꿔 주세요.)
+
+```sql
+update auth.users set email_confirmed_at = now()
+where email = 'admin@church.org' and email_confirmed_at is null;
+```
+</details>
+
+<details>
+<summary><b>처음 가입했는데 승인 대기로 나와요 / 첫 가입 때 이메일을 잘못 적었어요</b></summary>
+
+이미 다른 계정이 먼저 가입된 경우입니다. 올바른 이메일로 다시 가입한 뒤 **SQL Editor**에서 아래를 실행하고 화면을 새로고침해 주세요. (이메일 주소만 바꿔 주세요.)
+
+```sql
+update public.profiles set role = 'pastor' where email = 'admin@church.org';
+```
+
+그다음 **교회 설정 > 사용자 · 권한**에서 잘못 만들어진 계정을 삭제합니다.
+</details>
+
+<details>
+<summary><b>"클라우드 데이터를 불러오지 못했습니다"라고 나와요</b></summary>
+
+②단계의 `install.sql`을 다시 실행해 주세요. Supabase 프로젝트가 멈춰 있다면 대시보드에서 다시 켜 주세요.
+</details>
+
+---
+
+## 사용 조건과 책임 안내
+
+### 사용 범위
+
+교회 및 비영리 목회 현장에서 무료로 자유롭게 설치·수정·사용할 수 있으나, 본 소프트웨어를 유료로 판매하거나 상업적 유료 구독 서비스(SaaS)로 전용하는 행위는 금지합니다. 자세한 내용은 [LICENSE](LICENSE)를 확인해 주세요.
+
+### 면책 조항
+
+각 교회는 자체 클라우드 계정(Supabase·Vercel) 또는 자체 환경에 데이터를 독립적으로 보관·운영하며, 성도 개인정보(주민등록번호 등) 보호, 정기 백업 관리, 세무 신고(기부금 영수증·종교인소득 등)의 적정성 확인 및 법적 책임은 프로그램을 운영하는 해당 교회에 있습니다. 제작자는 무료 배포 소프트웨어 사용 과정에서 발생하는 데이터 손실이나 세무·행정상 문제에 대해 법적 책임을 지지 않습니다.
+
+---
+
+## 개발자용 안내
+
+```bash
+npm install
+npm run dev      # http://localhost:3000
+npm run build
+```
+
+`.env.example`을 `.env.local`로 복사해 키를 입력하면 클라우드 모드로, 비워 두면 가상 자료가 들어 있는 로컬 체험 모드로 실행됩니다. 구조는 [PROJECT_MAP.md](PROJECT_MAP.md), 설계 규칙은 [PLAN.md](PLAN.md)에 있습니다.

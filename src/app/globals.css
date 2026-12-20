@@ -1,0 +1,513 @@
+@import "tailwindcss";
+
+/*
+ * 3.5-1단계 시인성 테마
+ * - 기본 글자 크기 한 단계 확대 (text-xs 14px · text-sm 15px · text-base 17px)
+ * - 여백(spacing) 약 8% 확대로 입력창·버튼·배지·표 행 높이를 시원하게
+ * - 코딩용 모노스페이스 숫자 폰트 제거 → 굵직한 고딕 산세리프 + tabular-nums
+ */
+@theme {
+  --font-sans: "Pretendard Variable", "Pretendard", "Noto Sans KR",
+    "Apple SD Gothic Neo", "Malgun Gothic", -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+  /* 숫자에 font-mono가 남아 있더라도 깨끗한 산세리프로 표시 */
+  --font-mono: "Pretendard Variable", "Pretendard", "Noto Sans KR",
+    "Apple SD Gothic Neo", "Malgun Gothic", -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+
+  --spacing: 0.27rem;
+
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.3rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.45rem;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.6rem;
+  --text-lg: 1.1875rem;
+  --text-lg--line-height: 1.7rem;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.85rem;
+  --text-2xl: 1.625rem;
+  --text-2xl--line-height: 2.1rem;
+  --text-3xl: 2rem;
+  --text-3xl--line-height: 2.4rem;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background-color: #eef2f6;
+    color: #0f172a;
+    /* 탭 전환 시 세로 스크롤바 생성/소멸로 인한 좌우 밀림(Layout Shift) 원천 차단 */
+    scrollbar-gutter: stable;
+    overflow-y: scroll;
+    /* 자릿수 세로 정렬이 유지되는 선명한 금융 앱 스타일 숫자 (0 내부 점 없음) */
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1, "zero" 0, "ss01" 0;
+  }
+
+  body {
+    background-color: #eef2f6;
+    color: #0f172a;
+    line-height: 1.55;
+  }
+
+  input,
+  select,
+  textarea,
+  button {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* 데이터 표 공통 시인성 (헤더 배경 · 굵기 · 줄 구분선 대비) */
+table thead tr {
+  background-color: #e9eef4;
+}
+
+table thead th {
+  color: #334155;
+  font-weight: 700;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+table tbody tr {
+  border-color: #e2e8f0;
+}
+
+table tbody tr:hover > td {
+  background-color: rgba(241, 245, 249, 0.75);
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* A4 Print Styles for Settlement Reports, Stipend Table & Donation Receipts */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    overflow-y: visible !important;
+    scrollbar-gutter: auto !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    font-size: 13px;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  table tbody tr:hover > td {
+    background-color: transparent;
+  }
+
+  /* When printing a single statutory donation receipt from the preview modal */
+  body.printing-receipt main > div > * {
+    visibility: hidden;
+  }
+
+  body.printing-receipt .receipt-modal-backdrop {
+    visibility: visible !important;
+    position: fixed !important;
+    inset: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    display: block !important;
+  }
+
+  body.printing-receipt .receipt-modal-shell {
+    max-width: none !important;
+    max-height: none !important;
+    height: auto !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+  }
+
+  body.printing-receipt .receipt-modal-body {
+    display: block !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  body.printing-receipt .receipt-print-sheet {
+    visibility: visible !important;
+    width: 100% !important;
+    margin: 0 !important;
+  }
+
+  /* When printing cell-group emergency contact directory from EmergencyDirectoryModal */
+  body.printing-directory main > div > * {
+    visibility: hidden;
+  }
+
+  body.printing-directory .directory-modal-backdrop {
+    visibility: visible !important;
+    position: fixed !important;
+    inset: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    display: block !important;
+  }
+
+  body.printing-directory .directory-modal-shell {
+    max-width: none !important;
+    max-height: none !important;
+    height: auto !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+  }
+
+  body.printing-directory .directory-modal-body {
+    display: block !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  body.printing-directory .directory-print-sheet {
+    visibility: visible !important;
+    width: 100% !important;
+    margin: 0 !important;
+  }
+
+  /* When printing custom all-members roster (공동의회·제직회·전교인 명부) */
+  body.printing-roster aside,
+  body.printing-roster nav {
+    display: none !important;
+  }
+
+  body.printing-roster main > div > * {
+    visibility: hidden;
+  }
+
+  body.printing-roster .roster-modal-backdrop {
+    visibility: visible !important;
+    position: absolute !important;
+    inset: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    display: block !important;
+  }
+
+  body.printing-roster .roster-modal-shell {
+    max-width: none !important;
+    max-height: none !important;
+    height: auto !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+  }
+
+  body.printing-roster .roster-modal-body {
+    display: block !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  body.printing-roster .roster-print-sheet {
+    visibility: visible !important;
+    width: 100% !important;
+    max-width: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  /* When printing single member personal registry card */
+  body.printing-member-card aside,
+  body.printing-member-card nav,
+  body.printing-member-card .member-detail-drawer-root {
+    display: none !important;
+  }
+
+  body.printing-member-card main > div > * {
+    visibility: hidden;
+  }
+
+  body.printing-member-card .member-card-modal-backdrop {
+    visibility: visible !important;
+    position: absolute !important;
+    inset: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    display: block !important;
+  }
+
+  body.printing-member-card .member-card-modal-shell {
+    max-width: none !important;
+    max-height: none !important;
+    height: auto !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+  }
+
+  body.printing-member-card .member-card-modal-body {
+    display: block !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  body.printing-member-card .member-card-print-sheet {
+    visibility: visible !important;
+    width: 100% !important;
+    max-width: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  /* 주간 재정/출석 보고서 A4 세로 1페이지 최적화 */
+  .weekly-a4-sheet {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+}
+
+/* 4-2단계: 열람 전용(장로) 화면에서 쓰기성 버튼 숨김 (ReadOnlyGuard) */
+[data-ro-hidden] {
+  display: none !important;
+}
+
+/* 4-2.14단계: 막대그래프 첫 표시·연도/탭 전환 시 자라나는 애니메이션
+   - 세로 막대는 아래에서 위로, 가로 막대는 왼쪽에서 오른쪽으로 (transform 만 사용 → 숫자·라벨 흔들림 없음)
+   - 막대마다 --bar-i 순번으로 30ms 씩 차례로 시작 */
+@keyframes bar-grow-y {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes bar-grow-x {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.bar-grow-y {
+  transform-origin: bottom center;
+  animation: bar-grow-y 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--bar-i, 0) * 30ms);
+}
+.bar-grow-x {
+  transform-origin: left center;
+  animation: bar-grow-x 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--bar-i, 0) * 30ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar-grow-y,
+  .bar-grow-x {
+    animation: none;
+  }
+}
+@media print {
+  .bar-grow-y,
+  .bar-grow-x {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+/* 4-2.16단계: 결산·예산 보고서 인쇄 — 큰 표 카드를 통째로 다음 장으로 밀지 않고
+   행 단위로만 넘기며, 페이지가 바뀌면 표 머리글(thead)을 자동 반복 */
+@media print {
+  .print-report-root section:not(.break-inside-avoid) {
+    break-inside: auto;
+    page-break-inside: auto;
+  }
+  .print-report-root thead {
+    display: table-header-group;
+  }
+  .print-report-root tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .print-report-root h2,
+  .print-report-root h3 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  .print-report-root .exec-badge-done {
+    background-color: #ecfdf5 !important;
+    color: #047857 !important;
+    border-color: #a7f3d0 !important;
+  }
+}
+
+/* 모바일(< md) 재정 보고서 표 — 글자가 한 글자씩 세로로 꺾이지 않게 가로 스크롤 + 첫 열(계정명) 고정.
+   부모 래퍼는 overflow-x-auto. 첫 열 배경은 행의 반투명 색(background-color: inherit)을 흰 바탕 위에
+   multiply로 합성해, 스크롤 시 아래 숫자가 비치지 않으면서 행 색은 그대로 보이게 합니다. (인쇄에는 적용 안 함) */
+@layer components {
+  @media screen and (max-width: 767.98px) {
+    .m-scroll-table {
+      min-width: 640px;
+      white-space: nowrap;
+    }
+    .m-scroll-table tr > :first-child {
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      background-color: inherit;
+      background-image: linear-gradient(#fff, #fff);
+      background-blend-mode: multiply;
+      box-shadow: inset -1px 0 0 rgb(226 232 240);
+    }
+  }
+}
+
+/* 4-2.40단계: 모달 인쇄(전교인 명부·비상연락망·교적 카드·영수증) 뒤에 빈 페이지가 붙던 문제
+   - 예전에는 뒤쪽 화면을 visibility: hidden 으로만 가려, 안 보이는 긴 목록이 인쇄 길이를 그대로 차지했음
+   - 인쇄할 모달이 들어 있지 않은 화면 조각은 아예 빼고(display: none), 모달은 일반 흐름으로 배치해
+     내용 길이만큼만 페이지가 만들어지게 함 */
+@media print {
+  .min-h-screen {
+    min-height: 0 !important;
+  }
+  body.printing-receipt main *:has(.receipt-modal-backdrop) > *:not(.receipt-modal-backdrop):not(:has(.receipt-modal-backdrop)),
+  body.printing-receipt main > *:not(:has(.receipt-modal-backdrop)) {
+    display: none !important;
+  }
+  body.printing-receipt .receipt-modal-backdrop {
+    position: static !important;
+    inset: auto !important;
+    padding: 0 1px !important;
+    backdrop-filter: none !important;
+  }
+  body.printing-directory main *:has(.directory-modal-backdrop) > *:not(.directory-modal-backdrop):not(:has(.directory-modal-backdrop)),
+  body.printing-directory main > *:not(:has(.directory-modal-backdrop)) {
+    display: none !important;
+  }
+  body.printing-directory .directory-modal-backdrop {
+    position: static !important;
+    inset: auto !important;
+    padding: 0 1px !important;
+    backdrop-filter: none !important;
+  }
+  body.printing-roster main *:has(.roster-modal-backdrop) > *:not(.roster-modal-backdrop):not(:has(.roster-modal-backdrop)),
+  body.printing-roster main > *:not(:has(.roster-modal-backdrop)) {
+    display: none !important;
+  }
+  body.printing-roster .roster-modal-backdrop {
+    position: static !important;
+    inset: auto !important;
+    padding: 0 1px !important;
+    backdrop-filter: none !important;
+  }
+  body.printing-member-card main *:has(.member-card-modal-backdrop) > *:not(.member-card-modal-backdrop):not(:has(.member-card-modal-backdrop)),
+  body.printing-member-card main > *:not(:has(.member-card-modal-backdrop)) {
+    display: none !important;
+  }
+  body.printing-member-card .member-card-modal-backdrop {
+    position: static !important;
+    inset: auto !important;
+    padding: 0 1px !important;
+    backdrop-filter: none !important;
+  }
+}
+
+/* 4-2.40단계: 회의용 양식(공동의회 예산안 · 제직회 전반기 결산) A4 가로 1장
+   - 치수는 mm/pt 고정 (행 높이·글자 크기는 reports/meeting-sheet.ts 가 계산해 CSS 변수로 전달)
+   - 흑백 인쇄 기준: 구분은 회색 농도·굵기·선 두께로, 색은 세 번째 칸의 옅은 하늘색만 사용 */
+.meeting-sheet-frame { position: relative; overflow: hidden; }
+.meeting-sheet-scaler { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.meeting-sheet { overflow: hidden; color: #111; background: #fff; font-size: 9pt; line-height: 1; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.meeting-sheet header { position: relative; height: 12.5mm; margin-bottom: 1.6mm; border-bottom: 0.7mm solid #111; text-align: center; }
+.meeting-sheet h1 { font-size: 19pt; line-height: 10.6mm; font-weight: 700; letter-spacing: -0.2px; }
+.meeting-sheet h1 button { position: relative; padding: 0 2mm; border-radius: 1mm; font: inherit; letter-spacing: inherit; color: inherit; white-space: nowrap; cursor: text; }
+.meeting-sheet h1 button:hover, .meeting-sheet h1 button:focus-visible { outline: 0.3mm dashed #0f766e; background: #f0fdfa; }
+.meeting-sheet h1 .ms-edit { position: absolute; left: 100%; top: 0; margin-left: 1mm; font-size: 11pt; font-weight: 400; color: #94a3b8; }
+.meeting-sheet h1 input { height: 10mm; border: 0.3mm solid #0f766e; border-radius: 1mm; background: #fff; font: inherit; letter-spacing: inherit; text-align: center; outline: none; }
+.meeting-sheet header p { position: absolute; right: 0; bottom: 1.5mm; text-align: right; font-size: 9.5pt; line-height: 1.4; }
+.meeting-sheet header p span { display: block; font-size: 8.5pt; color: #444; }
+.meeting-sheet header p b { font-weight: 700; }
+.meeting-sheet .ms-main { display: flex; justify-content: space-between; align-items: flex-start; height: var(--ms-body); }
+.meeting-sheet table { width: 100%; flex: none; table-layout: fixed; border-collapse: collapse; }
+.meeting-sheet td, .meeting-sheet th { padding: 0 0.9mm; overflow: hidden; white-space: nowrap; font-weight: 400; line-height: 1.1; vertical-align: middle; }
+.meeting-sheet td { font-size: var(--ms-name); }
+.meeting-sheet tbody tr { height: var(--ms-row); border-bottom: 0.15mm solid #b5b5b5; }
+.meeting-sheet .bar { height: 5.4mm; }
+.meeting-sheet .bar th { padding-left: 1.6mm; background: #333; color: #fff; text-align: left; font-size: 10pt; font-weight: 700; letter-spacing: 0.6mm; }
+.meeting-sheet .bar small { font-size: 8pt; }
+.meeting-sheet .cols { height: 4.8mm; border-bottom: 0.3mm solid #111; }
+.meeting-sheet thead tr.cols th { border: 0; background-color: #fff; color: #111; }
+.meeting-sheet thead tr.cols th.c2 { background-color: #eef2f8; }
+.meeting-sheet .cols th { padding-left: 0; text-align: right; font-size: 8.2pt; font-weight: 700; letter-spacing: -0.4px; }
+.meeting-sheet .cols small { margin-left: 0.2mm; font-size: 6pt; font-weight: 400; letter-spacing: -0.5px; }
+.meeting-sheet .l, .meeting-sheet .cols .l { text-align: left; letter-spacing: -0.3px; padding-left: 1.6mm; }
+.meeting-sheet td.l { text-overflow: ellipsis; padding-right: 0; }
+.meeting-sheet .ms-main > table tbody td.l { padding-left: 2.6mm; }
+.meeting-sheet .n { text-align: right; font-size: var(--ms-num); font-variant-numeric: tabular-nums; letter-spacing: -0.15px; }
+.meeting-sheet .c2 { background: #eef2f8; font-weight: 700; }
+.meeting-sheet .z { color: #888; }
+.meeting-sheet tr.brk { border-bottom: 0.3mm solid #555; }
+.meeting-sheet tr.gh { border-top: 0.3mm solid #111; border-bottom: 0.15mm solid #777; }
+.meeting-sheet tr.gh td { background: #e4e4e4; font-weight: 700; }
+.meeting-sheet .ms-main > table tbody tr.gh td.l, .meeting-sheet .ms-main > table tbody tr.tot td.l { padding-left: 1.6mm; }
+.meeting-sheet tr.gh td.c2 { background: #d5dbe5; }
+.meeting-sheet tr.gh .z { color: #555; }
+.meeting-sheet tr.gh i { margin-left: 1.4mm; font-style: normal; font-weight: 400; font-size: 0.78em; }
+.meeting-sheet tr.tot { border-top: 0.6mm solid #111; border-bottom: 0.6mm solid #111; }
+.meeting-sheet tr.tot td { font-weight: 700; }
+.meeting-sheet tr.tot td.n { font-size: var(--ms-tot); letter-spacing: -0.3px; }
+.meeting-sheet tr.tot td.l { font-size: 11pt; letter-spacing: 0.5mm; }
+.meeting-sheet .ms-note { overflow: hidden; padding: 2mm 0.5mm 0 1.6mm; font-size: calc(7.6pt * var(--ms-note)); line-height: calc(4.05mm * var(--ms-note)); }
+.meeting-sheet .ms-note > b { display: block; font-size: calc(8.6pt * var(--ms-note)); font-weight: 700; line-height: calc(5mm * var(--ms-note)); }
+.meeting-sheet .ms-note p { display: flex; letter-spacing: -0.2px; word-break: keep-all; overflow-wrap: anywhere; }
+.meeting-sheet .ms-note strong { flex: none; min-width: calc(18mm * var(--ms-note)); padding-right: 1mm; font-weight: 700; }
+.meeting-sheet footer { display: flex; justify-content: space-between; gap: 2.5mm; height: 20.4mm; margin-top: 2.4mm; }
+.meeting-sheet .ms-sum { width: 97.5mm; height: 20.4mm; border-top: 0.6mm solid #111; border-bottom: 0.6mm solid #111; }
+.meeting-sheet .ms-sum tbody tr { height: 5mm; }
+.meeting-sheet .ms-sum tbody tr.cols { height: 4.6mm; border-bottom: 0.15mm solid #b5b5b5; }
+.meeting-sheet .ms-sum tbody tr.last { border-bottom: 0; }
+.meeting-sheet .ms-sum td { font-size: 9.4pt; }
+.meeting-sheet .ms-sum td.n { font-size: var(--ms-sum); }
+.meeting-sheet .ms-sum td.l, .meeting-sheet .ms-sum .last td { font-weight: 700; }
+.meeting-sheet .ms-bal { flex: 1 1 0; min-width: 0; height: 20.4mm; border-top: 0.6mm solid #111; border-bottom: 0.6mm solid #111; }
+.meeting-sheet .ms-fund { flex: 0 0 43.5mm; }
+.meeting-sheet .ms-bal h3 { padding-left: 1.6mm; border-bottom: 0.15mm solid #b5b5b5; font-size: 8.6pt; font-weight: 700; line-height: 4.8mm; }
+.meeting-sheet .ms-bal h3 small { margin-left: 1mm; font-size: 7.4pt; font-weight: 400; }
+.meeting-sheet .eq { display: flex; align-items: center; justify-content: space-between; height: 14.2mm; padding: 0 1.5mm; }
+.meeting-sheet .eq > div { flex: 1; text-align: center; }
+.meeting-sheet .eq span { display: block; margin-bottom: 0.9mm; font-size: 8pt; line-height: 1.2; color: #333; }
+.meeting-sheet .eq b { display: block; font-size: 12.2pt; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: -0.3px; }
+.meeting-sheet .eq u { padding-top: 4mm; text-decoration: none; font-size: 12pt; color: #555; }
+.meeting-sheet .eq .fin { flex: 1.1; height: 11.8mm; padding-top: 1mm; background: #e4e4e4; }
+.meeting-sheet .eq .fin b { font-size: 13.6pt; }
+.meeting-sheet .eq .fin span { margin-bottom: 0.4mm; }
+@media print {
+  .meeting-sheet-card { padding: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  .meeting-sheet-frame { width: auto !important; height: auto !important; overflow: visible !important; }
+  .meeting-sheet-scaler { position: static !important; transform: none !important; }
+  .meeting-sheet { break-inside: avoid; page-break-inside: avoid; }
+  .meeting-sheet h1 input { border-color: transparent; }
+  .meeting-sheet h1 button { outline: none !important; background: none !important; }
+}

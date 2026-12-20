@@ -1,0 +1,80 @@
+# 프로젝트 구조 (PROJECT_MAP.md)
+
+## 1. 기술 구성
+
+- Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS v4 · `lucide-react`
+- Supabase: Auth, Postgres(RLS), Realtime. 파일 저장소(Storage)는 사용하지 않습니다.
+- PWA: `public/manifest.json`과 아이콘
+
+## 2. 폴더
+
+```text
+church-admin/
+├── README.md                설치 안내서 (비개발자용)
+├── PLAN.md                  설계 규칙
+├── LICENSE                  사용 조건 (비영리 무료)
+├── .env.example             환경변수 예시 → .env.local 로 복사
+├── supabase/
+│   └── install.sql          통합 설치 SQL (테이블·RLS·트리거·RPC·실시간)
+├── public/                  아이콘 · 웹앱 매니페스트
+└── src/
+    ├── app/                 화면 주소
+    ├── components/          공통 화면 요소
+    ├── lib/                 저장소 · 동기화 · 공통 함수
+    └── modules/             업무별 모듈
+```
+
+### 화면 (`src/app`)
+
+| 주소 | 화면 |
+| --- | --- |
+| `/` | 메인 홈 |
+| `/login` | 로그인 · 사용 신청 (로컬 모드: 권한별 미리보기) |
+| `/attendance` | 출석 체크 |
+| `/members` | 교적 관리 |
+| `/pastoral` | 심방 관리 |
+| `/attendance-reports` | 출석 통계 · 명단 출력 |
+| `/finance` | 수입 · 지출 입력 |
+| `/finance-reports` | 결산 · 예산 · 회의용 양식 |
+| `/tax-receipts` | 기부금 영수증 · 홈택스 |
+| `/settings` | 교회 설정 |
+| `/my-group` | 소그룹 리더 화면 |
+
+### 업무 모듈 (`src/modules`)
+
+`auth`(로그인·권한) · `members`(교적) · `groups`(소그룹) · `attendance`(출석) · `programs`(양육 과정) · `pastoral`(심방) · `offerings`(수입) · `expenses`(지출) · `finance`(잔액·월 잠금·변경 이력) · `reports`(보고서) · `receipts`(영수증) · `settings`(교회 설정)
+
+## 3. 핵심 파일
+
+| 파일 | 역할 |
+| --- | --- |
+| `src/lib/supabase/client.ts` | 환경변수로 클라우드/로컬 모드 결정 (`DATA_MODE`) |
+| `src/lib/supabase/cloud-sync.ts` | 앱 자료와 DB 테이블 연결 (`SYNC_TABLES`) |
+| `src/lib/supabase/use-cloud-sync.ts` | 변경분 저장 · 실시간 수신 · 저장 실패 시 임시 보관 |
+| `src/lib/supabase/restore-merge.ts` | 백업 복원 전 서버 자료와 비교 · 병합 |
+| `src/lib/mock-store.ts` | 앱 전체 상태와 기능. `INITIAL_SETTINGS`(설치 기본값), `DEMO_SETTINGS`(체험용) |
+| `src/lib/finance-seed.ts` | 기본 통장·계정과 체험용 가상 재정 자료 |
+| `src/lib/church-name.ts` | 로그인 전 교회 이름 · 브라우저 탭 제목 |
+| `src/lib/auto-backup.ts` | 기기 안 자동 시점 백업 |
+| `src/modules/auth/AuthProvider.tsx` | 로그인 · 가입 · 권한 · 미리보기 |
+| `src/modules/auth/components/LoginScreen.tsx` | 로그인 · 사용 신청 · 승인 대기 화면 |
+| `src/modules/auth/permissions.ts` | 역할별 메뉴 · 쓰기 범위 |
+| `src/modules/settings/account-structure.ts` | 기본 수입 · 지출 계정 |
+| `src/modules/settings/church-labels.ts` | 소그룹 · 보조 예배 호칭 |
+| `src/modules/finance/opening-balance.ts` | 이월금 · 운영 잔액 계산 |
+| `src/modules/receipts/receipt-content.ts` | 기부금 영수증 집계 |
+
+## 4. 지켜야 할 구조
+
+- `src/app/layout.tsx`에서 `AuthProvider`는 반드시 `ChurchStoreProvider` **바깥**에 있어야 합니다.
+- 새 자료 종류를 추가하면 `cloud-sync.ts`의 `SYNC_TABLES`와 `supabase/install.sql`의 테이블·정책·실시간 목록을 함께 고칩니다.
+- 실제 교적·재정 자료, 백업 파일, `.env.local`은 저장소에 올리지 않습니다(`.gitignore`로 제외).
+
+## 5. 실행
+
+```bash
+npm install
+npm run dev          # http://localhost:3000
+npx tsc --noEmit     # 타입 검사
+npm run build        # 배포용 빌드
+```

@@ -1,0 +1,37 @@
+교회 교적·재정 관리 시스템 사용 조건 (비영리 무료 사용)
+Church Admin — Non-Commercial License
+
+Copyright (c) 2026 pastor-ui
+
+1. 허용
+   교회 및 비영리 목회 현장에서 이 소프트웨어를 무료로 자유롭게 설치·복사·수정·사용하고,
+   같은 조건으로 다른 교회에 무료로 나눌 수 있습니다.
+
+2. 금지
+   이 소프트웨어(수정본 포함)를 유료로 판매하거나, 상업적 유료 구독 서비스(SaaS)로
+   전용하는 행위를 금지합니다.
+
+3. 조건
+   복사본이나 수정본을 나눌 때에는 이 사용 조건 전문을 함께 포함해야 합니다.
+
+4. 면책
+   각 교회는 자체 클라우드 계정(Supabase·Vercel) 또는 자체 환경에 데이터를 독립적으로
+   보관·운영하며, 성도 개인정보(주민등록번호 등) 보호, 정기 백업 관리, 세무 신고(기부금
+   영수증·종교인소득 등)의 적정성 확인 및 법적 책임은 프로그램을 운영하는 해당 교회에
+   있습니다. 제작자는 무료 배포 소프트웨어 사용 과정에서 발생하는 데이터 손실이나
+   세무·행정상 문제에 대해 법적 책임을 지지 않습니다.
+   이 소프트웨어는 어떠한 명시적·묵시적 보증 없이 "있는 그대로" 제공됩니다.
+
+5. 제3자 소프트웨어
+   이 프로그램이 사용하는 오픈소스 라이브러리(Next.js, React, Supabase 클라이언트 등)는
+   각 라이브러리의 라이선스를 따릅니다.
+
+---------------------------------------------------------------------------
+English summary (the Korean text above prevails)
+
+Churches and non-profit ministries may install, copy, modify, use and share this
+software free of charge. Selling it, or offering it (modified or not) as a paid
+commercial service (SaaS), is prohibited. Copies must include this notice. Each
+church is solely responsible for its own data, privacy, backups and tax filings.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND; THE AUTHOR IS NOT
+LIABLE FOR ANY CLAIM, DATA LOSS OR DAMAGES ARISING FROM ITS USE.

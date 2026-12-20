@@ -1,0 +1,25 @@
+# 환경변수 · 비밀키 (예시 파일만 예외)
+.env*
+!.env.example
+
+# 실제 교적·재정 자료 · 이관 파일 · 백업 (개인정보 — 절대 커밋 금지)
+migration/
+*.mdb
+*migrated*.json
+*backup*.json
+*pre-restore*.json
+*.bak
+
+# 의존성 · 빌드 결과물
+node_modules/
+.next/
+out/
+.vercel/
+*.tsbuildinfo
+next-env.d.ts
+
+# 기타
+*.log
+.DS_Store
+Thumbs.db
+.claude/
