@@ -706,6 +706,8 @@ export async function pullCloudTables(
 ): Promise<CloudPullResult | null> {
   const readable = SYNC_TABLES.filter((def) => canReadTable(def, roles));
   const wanted = new Set(tables);
+  // 새가족팀 삭제 여부는 설정에, 목장 목록은 cell_groups 에 있어 설정이 바뀌면 목장도 함께 다시 받음
+  if (wanted.has("church_meta")) wanted.add("cell_groups");
   const targets = readable.filter((def) => wanted.has(def.table));
   if (targets.length === 0) {
     return { data: base, synced: buildSyncedState(base), updatedAt: {} };

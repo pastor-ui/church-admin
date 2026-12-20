@@ -151,6 +151,8 @@ export interface ChurchSettings {
   majorExpenseNotes?: Record<string, string>;
   /** 미심방 성도 '새로 집계' 기준일 (YYYY-MM-DD). 이 날짜 이전 공백은 미심방 기간에 넣지 않음 — 심방 기록은 그대로 */
   unvisitedBaselineDate?: string;
+  /** 새가족팀을 따로 운영하지 않아 삭제함 — 없으면(기본) 새가족팀이 빠진 자료에 자동으로 채워 넣음 */
+  newcomerTeamRemoved?: boolean;
   /** 새해 목장 미리 편성 초안 (현재 출석부와 별개, 확정 시 일괄 반영) */
   groupPlanDraft?: GroupPlanDraft;
   /** 직전 목장 편성 저장 직전 상태 (되돌리기 1단계) */

@@ -41,6 +41,7 @@ import {
   isContentModified,
 } from "../receipt-content";
 import type { AggregatedReceiptDonor, ReceiptFinalContent } from "../types";
+import { SealMissingNotice } from "./ChurchInfoMissingBanner";
 import { DonorOfferingListModal } from "./DonorOfferingListModal";
 
 /** `종교단체 기부금` → [`종교단체`, `기부금`] (유형 칸 두 줄 표기 — 글자 중간이 끊기지 않게) */
@@ -82,6 +83,12 @@ export function ReceiptPreviewModal({
   const [draft, setDraft] = useState<ReceiptFinalContent | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [showOfferingList, setShowOfferingList] = useState(false);
+  // 직인: 없거나 이미지가 깨져 있으면 `(인)` 칸을 비워 출력 (발급·인쇄는 그대로 가능)
+  const [brokenSealUrl, setBrokenSealUrl] = useState<string | null>(null);
+  const sealUrl =
+    settings.sealImageDataUrl && settings.sealImageDataUrl !== brokenSealUrl
+      ? settings.sealImageDataUrl
+      : null;
   const donorKeyForDraft = donor
     ? `${donor.donorKey}|${donor.issuance?.id ?? ""}|${year}`
     : "";
@@ -283,9 +290,11 @@ export function ReceiptPreviewModal({
   const [tYear, tMonth, tDay] = today.split("-");
   const koreanHint = formatKoreanAmountHint(content.amount);
   const typeCode = donationTypeCode(content.donationType, settings.donationCode);
+  // 법정 서식 "구분(금전 또는 현물)" — 수기 현물 기부 외에는 모두 금전
+  const isInKind = isManual && content.contributionForm === "현물";
+  const inKindItem = isInKind ? content.itemDescription?.trim() ?? "" : "";
   const remarkText = [
-    isManual && content.contributionForm ? `${content.contributionForm} 기부` : "",
-    content.itemDescription?.trim() ?? "",
+    isInKind ? "" : content.itemDescription?.trim() ?? "",
     content.note?.trim() ?? "",
   ]
     .filter(Boolean)
@@ -384,6 +393,10 @@ export function ReceiptPreviewModal({
               </p>
             </div>
           </div>
+        )}
+
+        {!sealUrl && (
+          <SealMissingNotice className="bg-white border-b border-slate-200 px-5 py-2 shrink-0" />
         )}
 
         {/* Body Split: Left Statutory Form Preview / Right Email Dispatch Panel */}
@@ -507,20 +520,29 @@ export function ReceiptPreviewModal({
                 </table>
               </div>
 
-              {/* 3. 기부내용 */}
+              {/* 3. 기부금 모집처 — 단체에 직접 기부한 경우에는 적지 않음 (서식 작성방법 2) */}
+              <p className="text-xs text-slate-800">
+                <strong>③ 기부금 모집처(언론기관 등)</strong>
+                <span className="ml-2 text-slate-600">해당 없음 (단체에 직접 기부)</span>
+              </p>
+
+              {/* 4. 기부내용 */}
               <div>
                 <h3 className="text-xs font-bold text-slate-800 mb-1.5">
-                  ③ 기부내용 (기부금 유형 코드: {typeCode})
+                  ④ 기부내용 (기부금 유형 코드: {typeCode})
                 </h3>
                 <table className="w-full border-collapse border border-slate-400 text-xs">
                   <thead>
-                    <tr className="bg-slate-50 text-center font-semibold">
+                    <tr className="bg-slate-50 text-center font-semibold whitespace-nowrap">
                       <td className="border border-slate-400 px-2 py-2 w-24 whitespace-nowrap">유형</td>
                       <td className="border border-slate-400 px-2 py-2 w-14">
                         코드
                       </td>
+                      <td className="border border-slate-400 px-2 py-2 w-14">
+                        구분
+                      </td>
                       <td className="border border-slate-400 px-2 py-2">
-                        기부 기간
+                        연월일(기간)
                       </td>
                       <td className="border border-slate-400 px-2 py-2 w-16">
                         건수
@@ -538,17 +560,17 @@ export function ReceiptPreviewModal({
                             {part}
                           </span>
                         ))}
-                        {isManual && content.contributionForm === "현물" && (
-                          <span className="block font-normal whitespace-nowrap">(현물)</span>
-                        )}
                       </td>
                       <td className="border border-slate-400 px-2 py-2.5 tabular-nums font-bold">
                         {typeCode}
                       </td>
+                      <td className="border border-slate-400 px-2 py-2.5 font-semibold whitespace-nowrap">
+                        {isInKind ? "현물" : "금전"}
+                      </td>
                       <td className="border border-slate-400 px-2 py-2.5 tabular-nums whitespace-nowrap">
                         {formatPeriod(content.periodStart, content.periodEnd)}
                       </td>
-                      <td className="border border-slate-400 px-2 py-2.5 tabular-nums">
+                      <td className="border border-slate-400 px-2 py-2.5 tabular-nums whitespace-nowrap">
                         {isManual ? "1건" : `${donor.offeringCount}건`}
                       </td>
                       <td className="border border-slate-400 px-2.5 py-2.5 text-right tabular-nums font-extrabold text-sm whitespace-nowrap">
@@ -557,7 +579,7 @@ export function ReceiptPreviewModal({
                     </tr>
                     <tr className="bg-slate-50/70">
                       <td
-                        colSpan={5}
+                        colSpan={6}
                         className="border border-slate-400 px-3 py-2 text-[13px] text-slate-700"
                       >
                         <span className="font-semibold">
@@ -566,6 +588,11 @@ export function ReceiptPreviewModal({
                         <span className="font-bold text-slate-900">
                           일금 {koreanHint || `${content.amount.toLocaleString("ko-KR")}원`} 정
                         </span>
+                        {inKindItem && (
+                          <span className="block mt-0.5 text-slate-900">
+                            내용 (품명·수량·단가): {inKindItem}
+                          </span>
+                        )}
                         {remarkText && (
                           <span className="block mt-0.5 text-slate-600">
                             비고: {remarkText}
@@ -578,11 +605,26 @@ export function ReceiptPreviewModal({
               </div>
 
               {/* Legal Attestation & Church Seal */}
-              <div className="pt-4 space-y-5">
+              <div className="pt-2 space-y-4">
                 <p className="text-xs text-slate-800 leading-relaxed text-center">
-                  「소득세법」 제34조, 「조세특례제한법」 제76조·제88조의4 및
+                  「소득세법」 제34조, 「조세특례제한법」 제58조·제76조·제88조의4 및
                   「법인세법」 제24조에 따른 기부금을 위와 같이 기부하였음을
                   증명하여 주시기 바랍니다.
+                </p>
+
+                <div className="flex items-baseline justify-between gap-4 pr-2 text-slate-800">
+                  <p className="text-xs font-semibold">
+                    {tYear}년 {tMonth}월 {tDay}일
+                  </p>
+                  <p className="text-sm">
+                    신청인{" "}
+                    <span className="mx-2 font-semibold text-slate-900">{content.donorName}</span>
+                    <span className="text-xs text-slate-600">(서명 또는 인)</span>
+                  </p>
+                </div>
+
+                <p className="text-xs text-slate-800 text-center border-t border-slate-300 pt-4">
+                  위와 같이 기부금을 기부받았음을 증명합니다.
                 </p>
 
                 <p className="text-xs font-semibold text-center text-slate-800">
@@ -601,21 +643,21 @@ export function ReceiptPreviewModal({
                   </div>
 
                   {/* Church Seal Image Auto-Stamp */}
-                  <div className="min-w-16 h-16 flex items-center justify-center shrink-0">
-                    {settings.sealImageDataUrl ? (
+                  <div
+                    className={`${sealUrl ? "min-w-16 h-16" : "w-24 h-24"} flex items-center justify-center shrink-0`}
+                  >
+                    {sealUrl ? (
                       <img
-                        src={settings.sealImageDataUrl}
+                        src={sealUrl}
                         alt="교회 직인"
+                        onError={() => setBrokenSealUrl(sealUrl)}
                         className="w-16 h-16 object-contain opacity-90 mix-blend-multiply"
                       />
                     ) : (
-                      <div className="min-w-16 h-16 px-1.5 rounded-md border-2 border-dashed border-rose-400/80 bg-rose-50/40 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-rose-600 text-center leading-tight">
-                        <span className="whitespace-nowrap tracking-tight">{settings.shortName}</span>
-                        <span className="whitespace-nowrap">대표자 인</span>
-                        <span className="whitespace-nowrap text-[10px] font-normal text-rose-400 no-print">
-                          (직인 미등록)
-                        </span>
-                      </div>
+                      // 직접 날인할 자리: 실제 직인 크기(약 2.4cm)만큼 비워 두고 `(인)`만 표시
+                      <span className="w-24 h-24 flex items-center justify-center text-sm text-slate-500">
+                        (인)
+                      </span>
                     )}
                   </div>
                 </div>

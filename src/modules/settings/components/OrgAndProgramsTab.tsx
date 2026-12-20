@@ -35,6 +35,7 @@ import {
 import type { Program, ProgramLesson } from "@/modules/programs";
 import { MemberRolesCard } from "./MemberRolesCard";
 import { MinistryTeamsCard } from "./MinistryTeamsCard";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { useLabelText, useServiceOptions } from "@/modules/settings/use-church-labels";
 
 export function OrgAndProgramsTab() {
@@ -50,6 +51,7 @@ export function OrgAndProgramsTab() {
     reorderCellGroups,
     updateCellGroup,
     deleteCellGroup,
+    restoreNewcomerTeam,
     saveGroupYearSnapshot,
     addProgram,
     updateProgram,
@@ -175,8 +177,33 @@ export function OrgAndProgramsTab() {
     setEditingGroupId(null);
   };
 
+  // 새가족팀: 운영하지 않는 교회는 삭제, 나중에 [+ 새가족팀 추가]로 복원
+  const hasNewcomerTeam = cellGroups.some((g) => isNewcomerTeamGroup(g));
+  const [newcomerTeamToDelete, setNewcomerTeamToDelete] = useState<CellGroup | null>(null);
+  const newcomerHelperCount = newcomerTeamToDelete
+    ? members.filter(
+        (m) => m.status === "출석" && m.cellGroupId === newcomerTeamToDelete.id
+      ).length
+    : 0;
+  const activeNewcomerCount = members.filter(
+    (m) => m.status === "새가족" && m.newcomerStage !== "보류·중단"
+  ).length;
+  const confirmDeleteNewcomerTeam = () => {
+    if (!newcomerTeamToDelete) return;
+    deleteCellGroup(newcomerTeamToDelete.id);
+    setNewcomerTeamToDelete(null);
+    showNotice("새가족팀을 삭제했습니다. 필요하면 [+ 새가족팀 추가]로 다시 만들 수 있습니다.");
+  };
+  const handleRestoreNewcomerTeam = () => {
+    restoreNewcomerTeam();
+    showNotice("새가족팀을 다시 추가했습니다. [수정]에서 리더를 지정해 주세요.");
+  };
+
   const handleDeleteGroup = (cg: CellGroup) => {
-    if (isNewcomerTeamGroup(cg)) return;
+    if (isNewcomerTeamGroup(cg)) {
+      setNewcomerTeamToDelete(cg);
+      return;
+    }
     const count = members.filter(
       (m) => m.status === "출석" && m.cellGroupId === cg.id
     ).length;
@@ -259,6 +286,38 @@ export function OrgAndProgramsTab() {
         </div>
       )}
 
+      {newcomerTeamToDelete && (
+        <ConfirmDialog
+          title={`'${newcomerTeamToDelete.name}'을 삭제할까요?`}
+          confirmLabel="새가족팀 삭제"
+          tone="amber"
+          onConfirm={confirmDeleteNewcomerTeam}
+          onCancel={() => setNewcomerTeamToDelete(null)}
+        >
+          {newcomerHelperCount + activeNewcomerCount > 0 && (
+            <div className="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-3 text-amber-950 space-y-1">
+              <p className="font-bold">
+                지금 새가족 섬김이 {newcomerHelperCount}명, 진행 중인 새가족{" "}
+                {activeNewcomerCount}명이 있습니다.
+              </p>
+              {newcomerHelperCount > 0 && (
+                <p>• 섬김이는 소속만 &lsquo;미배정&rsquo;으로 바뀝니다.</p>
+              )}
+              {activeNewcomerCount > 0 && (
+                <p>
+                  • 새가족은 상태가 그대로 유지되고, 출석 체크에서 &lsquo;새가족&rsquo; 카드로
+                  계속 체크할 수 있습니다.
+                </p>
+              )}
+            </div>
+          )}
+          <p>
+            성도 정보와 지난 출석 기록은 지워지지 않습니다. 나중에 [+ 새가족팀 추가]로 다시 만들
+            수 있지만, 섬김이는 새로 배정해야 합니다.
+          </p>
+        </ConfirmDialog>
+      )}
+
       <div className="rounded-xl bg-teal-50/70 border border-teal-200/70 px-4 py-3 text-xs text-teal-900">
         여기서 추가·수정한 <strong>{programsIntegrated
           ? tx("목장(16색 컬러 포함), 직분, 사역팀, 오후 양육 과정")
@@ -275,13 +334,24 @@ export function OrgAndProgramsTab() {
             <div>
               <h2 className="text-base font-bold text-slate-900">{tx("목장 관리")}</h2>
               <p className="text-xs text-slate-500">
-                {tx("전용 '새가족팀' 목장 및 일반 목장 · ▲▼로 표시 순서 조정(출석 체크·교적·목장 편성·통계 공통) · 16색 컬러")}
+                {hasNewcomerTeam ? tx("전용 '새가족팀' 목장 및 ") : ""}
+                {tx("일반 목장 · ▲▼로 표시 순서 조정(출석 체크·교적·목장 편성·통계 공통) · 16색 컬러")}
               </p>
             </div>
           </div>
 
           {/* 연도별 목장 기록 저장(스냅샷) & 목장 편성(현재·새해 미리 편성) */}
           <div className="flex flex-wrap items-center gap-2">
+            {!hasNewcomerTeam && (
+              <button
+                type="button"
+                onClick={handleRestoreNewcomerTeam}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-semibold transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                새가족팀 추가
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setIsHistoryOpen(true)}
@@ -352,6 +422,11 @@ export function OrgAndProgramsTab() {
 
         {/* Cell Group List */}
         <div className="divide-y divide-slate-200 border border-slate-300 rounded-xl">
+          {cellGroups.length === 0 && (
+            <p className="px-4 py-6 text-center text-xs text-slate-400">
+              {tx("등록된 목장이 없습니다. 아래에서 추가해 주세요.")}
+            </p>
+          )}
           {cellGroups.map((cg) => {
             const style = getSafeCellGroupStyle(cg.color);
             const isNewcomerTeam = isNewcomerTeamGroup(cg);
@@ -477,16 +552,15 @@ export function OrgAndProgramsTab() {
                         <Pencil className="w-3.5 h-3.5" />
                         수정
                       </button>
-                      {!isNewcomerTeam && (
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteGroup(cg)}
-                          disabled={cellGroups.length <= 2}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-30"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteGroup(cg)}
+                        disabled={!isNewcomerTeam && regularGroupIds.length <= 1}
+                        aria-label={`${cg.name} 삭제`}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-30"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
                 )}

@@ -1352,7 +1352,11 @@ export function normalizeStoreData(raw: unknown): ChurchStoreData {
     : [...fallback.cellGroups];
 
   // 전용 목장 '새가족팀'이 없으면 자동 보강 및 팔레트 색상 방어 정규화
-  if (!cellGroups.some((g) => isNewcomerTeamGroup(g))) {
+  //  - 교회 설정에서 직접 삭제한 교회(newcomerTeamRemoved)는 다시 만들지 않음
+  const newcomerTeamRemoved =
+    (obj.settings as Partial<ChurchSettings> | null | undefined)
+      ?.newcomerTeamRemoved === true;
+  if (!newcomerTeamRemoved && !cellGroups.some((g) => isNewcomerTeamGroup(g))) {
     cellGroups = [{ ...INITIAL_CELL_GROUPS[0], leaderName: "미정" }, ...cellGroups];
   }
   cellGroups = cellGroups.map((g) => ({
@@ -1425,7 +1429,9 @@ export function normalizeStoreData(raw: unknown): ChurchStoreData {
             status === "출석"
               ? rawCellGroupId ||
                 // 교역자·미성년 자녀 등 목장 미배정 출석 성도는 미배정 그대로 유지
-                (hadNewcomerTeamMinistry ? NEWCOMER_TEAM_GROUP_ID : "")
+                (hadNewcomerTeamMinistry && !newcomerTeamRemoved
+                  ? NEWCOMER_TEAM_GROUP_ID
+                  : "")
               : "",
           previousGroupId:
             status === "장결자" ||
@@ -2716,6 +2722,8 @@ export interface ChurchStoreContextValue extends ChurchStoreData {
   reorderCellGroups: (orderedIds: string[]) => void;
   updateCellGroup: (id: string, patch: Partial<CellGroup>) => void;
   deleteCellGroup: (id: string) => void;
+  /** 삭제했던 새가족팀을 기본값(리더 미정)으로 다시 만들기 — 이미 있으면 아무 것도 하지 않음 */
+  restoreNewcomerTeam: () => void;
   saveGroupYearSnapshot: (year: number) => void;
   bulkAssignCellGroups: (
     assignments: Record<string, string>,
@@ -3402,7 +3410,7 @@ export function ChurchStoreProvider({
       const defaultGroup =
         prev.cellGroups.find((g) => !isNewcomerTeamGroup(g))?.id ??
         prev.cellGroups[0]?.id ??
-        "cg-1";
+        "";
       const normalized = applyStatusTransition(
         null,
         input,
@@ -3477,7 +3485,7 @@ export function ChurchStoreProvider({
       const defaultGroup =
         prev.cellGroups.find((g) => !isNewcomerTeamGroup(g))?.id ??
         prev.cellGroups[0]?.id ??
-        "cg-1";
+        "";
       const transitionPatch = applyStatusTransition(
         current,
         patch,
@@ -3528,7 +3536,7 @@ export function ChurchStoreProvider({
       const firstRegular =
         prev.cellGroups.find((g) => !isNewcomerTeamGroup(g))?.id ??
         prev.cellGroups[0]?.id ??
-        "cg-1";
+        "";
       // 소속 목장이 지정된 장결자는 그 목장으로, 소속 목장이 없으면 미배정으로 복귀
       const restoredGroupId =
         current.previousGroupId &&
@@ -4107,8 +4115,41 @@ export function ChurchStoreProvider({
   const deleteCellGroup = useCallback((id: string) => {
     setData((prev) => {
       const target = prev.cellGroups.find((g) => g.id === id);
-      if (isNewcomerTeamGroup(target)) return prev; // 전용 새가족팀 보호
+      if (!target) return prev;
       const remaining = prev.cellGroups.filter((g) => g.id !== id);
+      if (isNewcomerTeamGroup(target)) {
+        // 새가족팀: 다른 목장으로 옮기지 않고 소속만 미배정으로 비움 (성도 상태·출석·지난 기록은 그대로)
+        const undo = prev.settings.groupPlanUndo;
+        return {
+          ...prev,
+          cellGroups: remaining,
+          members: prev.members.map((m) => {
+            const inGroup = m.cellGroupId === id;
+            const hadGroup = m.previousGroupId === id && m.status !== "소천";
+            if (!inGroup && !hadGroup) return m;
+            return {
+              ...m,
+              ...(inGroup ? { cellGroupId: "" } : {}),
+              ...(hadGroup ? { previousGroupId: undefined } : {}),
+            };
+          }),
+          settings: {
+            ...prev.settings,
+            newcomerTeamRemoved: !remaining.some((g) => isNewcomerTeamGroup(g)),
+            // [직전 편성 되돌리기]가 없어진 새가족팀으로 되돌리지 않도록 정리
+            ...(undo
+              ? {
+                  groupPlanUndo: {
+                    ...undo,
+                    assignments: Object.fromEntries(
+                      Object.entries(undo.assignments).filter(([, gid]) => gid !== id)
+                    ),
+                  },
+                }
+              : {}),
+          },
+        };
+      }
       const fallbackId =
         remaining.find((g) => !isNewcomerTeamGroup(g))?.id ??
         remaining[0]?.id ??
@@ -4119,6 +4160,19 @@ export function ChurchStoreProvider({
         members: prev.members.map((m) =>
           m.cellGroupId === id ? { ...m, cellGroupId: fallbackId } : m
         ),
+      };
+    });
+  }, []);
+
+  const restoreNewcomerTeam = useCallback(() => {
+    setData((prev) => {
+      if (prev.cellGroups.some((g) => isNewcomerTeamGroup(g))) return prev;
+      const team: CellGroup = { ...INITIAL_CELL_GROUPS[0], leaderName: "미정" };
+      return {
+        ...prev,
+        // 새가족팀은 항상 맨 앞, 나머지 목장은 지금 순서 그대로
+        cellGroups: [team, ...prev.cellGroups].map((g, i) => ({ ...g, sortOrder: i })),
+        settings: { ...prev.settings, newcomerTeamRemoved: false },
       };
     });
   }, []);
@@ -6655,6 +6709,7 @@ export function ChurchStoreProvider({
       reorderCellGroups,
       updateCellGroup,
       deleteCellGroup,
+      restoreNewcomerTeam,
       saveGroupYearSnapshot,
       bulkAssignCellGroups,
       addMinistryTeam,
@@ -6765,6 +6820,7 @@ export function ChurchStoreProvider({
       reorderCellGroups,
       updateCellGroup,
       deleteCellGroup,
+      restoreNewcomerTeam,
       saveGroupYearSnapshot,
       bulkAssignCellGroups,
       addMinistryTeam,

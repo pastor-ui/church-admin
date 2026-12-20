@@ -49,7 +49,7 @@ import {
   UI_TOOLBAR_ICON,
 } from "@/lib/ui-tokens";
 import { kstDateOf, kstTodayISO } from "@/lib/church-week";
-import { ChurchInfoMissingBanner } from "./ChurchInfoMissingBanner";
+import { ChurchInfoMissingBanner, SealMissingNotice } from "./ChurchInfoMissingBanner";
 
 /** 수기 영수증 발급 기록 → 목록 행 (헌금 장부 집계와 무관) */
 function manualRowFromRecord(r: DonationReceiptIssuance): AggregatedReceiptDonor {
@@ -714,6 +714,7 @@ export function DonationReceiptTab() {
   return (
     <div className="space-y-5">
       <ChurchInfoMissingBanner />
+      {!settings.sealImageDataUrl && <SealMissingNotice className="px-1" />}
       {toast && (
         <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-semibold text-emerald-900 flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />

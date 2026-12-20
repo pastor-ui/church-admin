@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { X, Printer, Download, Phone, Crown } from "lucide-react";
 import { formatDotDate, formatShortDate, getTodayISO, useChurchStore } from "@/lib/mock-store";
-import { getSafeCellGroupStyle } from "@/modules/groups";
+import { getSafeCellGroupStyle, isNewcomerTeamGroup } from "@/modules/groups";
 import { formatPhoneDisplay } from "@/lib/phone-format";
 import { UI_TOOLBAR_BTN, UI_TOOLBAR_ICON } from "@/lib/ui-tokens";
 import { getRegistryName } from "@/modules/settings/types";
@@ -58,7 +58,7 @@ export function EmergencyDirectoryPanel({
         groups.push({
           id: "dir-newcomers",
           name: "새가족 (진행중)",
-          leaderName: "새가족팀 섬김",
+          leaderName: cellGroups.some((g) => isNewcomerTeamGroup(g)) ? "새가족팀 섬김" : "",
           color: "emerald",
           members: newcomers,
         });

@@ -419,7 +419,7 @@ export function MembersView() {
       if (nc)
         out.push({
           key: "__newcomer",
-          label: newcomerTeam?.name ?? "새가족팀",
+          label: newcomerTeam?.name ?? "새가족",
           tone: "newcomer",
           dotClass: getSafeCellGroupStyle(newcomerTeam?.color ?? "amber").dot,
           // 섬김이(출석) 먼저, 새가족은 뒤에
@@ -561,7 +561,8 @@ export function MembersView() {
               재적 {registeredCount}명 (활동 {activeMembers.length}명 · 장결자{" "}
               {absenteeMembers.length}명) · 해외·기타 {overseasMembers.length}명 ·
               새가족 {newcomerMembers.length}명 · 보관함 {totalArchiveCount}{tx("명 · 목장")}{" "}
-              {cellGroups.length}개(새가족팀 포함)
+              {cellGroups.length}개
+              {cellGroups.some((g) => isNewcomerTeamGroup(g)) ? "(새가족팀 포함)" : ""}
             </>
           }
         />

@@ -1408,8 +1408,15 @@ export function AttendanceView() {
 
           {/* 목장별 출석 카드 (2열 그리드: 새가족팀 · 목회자 / 1목장 · 2목장 / … / 미배정) */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-            {/* 첫 번째 목장 카드: 새가족팀 (1~4목장과 동일한 카드 크기) */}
+            {/* 첫 번째 목장 카드: 새가족팀 (1~4목장과 동일한 카드 크기)
+                새가족팀을 삭제한 교회: 새가족이 있을 때만 '새가족' 카드로 표시, 없으면 숨김 */}
             {(() => {
+              if (
+                !newcomerTeamGroup &&
+                activeNewcomers.length + pausedNewcomers.length === 0
+              ) {
+                return null;
+              }
               const newcomerStyle = getSafeCellGroupStyle(
                 newcomerTeamGroup?.color ?? "amber"
               );
@@ -1437,11 +1444,13 @@ export function AttendanceView() {
                         className={`w-2.5 h-2.5 rounded-full shrink-0 ${newcomerStyle.dot}`}
                       />
                       <h2 className="text-sm font-bold text-slate-900 truncate">
-                        {newcomerTeamGroup?.name ?? "새가족팀"}
+                        {newcomerTeamGroup?.name ?? "새가족"}
                       </h2>
-                      <span className="text-xs text-slate-400 truncate">
-                        {tx("리더 ")}{newcomerTeamGroup?.leaderName || "-"}
-                      </span>
+                      {newcomerTeamGroup && (
+                        <span className="text-xs text-slate-400 truncate">
+                          {tx("리더 ")}{newcomerTeamGroup.leaderName || "-"}
+                        </span>
+                      )}
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 tabular-nums whitespace-nowrap">
@@ -1459,6 +1468,8 @@ export function AttendanceView() {
                   </div>
 
                   {/* 위쪽 영역: 새가족 섬김이 (앰버/웜 파스텔) */}
+                  {newcomerTeamGroup && (
+                  <>
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-[13px] font-bold text-amber-800">
@@ -1481,9 +1492,12 @@ export function AttendanceView() {
 
                   {/* 얇은 점선 구분선 1줄 */}
                   <div className="border-t border-dashed border-slate-300" />
+                  </>
+                  )}
 
                   {/* 아래쪽 영역: 새가족 (에메랄드/민트 파스텔 · 새가족 N주차 표시) */}
                   <div className="space-y-2">
+                    {newcomerTeamGroup && (
                     <div className="flex items-center justify-between">
                       <span className="text-[13px] font-bold text-emerald-800">
                         새가족
@@ -1494,6 +1508,7 @@ export function AttendanceView() {
                           : `${activeNewcomersPresentCount} / ${activeNewcomers.length}명`}
                       </span>
                     </div>
+                    )}
                     {activeNewcomers.length === 0 ? null : (
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                         {activeNewcomers.map((member) =>

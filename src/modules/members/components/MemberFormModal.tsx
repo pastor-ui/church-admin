@@ -94,7 +94,7 @@ export function MemberFormModal({
   const firstRegularGroupId =
     cellGroups.find((g) => !isNewcomerTeamGroup(g))?.id ??
     cellGroups[0]?.id ??
-    "cg-1";
+    "";
 
   // 기본 정보
   const [name, setName] = useState("");
@@ -846,7 +846,9 @@ export function MemberFormModal({
                   <span className="text-slate-400 font-normal">
                     {status === "장결자"
                       ? tx("(단일 선택 · 목장 카드 맨 아래 [장결] 표시)")
-                      : "(단일 선택 · 새가족 섬김이는 '새가족팀' 선택)"}
+                      : cellGroups.some((g) => isNewcomerTeamGroup(g))
+                      ? "(단일 선택 · 새가족 섬김이는 '새가족팀' 선택)"
+                      : "(단일 선택)"}
                   </span>
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">

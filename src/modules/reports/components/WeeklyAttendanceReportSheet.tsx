@@ -453,7 +453,8 @@ export const WeeklyAttendanceReportSheet = forwardRef<
                 {tx("목장별 주일 오전 출석 현황 (")}{formatDotDate(sundayDate)})
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                {tx("새가족팀과 각 목장별 출석 인원, 출석률, 출석·결석 명단을 한눈에 확인합니다.")}
+                {data.groupRows.some((r) => r.isNewcomerTeam) ? "새가족팀과 " : ""}
+                {tx("각 목장별 출석 인원, 출석률, 출석·결석 명단을 한눈에 확인합니다.")}
               </p>
             </div>
           </div>
