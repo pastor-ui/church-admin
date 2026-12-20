@@ -26,6 +26,7 @@ import {
   useChurchStore,
 } from "@/lib/mock-store";
 import {
+  contributionFormLabel,
   RECEIPT_KIND_LABELS,
   type AggregatedReceiptDonor,
   type DonationReceiptIssuance,
@@ -68,7 +69,7 @@ function manualRowFromRecord(r: DonationReceiptIssuance): AggregatedReceiptDonor
     totalAmount: fc.amount,
     categoryBreakdown: [
       {
-        categoryName: `수기 · ${fc.contributionForm ?? "현금"}${
+        categoryName: `수기 · ${contributionFormLabel(fc.contributionForm)}${
           fc.itemDescription ? ` · ${fc.itemDescription}` : ""
         }`,
         amount: fc.amount,
@@ -150,7 +151,7 @@ export function DonationReceiptTab() {
 
     for (const o of offerings) {
       if (!o.date.startsWith(`${selectedYear}-`)) continue;
-      // 무명 · 헌금 외 수입(수련회 회비/기타수입) · 0원 현물 성물헌금 자동 제외
+      // 무명 · 헌금 외 수입(수련회 회비/기타수입) · 0원 헌물 성물헌금 자동 제외
       if (!isOfferingReceiptEligible(o, settings.offeringCategories)) continue;
 
       let donorKey = "";
@@ -590,7 +591,7 @@ export function DonationReceiptTab() {
     "주소",
     "기부유형(코드)",
     "기부기간",
-    "현금/현물",
+    "현금/헌물",
     "최종 발급금액",
     "원본 집계금액",
     "발급방식",
@@ -609,7 +610,7 @@ export function DonationReceiptTab() {
       fc.address || "",
       `${fc.donationType}(${donationTypeCode(fc.donationType, settings.donationCode)})`,
       formatPeriod(fc.periodStart, fc.periodEnd),
-      fc.contributionForm ?? "현금",
+      contributionFormLabel(fc.contributionForm),
       fc.amount,
       kind === "edited" && typeof r.originalAmount === "number" ? r.originalAmount : "",
       r.channel,
@@ -680,7 +681,7 @@ export function DonationReceiptTab() {
       <table class="summary">
         <tr><th>총 발급 건수</th><td>${t.count}건 (일반 ${t.standard} / 직접수정 ${t.edited} / 수기 ${t.manual})</td></tr>
         <tr><th>총 발급 합계 금액</th><td>${won(t.amount)}${
-          t.inKindCount > 0 ? ` (현금 ${won(t.cashAmount)} / 현물 ${won(t.inKindAmount)})` : ""
+          t.inKindCount > 0 ? ` (현금 ${won(t.cashAmount)} / 헌물 ${won(t.inKindAmount)})` : ""
         }</td></tr>
         ${
           t.hometaxCount > 0
@@ -694,7 +695,7 @@ export function DonationReceiptTab() {
       </table>
       <br/>
       <table>
-        <thead><tr><th>일련번호</th><th>발급일</th><th>구분</th><th>성명</th><th>주민등록번호</th><th>주소</th><th>기부기간</th><th>현금/현물</th><th>최종 금액</th><th>발급방식</th><th>비고</th></tr></thead>
+        <thead><tr><th>일련번호</th><th>발급일</th><th>구분</th><th>성명</th><th>주민등록번호</th><th>주소</th><th>기부기간</th><th>현금/헌물</th><th>최종 금액</th><th>발급방식</th><th>비고</th></tr></thead>
         <tbody>${rows || '<tr><td colspan="11">발급 기록이 없습니다.</td></tr>'}</tbody>
       </table>
       <script>window.onload = function(){ window.print(); };</script>
@@ -857,7 +858,7 @@ export function DonationReceiptTab() {
               </strong>
               <span className="text-xs text-slate-600 tabular-nums">
                 {" "}
-                (현금 {formatKRW(taxOfficeSummary.cashAmount)} · 현물{" "}
+                (현금 {formatKRW(taxOfficeSummary.cashAmount)} · 헌물{" "}
                 {formatKRW(taxOfficeSummary.inKindAmount)})
               </span>
             </p>

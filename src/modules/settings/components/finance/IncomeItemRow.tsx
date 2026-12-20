@@ -15,7 +15,7 @@ import {
 } from "../../types";
 import {
   Field,
-  FIELD_CLASS,
+  EDIT_FIELD_CLASS,
   OrgEditPanel,
   OrgRow,
   RowHiddenBadge,
@@ -27,6 +27,7 @@ export type DonationMode = Exclude<OfferingInputMode, "non_offering">;
 
 export const DONATION_MODE_ORDER: DonationMode[] = ["lump_sum", "regular", "seasonal", "more"];
 
+const SACRED_ITEM_ID = "off-sacred";
 const DEFAULT_ITEM_IDS = new Set(CONFIRMED_OFFERING_CATEGORIES.map((c) => c.id));
 
 /** "12, 1월" 같은 입력 → [12, 1] (맞는 월이 없으면 undefined) */
@@ -47,7 +48,16 @@ export function getDonationMode(cat: OfferingCategoryItem): DonationMode {
   return mode === "non_offering" ? "regular" : mode;
 }
 
-/** 수입 항목 수정 패널 — 이름 · 사용 여부 · 삭제 (헌금은 노출 위치 · 절기 월 · 현물 허용 추가) */
+/**
+ * 0원 헌물을 받는 항목인지 — 기본 `성물헌금` 전용 (이름을 바꿔도 ID로 구분)
+ *  예전 버전에서 0원 헌물을 허용해 직접 추가한 항목은 지난 0원 기록이 깨지지 않도록 그대로 둠
+ */
+function isSacredItem(cat: OfferingCategoryItem): boolean {
+  if (DEFAULT_ITEM_IDS.has(cat.id)) return cat.id === SACRED_ITEM_ID;
+  return getOfferingCategoryKind(cat) === "sacred_item";
+}
+
+/** 수입 항목 수정 패널 — 이름 · 사용 여부 · 삭제 (헌금은 노출 위치 · 절기 월 추가) */
 function IncomeItemEditor({
   cat,
   isDonation,
@@ -68,15 +78,14 @@ function IncomeItemEditor({
   const [months, setMonths] = useState(
     (cat.seasonMonths ?? inferSeasonMonths(cat.name) ?? []).join(", ")
   );
-  const wasInKind = getOfferingCategoryKind(cat) === "sacred_item";
-  const [inKind, setInKind] = useState(wasInKind);
+  const sacred = isDonation && isSacredItem(cat);
   const [hidden, setHidden] = useState(Boolean(cat.isHidden));
   const [error, setError] = useState<string | null>(null);
 
   const nextName = name.trim().replace(/\s+/g, " ");
   const keepReason =
     getKeepReason(usage) ??
-    (isDonation && DEFAULT_ITEM_IDS.has(cat.id) ? "기본 헌금 항목은 숨김으로 관리됩니다" : null);
+    (isDonation && DEFAULT_ITEM_IDS.has(cat.id) ? "기본 항목은 숨김 관리" : null);
 
   const save = () => {
     if (!nextName) return;
@@ -100,8 +109,8 @@ function IncomeItemEditor({
         ? {
             inputMode: mode,
             seasonMonths: mode === "seasonal" ? seasonMonths : undefined,
-            // 성격(kind)을 항목에 저장해 두므로 이름을 바꿔도 0원 현물 허용이 유지됨
-            kind: inKind ? ("sacred_item" as const) : ("general" as const),
+            // 성격(kind)을 항목에 저장해 두므로 이름을 바꿔도 0원 헌물 허용이 유지됨
+            kind: sacred ? ("sacred_item" as const) : ("general" as const),
             includeInReceipt: true,
           }
         : {}),
@@ -128,14 +137,15 @@ function IncomeItemEditor({
       label={cat.name}
       onSave={save}
       onCancel={onClose}
+      usageSwitch={<UsageSwitch hidden={hidden} onChange={setHidden} />}
       onDelete={keepReason ? undefined : remove}
-      note={keepReason}
+      note={sacred ? "0원 헌물 허용 (0원 기록은 영수증 제외)" : keepReason}
       saveDisabled={!nextName}
     >
-      <div className={isDonation ? "grid grid-cols-1 sm:grid-cols-2 gap-3" : ""}>
+      <div className="flex flex-wrap gap-x-3 gap-y-2.5">
         <Field
           label={isDonation ? "헌금 항목명" : "항목명"}
-          hint="지난 수입 기록과 모든 연도 예산의 항목명도 함께 바뀝니다."
+          className="flex-1 basis-full sm:basis-32 min-w-0"
         >
           <input
             type="text"
@@ -145,11 +155,11 @@ function IncomeItemEditor({
               setError(null);
             }}
             aria-label={isDonation ? "헌금 항목명" : "항목명"}
-            className={`${FIELD_CLASS} w-full font-semibold`}
+            className={`${EDIT_FIELD_CLASS} w-full font-semibold`}
           />
         </Field>
         {isDonation && (
-          <Field label="노출 위치">
+          <Field label="노출 위치" className="flex-1 basis-full sm:basis-44 min-w-0">
             <div className="flex gap-2">
               <select
                 value={mode}
@@ -158,7 +168,7 @@ function IncomeItemEditor({
                   setError(null);
                 }}
                 aria-label="노출 위치"
-                className={`${FIELD_CLASS} flex-1 min-w-0`}
+                className={`${EDIT_FIELD_CLASS} flex-1 min-w-0`}
               >
                 {DONATION_MODE_ORDER.map((m) => (
                   <option key={m} value={m}>
@@ -177,7 +187,7 @@ function IncomeItemEditor({
                     }}
                     placeholder="12, 1"
                     aria-label="표시 월 (쉼표로 구분)"
-                    className={`${FIELD_CLASS} w-20 tabular-nums`}
+                    className={`${EDIT_FIELD_CLASS} w-16 tabular-nums`}
                   />
                   월
                 </span>
@@ -186,27 +196,6 @@ function IncomeItemEditor({
           </Field>
         )}
       </div>
-      {isDonation && (
-        <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={inKind}
-            onChange={(e) => setInKind(e.target.checked)}
-            className="rounded border-slate-300 accent-teal-700"
-          />
-          0원 현물 입력 허용 (성물 등 · 0원 기록은 영수증에서 제외)
-        </label>
-      )}
-      <Field
-        label="사용 여부"
-        hint={
-          hidden
-            ? "입력 화면과 차기 예산에서 빠지고, 예산이나 금액이 있는 해의 보고서에는 그대로 나옵니다."
-            : undefined
-        }
-      >
-        <UsageSwitch hidden={hidden} onChange={setHidden} />
-      </Field>
       {error && (
         <p role="alert" className="text-xs font-semibold text-rose-600 break-keep">
           {error}
@@ -272,9 +261,9 @@ export function IncomeItemRow({
           {months.join(", ")}월
         </span>
       )}
-      {isDonation && getOfferingCategoryKind(cat) === "sacred_item" && (
+      {isDonation && isSacredItem(cat) && (
         <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 whitespace-nowrap">
-          0원 현물 가능
+          0원 헌물 가능
         </span>
       )}
       {usage.records > 0 && (

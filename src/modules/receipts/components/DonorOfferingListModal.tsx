@@ -109,7 +109,7 @@ export function DonorOfferingListModal({
                 )}
               </h2>
               <p className="text-xs text-slate-500">
-                영수증 금액에 포함된 헌금만 표시 (무명·기타수입·현물 0원 제외) ·
+                영수증 금액에 포함된 헌금만 표시 (무명·기타수입·헌물 0원 제외) ·
                 관리자 확인용, 인쇄물에는 나오지 않습니다
               </p>
             </div>

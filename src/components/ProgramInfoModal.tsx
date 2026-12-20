@@ -1,0 +1,166 @@
+"use client";
+
+import React, { useEffect, useRef } from "react";
+import { Code2, Info, Mail, UserRound, X } from "lucide-react";
+
+const PROGRAM_TITLE = "교회 교적 · 재정 관리 시스템";
+const MAKER = "돈암우리교회 남태웅 목사";
+const MAKER_EMAIL = "pastor@donamwoori.org";
+const SOURCE_URL = "https://github.com/pastor-ui/church-admin";
+
+const PRINCIPLES: { title: string; text: string }[] = [
+  {
+    title: "무료 사용 · 수정 · 배포 환영",
+    text: "모든 교회와 비영리 목회 현장에서 무료로 자유롭게 설치·사용하고, 각 교회 형편에 맞게 수정하거나 다른 교회에 나누어 주셔도 좋습니다.",
+  },
+  {
+    title: "상업적 용도 금지",
+    text: "본 프로그램이나 수정본을 유료로 판매하거나 영리 목적의 구독 서비스(SaaS)·대행 사업에 사용하는 것은 금지합니다.",
+  },
+  {
+    title: "출처 유지 및 안내",
+    text: "수정·재배포 시 원 제작 출처를 남겨 주시기 바랍니다. 데이터 백업과 성도 개인정보·세무 관리 책임은 운영하는 각 교회에 있습니다.",
+  },
+];
+
+/** PC 사이드바 · 모바일 전체 메뉴 맨 아래의 작은 [프로그램 정보] 버튼 */
+export function ProgramInfoButton({
+  onClick,
+  className = "",
+}: {
+  onClick: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`w-full inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 ${className}`}
+    >
+      <Info className="w-3.5 h-3.5 shrink-0" />
+      프로그램 정보
+    </button>
+  );
+}
+
+/**
+ * 프로그램 정보 (제작자 · 소망 문구 · 사용 원칙)
+ *  제작자 이름과 메일은 앱 안에서 이 창에만 둠 (홈 · 로그인 · 인쇄물에는 넣지 않음)
+ */
+export function ProgramInfoModal({ onClose }: { onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    return () => opener?.focus?.();
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const rowLabel = "min-w-[5.5rem] sm:w-32 shrink-0 inline-flex items-center gap-1.5 text-slate-500 whitespace-nowrap";
+  const linkClass =
+    "break-all font-semibold text-teal-700 underline underline-offset-2 hover:text-teal-900";
+
+  return (
+    <div
+      className="no-print fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/50"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="program-info-title"
+        className="w-full max-w-lg max-h-[88vh] flex flex-col rounded-2xl bg-white shadow-2xl border border-slate-300"
+      >
+        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 shrink-0">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-slate-500">프로그램 정보</p>
+            <h2
+              id="program-info-title"
+              className="text-base font-extrabold text-slate-900 break-keep"
+            >
+              {PROGRAM_TITLE}
+            </h2>
+          </div>
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={onClose}
+            aria-label="닫기"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="px-5 py-4 space-y-5 overflow-y-auto">
+          <blockquote className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3.5 text-[15px] leading-relaxed font-semibold text-teal-950 text-center break-keep">
+            &ldquo;모든 주의 교회들이 행정의 부담을 내려놓고 복음의 일에 정진하길 소망하며
+            만들었습니다.&rdquo;
+          </blockquote>
+
+          <section className="space-y-2">
+            <h3 className="text-sm font-bold text-slate-900">제작 및 나눔</h3>
+            <dl className="space-y-1.5 text-sm">
+              <div className="flex items-baseline gap-2">
+                <dt className={rowLabel}>
+                  <UserRound className="w-3.5 h-3.5 self-center" />
+                  만든 사람
+                </dt>
+                <dd className="font-semibold text-slate-900">{MAKER}</dd>
+              </div>
+              <div className="flex items-baseline gap-2">
+                <dt className={rowLabel}>
+                  <Mail className="w-3.5 h-3.5 self-center" />
+                  문의 메일
+                </dt>
+                <dd className="min-w-0">
+                  <a href={`mailto:${MAKER_EMAIL}`} className={linkClass}>
+                    {MAKER_EMAIL}
+                  </a>
+                </dd>
+              </div>
+              <div className="flex flex-col sm:flex-row sm:items-baseline gap-x-2 gap-y-0.5">
+                <dt className={rowLabel}>
+                  <Code2 className="w-3.5 h-3.5 shrink-0 self-center" />
+                  소스코드 · 안내서
+                </dt>
+                <dd className="min-w-0">
+                  <a
+                    href={SOURCE_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`${linkClass} text-[13px] sm:text-sm`}
+                  >
+                    {SOURCE_URL}
+                  </a>
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <section className="space-y-2">
+            <h3 className="text-sm font-bold text-slate-900">사용 및 배포 원칙</h3>
+            <ul className="space-y-2.5">
+              {PRINCIPLES.map((p) => (
+                <li key={p.title} className="text-[13px] leading-relaxed text-slate-600 break-keep">
+                  <strong className="block text-slate-900">{p.title}</strong>
+                  {p.text}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

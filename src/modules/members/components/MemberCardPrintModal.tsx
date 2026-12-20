@@ -767,7 +767,7 @@ export function MemberCardPrintModal({
                             </td>
                             <td className="border border-slate-300 py-1 px-2.5 text-right tabular-nums font-bold text-slate-900">
                               {row.amount === 0
-                                ? "현물 (0원)"
+                                ? "헌물 (0원)"
                                 : formatKRW(row.amount)}
                             </td>
                           </tr>

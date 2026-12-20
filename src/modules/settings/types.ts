@@ -23,7 +23,7 @@ export type OfferingCategoryKind = "general" | "non_donation" | "sacred_item";
 
 export const OFFERING_CATEGORY_KIND_LABELS: Record<OfferingCategoryKind, string> = {
   general: "일반 헌금 (영수증 포함)",
-  sacred_item: "성물헌금 (금액 선택·현물 가능)",
+  sacred_item: "성물헌금 (금액 선택·헌물 가능)",
   non_donation: "헌금 외 수입·회비 (영수증 제외)",
 };
 

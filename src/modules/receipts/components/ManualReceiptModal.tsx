@@ -15,9 +15,10 @@ import {
   RECEIPT_DONATION_TYPE_OPTIONS,
   donationTypeCode,
 } from "../receipt-content";
-import type {
-  DonationReceiptIssuance,
-  ReceiptContributionForm,
+import {
+  contributionFormLabel,
+  type DonationReceiptIssuance,
+  type ReceiptContributionForm,
 } from "../types";
 
 interface ManualReceiptModalProps {
@@ -41,7 +42,7 @@ type LinkedDonor = {
 };
 
 /**
- * 수기 영수증 1장 작성 (헌금 장부에 기록이 없는 현물 기부·누락분 보정·1회성 외부 기부 등)
+ * 수기 영수증 1장 작성 (헌금 장부에 기록이 없는 헌물 기부·누락분 보정·1회성 외부 기부 등)
  *  - 교회 헌금 장부(offerings)·통장 잔액에는 합산되지 않음
  *  - 발급대장(receiptIssuances)에 [수기] 구분·정식 일련번호로 저장
  */
@@ -127,7 +128,7 @@ export function ManualReceiptModal({
     if (!name) return setError("기부자 성명을 입력해 주세요.");
     if (residentId.trim() && !isValidResidentIdInput(residentId))
       return setError("주민등록번호는 숫자 13자리를 모두 입력하거나 비워 두세요.");
-    if (!(amount > 0)) return setError("금액을 입력해 주세요. (현물은 평가액)");
+    if (!(amount > 0)) return setError("금액을 입력해 주세요. (헌물은 평가액)");
     if (!periodStart || !periodEnd || periodStart > periodEnd)
       return setError("기부기간(시작일~종료일)을 확인해 주세요.");
     if (!periodStart.startsWith(`${year}-`) || !periodEnd.startsWith(`${year}-`))
@@ -187,7 +188,7 @@ export function ManualReceiptModal({
                 수기 영수증 작성
               </h2>
               <p className="text-xs text-slate-500">
-                현물 기부 · 누락분 보정 · 1회성 외부 기부 — 헌금 장부·통장
+                헌물 기부 · 누락분 보정 · 1회성 외부 기부 — 헌금 장부·통장
                 잔액에는 합산되지 않습니다
               </p>
             </div>
@@ -309,7 +310,7 @@ export function ManualReceiptModal({
                         : "text-slate-500"
                     }`}
                   >
-                    {f}
+                    {contributionFormLabel(f)}
                   </button>
                 ))}
               </div>
@@ -356,7 +357,7 @@ export function ManualReceiptModal({
               <span className="block">
                 금액 <span className="text-rose-600">*</span>
                 {form === "현물" && (
-                  <span className="font-normal text-slate-500"> (현물 평가액)</span>
+                  <span className="font-normal text-slate-500"> (헌물 평가액)</span>
                 )}
               </span>
               <KoreanAmountInput value={amount} onChange={setAmount} compactHint />

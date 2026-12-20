@@ -3,6 +3,12 @@
 성도 교적부터 출석, 심방, 헌금, 예산, 기부금 영수증까지 한곳에서 관리하는 **무료 교회 행정 프로그램**입니다.
 우리 교회 전용 서버를 무료로 만들어 쓰기 때문에, 자료는 제작자가 아닌 **우리 교회 계정에만** 저장됩니다.
 
+> **"모든 주의 교회들이 행정의 부담을 내려놓고 복음의 일에 정진하길 소망하며 만들었습니다."**
+>
+> 만든 사람: 돈암우리교회 남태웅 목사 · 문의: [pastor@donamwoori.org](mailto:pastor@donamwoori.org)
+
+모든 교회와 비영리 목회 현장에서 **무료로 설치하고, 고쳐 쓰고, 나누어 주셔도 좋습니다.** 유료 판매 등 상업적 용도로는 사용할 수 없습니다. ([사용 조건](#사용-조건과-책임-안내))
+
 코딩을 몰라도 괜찮습니다. 아래 4단계를 순서대로 따라 하시면 **약 15분**이면 설치가 끝납니다.
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fpastor-ui%2Fchurch-admin&env=NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY&envDescription=Supabase%20Project%20URL%EA%B3%BC%20anon%20%2F%20Publishable%20key%EB%A5%BC%20%EB%B6%99%EC%97%AC%EB%84%A3%EC%96%B4%20%EC%A3%BC%EC%84%B8%EC%9A%94&envLink=https%3A%2F%2Fgithub.com%2Fpastor-ui%2Fchurch-admin%23readme&project-name=church-admin&repository-name=church-admin)
@@ -172,7 +178,11 @@ update public.profiles set role = 'pastor' where email = 'admin@church.org';
 
 ### 사용 범위
 
-교회 및 비영리 목회 현장에서 무료로 자유롭게 설치·수정·사용할 수 있으나, 본 소프트웨어를 유료로 판매하거나 상업적 유료 구독 서비스(SaaS)로 전용하는 행위는 금지합니다. 자세한 내용은 [LICENSE](LICENSE)를 확인해 주세요.
+- **무료 사용 · 수정 · 배포 환영**: 모든 교회와 비영리 목회 현장에서 무료로 자유롭게 설치·사용하고, 각 교회 형편에 맞게 수정하거나 다른 교회에 나누어 주셔도 좋습니다.
+- **상업적 용도 금지**: 본 프로그램이나 수정본을 유료로 판매하거나 영리 목적의 구독 서비스(SaaS)·대행 사업에 사용하는 것은 금지합니다.
+- **출처 유지**: 수정·재배포 시 원 제작 출처(돈암우리교회 남태웅 목사)를 남겨 주시기 바랍니다.
+
+자세한 내용은 [LICENSE](LICENSE)를 확인해 주세요. 앱 안에서는 메뉴 맨 아래의 **프로그램 정보**에서 같은 내용을 볼 수 있습니다.
 
 ### 면책 조항
 

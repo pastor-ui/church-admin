@@ -877,8 +877,8 @@ export function OfferingInputTab({
       finalAmount > 0
         ? formatKRW(finalAmount)
         : memoInput.trim()
-        ? `현물(${memoInput.trim()})`
-        : "현물(0원)";
+        ? `헌물(${memoInput.trim()})`
+        : "헌물(0원)";
     showToast(
       `${resolved.bulletinName || resolved.donorName} · ${
         activeOfferingCat?.name ?? "헌금"
@@ -1850,7 +1850,7 @@ export function OfferingInputTab({
                   onEnter={handleAmountEnter}
                   placeholder={
                     isSacredItem
-                      ? "금액 (현물 시 비우고 Enter)"
+                      ? "금액 (헌물 시 비우고 Enter)"
                       : "금액 (예: 5만, 3.5만)"
                   }
                   compactHint
@@ -2299,7 +2299,7 @@ export function OfferingInputTab({
                           >
                             {row.amount === 0 && rowKind === "sacred_item" ? (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-xs font-bold">
-                                현물 (0원)
+                                헌물 (0원)
                               </span>
                             ) : (
                               <span className="tabular-nums whitespace-nowrap font-extrabold text-[15px] leading-6 text-slate-900">
@@ -2609,7 +2609,7 @@ export function OfferingInputTab({
                             >
                               {row.amount === 0 && rowKind === "sacred_item" ? (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-xs font-bold">
-                                  현물 (0원)
+                                  헌물 (0원)
                                 </span>
                               ) : (
                                 <span className="tabular-nums whitespace-nowrap font-extrabold text-[15px] leading-6 text-slate-900">

@@ -12,6 +12,7 @@ import {
 import { useLabelText } from "@/modules/settings/use-church-labels";
 import { moveItem } from "../FinanceItemControls";
 import {
+  EDIT_FIELD_CLASS,
   Field,
   FIELD_CLASS,
   OrderToggle,
@@ -98,14 +99,14 @@ function RoleEditor({
     onNotice(`'${item.name}' 성도 ${total}명을 '${replacement}'(으)로 옮기고 직분을 삭제했습니다.`);
   };
 
-  const hint = fixedName ? (
-    "새 성도 등록 때 자동으로 쓰이는 직분이라 이름은 바꿀 수 없습니다."
+  const note = fixedName ? (
+    "자동으로 쓰이는 직분이라 이름은 고정"
   ) : duplicated ? (
     <span className="font-semibold text-rose-700">
-      &apos;{nextName}&apos; 직분은 이미 쓰이고 있습니다. 다른 이름을 입력해 주세요.
+      &apos;{nextName}&apos; 직분이 이미 있습니다. 다른 이름을 입력해 주세요.
     </span>
   ) : total > 0 ? (
-    `이름을 바꾸면 이 직분의 성도 ${total}명도 새 이름으로 함께 바뀝니다.`
+    `이름을 바꾸면 성도 ${total}명에게도 적용`
   ) : undefined;
 
   return (
@@ -115,6 +116,7 @@ function RoleEditor({
       onCancel={onClose}
       onDelete={startDelete}
       saveDisabled={!nextName || duplicated}
+      note={note}
       footer={
         choosingReplacement && (
           <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3 space-y-2">
@@ -160,30 +162,32 @@ function RoleEditor({
         )
       }
     >
-      <Field label="직분 이름" className="max-w-sm" hint={hint}>
-        <input
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          disabled={fixedName}
-          aria-label="직분 이름"
-          className={`${FIELD_CLASS} w-full font-semibold`}
-        />
-      </Field>
-      <label className="flex items-start gap-2 text-sm text-slate-800 cursor-pointer">
-        <input
-          type="checkbox"
-          checked={isClergy}
-          onChange={(e) => setIsClergy(e.target.checked)}
-          className="mt-0.5 w-4 h-4 rounded border-slate-300 accent-violet-600"
-        />
-        <span className="space-y-0.5">
-          <span className="block font-semibold">교역자({PASTOR_FAMILY_LABEL})로 지정</span>
-          <span className="block text-xs text-slate-500 break-keep">
-            {tx("일반 목장 대신")} {PASTOR_FAMILY_LABEL} 그룹으로 자동 관리됩니다.
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+        <Field label="직분 이름" className="w-full sm:w-64">
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            disabled={fixedName}
+            aria-label="직분 이름"
+            className={`${EDIT_FIELD_CLASS} w-full font-semibold`}
+          />
+        </Field>
+        <label className="min-h-9 flex items-center gap-2 text-sm text-slate-800 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={isClergy}
+            onChange={(e) => setIsClergy(e.target.checked)}
+            className="w-4 h-4 shrink-0 rounded border-slate-300 accent-violet-600"
+          />
+          <span className="break-keep">
+            <span className="font-semibold">교역자로 지정</span>{" "}
+            <span className="text-xs text-slate-500">
+              ({tx("일반 목장 대신")} {PASTOR_FAMILY_LABEL} 그룹)
+            </span>
           </span>
-        </span>
-      </label>
+        </label>
+      </div>
     </OrgEditPanel>
   );
 }

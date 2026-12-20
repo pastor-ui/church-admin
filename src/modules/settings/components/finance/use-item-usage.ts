@@ -18,10 +18,10 @@ const EMPTY: ItemUsage = { records: 0, trashed: 0, hasBudget: false, recurring: 
 /** 쓰이는 항목이면 삭제 대신 보여 줄 안내, 비어 있는 항목이면 null */
 export function getKeepReason(usage: ItemUsage): string | null {
   if (usage.records > 0 || usage.hasBudget) {
-    return "기록·예산이 있는 항목은 숨김으로 관리됩니다";
+    return "기록·예산이 있으면 숨김 관리";
   }
-  if (usage.trashed > 0) return "휴지통에 이 항목의 기록이 있어 숨김으로 관리됩니다";
-  if (usage.recurring > 0) return "고정 지출에서 쓰는 항목은 숨김으로 관리됩니다";
+  if (usage.trashed > 0) return "휴지통에 기록이 있으면 숨김 관리";
+  if (usage.recurring > 0) return "고정 지출에 쓰이면 숨김 관리";
   return null;
 }
 

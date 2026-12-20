@@ -2422,7 +2422,7 @@ export function isOfferingReceiptEligible(
   offeringCategories: OfferingCategoryItem[]
 ): boolean {
   if (offering.donorType === "anonymous") return false;
-  if (offering.amount <= 0) return false; // 0원 현물 성물헌금은 영수증 금액 집계 제외
+  if (offering.amount <= 0) return false; // 0원 헌물 성물헌금은 영수증 금액 집계 제외
   // 항목 ID를 먼저 보고(이름을 어떻게 바꿔도 성격 유지), 지워진 항목만 이름으로 찾음
   const cat =
     offeringCategories.find((c) => c.id === offering.categoryId) ??

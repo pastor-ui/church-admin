@@ -23,6 +23,7 @@ import { fixJosa } from "@/modules/settings/church-labels";
 import { useLabelText } from "@/modules/settings/use-church-labels";
 import { moveItem } from "../FinanceItemControls";
 import {
+  EDIT_FIELD_CLASS,
   Field,
   FIELD_CLASS,
   OrderToggle,
@@ -108,26 +109,29 @@ function GroupEditor({
       onDelete={isNewcomerTeam ? undefined : onDelete}
       saveDisabled={!name.trim()}
       deleteDisabledReason={deleteDisabledReason}
-      note={isNewcomerTeam && "운영하지 않을 때는 삭제하지 않고 숨김으로 바꿉니다."}
+      usageSwitch={
+        isNewcomerTeam && (
+          <UsageSwitch hidden={hidden} onChange={setHidden} hiddenLabel="숨김(미운영)" />
+        )
+      }
+      note={
+        isNewcomerTeam &&
+        (hidden
+          ? `숨긴 동안 섬김이 ${helperCount}명은 '미배정'으로 보이고 배정은 보관됩니다`
+          : "삭제 대신 숨김으로 관리")
+      }
     >
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl">
-        <Field
-          label={tx("목장 이름")}
-          hint={
-            isNewcomerTeam
-              ? "이름을 바꿔도 섬김이 배정과 새가족 기능은 그대로 이어집니다."
-              : undefined
-          }
-        >
+      <div className="flex flex-wrap gap-x-3 gap-y-2.5">
+        <Field label={tx("목장 이름")} className="flex-1 basis-28 sm:flex-none sm:w-[8.5rem] min-w-0">
           <input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
             aria-label={tx("목장 이름")}
-            className={`${FIELD_CLASS} w-full font-semibold`}
+            className={`${EDIT_FIELD_CLASS} w-full font-semibold`}
           />
         </Field>
-        <Field label={tx("리더")}>
+        <Field label={tx("리더")} className="flex-1 basis-28 sm:flex-none sm:w-[8.5rem] min-w-0">
           <LeaderPickerInput
             value={leader}
             onChange={(nextName, id) => {
@@ -139,31 +143,15 @@ function GroupEditor({
             settings={settings}
             label={`${group.name} ${tx("리더")}`}
             placeholder={tx("리더 (이름·초성)")}
-            className={`${FIELD_CLASS} w-full`}
+            className={`${EDIT_FIELD_CLASS} w-full`}
           />
         </Field>
-      </div>
-      {isNewcomerTeam && (
-        <Field
-          label="운영 여부"
-          hint={
-            hidden
-              ? tx(
-                  `섬김이 ${helperCount}명의 배정은 그대로 보관됩니다. 숨긴 동안 출석 체크·교적·통계에서는 이 목장이 빠지고 섬김이는 '미배정'으로 보이며, 새가족은 출석 체크의 '새가족' 카드에 표시됩니다.`
-                )
-              : tx("출석 체크·교적·목장 편성·통계에 표시됩니다.")
-          }
-        >
-          <UsageSwitch hidden={hidden} onChange={setHidden} hiddenLabel="숨김(미운영)" />
+        <Field label={tx("목장 색상")} className="basis-[35.5rem] grow min-w-0">
+          <div className="min-h-9 flex items-center">
+            <GroupColorPicker value={color} onChange={setColor} emptyHint="지금 색 유지" />
+          </div>
         </Field>
-      )}
-      <Field label={tx("목장 색상")}>
-        <GroupColorPicker
-          value={color}
-          onChange={setColor}
-          emptyHint="선택하지 않으면 지금 색을 그대로 씁니다"
-        />
-      </Field>
+      </div>
     </OrgEditPanel>
   );
 }

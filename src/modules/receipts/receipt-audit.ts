@@ -1,6 +1,6 @@
 import type { FinanceAuditChange, FinanceAuditLog } from "@/modules/finance/audit";
 import { normalizeResidentId } from "@/modules/members/resident-id";
-import { RECEIPT_KIND_LABELS, type DonationReceiptIssuance } from "./types";
+import { contributionFormLabel, RECEIPT_KIND_LABELS, type DonationReceiptIssuance } from "./types";
 
 /**
  * 기부금 영수증 직접수정·수기 발급/삭제 감사 로그 항목 생성.
@@ -76,7 +76,7 @@ export function buildReceiptAuditEntry(
       label: "금액",
       before: "",
       after: `${won(finalAmount)}${
-        final?.contributionForm ? ` (${final.contributionForm})` : ""
+        final?.contributionForm ? ` (${contributionFormLabel(final.contributionForm)})` : ""
       }`,
     });
   }

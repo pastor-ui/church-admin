@@ -4,7 +4,7 @@ import React, { useMemo, useState } from "react";
 import { Landmark, Plus, Wallet } from "lucide-react";
 import { getOfferingCategoryKind, useChurchStore } from "@/lib/mock-store";
 import { inferSeasonMonths } from "../account-structure";
-import { OFFERING_INPUT_MODE_LABELS, type OfferingCategoryKind } from "../types";
+import { OFFERING_INPUT_MODE_LABELS } from "../types";
 import {
   DONATION_MODE_ORDER,
   getDonationMode,
@@ -33,7 +33,6 @@ export function IncomeItemsPanel({ onNotice }: { onNotice: (msg: string) => void
   const [newDonationName, setNewDonationName] = useState("");
   const [newDonationMode, setNewDonationMode] = useState<DonationMode>("regular");
   const [newDonationMonths, setNewDonationMonths] = useState("");
-  const [newDonationAllowInKind, setNewDonationAllowInKind] = useState(false);
   const [newMiscIncomeName, setNewMiscIncomeName] = useState("");
 
   const donationCategories = useMemo(
@@ -63,12 +62,9 @@ export function IncomeItemsPanel({ onNotice }: { onNotice: (msg: string) => void
       onNotice(`'${name}' 이름의 수입 항목이 이미 있습니다.`);
       return;
     }
-    const kind: OfferingCategoryKind = newDonationAllowInKind
-      ? "sacred_item"
-      : "general";
     addOfferingCategory({
       name,
-      kind,
+      kind: "general", // 0원 헌물은 기본 `성물헌금`에서만 입력
       includeInReceipt: true,
       inputMode: newDonationMode,
       ...(newDonationMode === "seasonal"
@@ -83,7 +79,6 @@ export function IncomeItemsPanel({ onNotice }: { onNotice: (msg: string) => void
     });
     setNewDonationName("");
     setNewDonationMonths("");
-    setNewDonationAllowInKind(false);
     onNotice("새 헌금 항목을 추가했습니다. 예산은 '연간 예산 편성'에서 입력해 주세요.");
   };
 
@@ -171,7 +166,7 @@ export function IncomeItemsPanel({ onNotice }: { onNotice: (msg: string) => void
               icon={<Wallet className="w-4 h-4" />}
               iconClassName="bg-teal-50 text-teal-700"
               title="헌금 항목"
-              description="기부금 영수증 자동 포함 (0원 현물 제외)"
+              description="기부금 영수증 자동 포함 (0원 헌물 제외)"
               isDonation
               groups={donationGroups}
               onNotice={onNotice}
@@ -210,17 +205,6 @@ export function IncomeItemsPanel({ onNotice }: { onNotice: (msg: string) => void
                     className="w-28 rounded-xl border border-violet-200 bg-violet-50/50 px-2.5 py-2 text-xs"
                   />
                 )}
-                <label className="inline-flex items-center gap-1.5 px-2.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-600 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={newDonationAllowInKind}
-                    onChange={(e) =>
-                      setNewDonationAllowInKind(e.target.checked)
-                    }
-                    className="rounded border-slate-300 text-amber-600"
-                  />
-                  현물(0원) 허용
-                </label>
                 <button
                   type="submit"
                   disabled={!newDonationName.trim()}

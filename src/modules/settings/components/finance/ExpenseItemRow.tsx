@@ -9,7 +9,7 @@ import { ConfirmDialog } from "../ConfirmDialog";
 import { parseKeywords } from "../FinanceItemControls";
 import {
   Field,
-  FIELD_CLASS,
+  EDIT_FIELD_CLASS,
   OrgEditPanel,
   OrgRow,
   RowHiddenBadge,
@@ -147,15 +147,13 @@ function ExpenseItemEditor({
         label={item.name}
         onSave={save}
         onCancel={onClose}
+        usageSwitch={<UsageSwitch hidden={hidden} onChange={setHidden} />}
         onDelete={keepReason ? undefined : remove}
         note={keepReason}
         saveDisabled={!nextName}
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-          <Field
-            label="중분류 항목명"
-            hint="기존 지출 기록·예산·고정 지출의 항목명도 함께 바뀝니다. 성격이 다른 항목은 새로 추가해 주세요."
-          >
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-2.5">
+          <Field label="중분류 항목명" className="col-span-2 sm:col-span-1">
             <input
               type="text"
               value={name}
@@ -164,7 +162,7 @@ function ExpenseItemEditor({
                 setError(null);
               }}
               aria-label="중분류 항목명"
-              className={`${FIELD_CLASS} w-full font-semibold`}
+              className={`${EDIT_FIELD_CLASS} w-full font-semibold`}
             />
           </Field>
           <Field label="소속 대분류">
@@ -176,7 +174,7 @@ function ExpenseItemEditor({
               }}
               disabled={groupNames.length < 2}
               aria-label="소속 대분류"
-              className={`${FIELD_CLASS} w-full`}
+              className={`${EDIT_FIELD_CLASS} w-full`}
             >
               {groupNames.map((g) => (
                 <option key={g} value={g}>
@@ -190,7 +188,7 @@ function ExpenseItemEditor({
               value={taxType}
               onChange={(e) => setTaxType(e.target.value as ExpenseTaxType)}
               aria-label="세무 구분"
-              className={`${FIELD_CLASS} w-full`}
+              className={`${EDIT_FIELD_CLASS} w-full`}
             >
               <option value="일반">일반</option>
               <option value="과세">목회자 사례비(과세)</option>
@@ -199,8 +197,8 @@ function ExpenseItemEditor({
           </Field>
         </div>
         <Field
-          label="자동분류 키워드 (쉼표로 구분)"
-          hint={hidden ? "숨김 항목은 자동분류 추천에서 제외됩니다." : undefined}
+          label="자동분류 키워드 (쉼표 구분)"
+          className="sm:flex sm:items-center sm:gap-3 sm:space-y-0 sm:[&>span]:shrink-0"
         >
           <input
             type="text"
@@ -208,18 +206,8 @@ function ExpenseItemEditor({
             onChange={(e) => setKeywords(e.target.value)}
             aria-label="자동분류 키워드"
             placeholder="예: 전기세, 가스비, 수도요금, 월세"
-            className={`${FIELD_CLASS} w-full`}
+            className={`${EDIT_FIELD_CLASS} w-full`}
           />
-        </Field>
-        <Field
-          label="사용 여부"
-          hint={
-            hidden
-              ? "지출 입력·자동분류·차기 예산에서 빠지고, 예산이나 금액이 있는 해의 보고서에는 그대로 나옵니다."
-              : undefined
-          }
-        >
-          <UsageSwitch hidden={hidden} onChange={setHidden} />
         </Field>
         {error && (
           <p role="alert" className="text-xs font-semibold text-rose-600 break-keep">

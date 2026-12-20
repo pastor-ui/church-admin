@@ -23,7 +23,15 @@ export const RECEIPT_DONATION_TYPES = [
   "법정기부금",
 ] as const;
 
+/**
+ * 발급대장에 저장되는 기부 형태 값. 이미 발급된 기록과 이어지도록 저장값은 바꾸지 않고,
+ * 화면 · 발급대장에는 contributionFormLabel 로 `헌물`이라고 표시
+ */
 export type ReceiptContributionForm = "현금" | "현물";
+
+export function contributionFormLabel(form: ReceiptContributionForm | undefined): string {
+  return form === "현물" ? "헌물" : "현금";
+}
 
 /**
  * 발급본에 실제로 찍힌 최종 내용 (직접수정·수기 발급 시 보관).

@@ -7,6 +7,7 @@ import { MINISTRY_TEAM_CATEGORY_PRESETS, type MinistryTeam } from "@/modules/gro
 import { useLabelText } from "@/modules/settings/use-church-labels";
 import { moveItem } from "../FinanceItemControls";
 import {
+  EDIT_FIELD_CLASS,
   Field,
   FIELD_CLASS,
   OrderToggle,
@@ -25,9 +26,11 @@ const RESERVED_NAME = "새가족팀";
 function CategorySelect({
   value,
   onChange,
+  fieldClass = FIELD_CLASS,
 }: {
   value: string;
   onChange: (next: string) => void;
+  fieldClass?: string;
 }) {
   const isPreset = MINISTRY_TEAM_CATEGORY_PRESETS.includes(value);
   const [custom, setCustom] = useState(!isPreset);
@@ -46,7 +49,7 @@ function CategorySelect({
             onChange(e.target.value);
           }
         }}
-        className={FIELD_CLASS}
+        className={fieldClass}
         aria-label="분야 선택"
       >
         {MINISTRY_TEAM_CATEGORY_PRESETS.map((cat) => (
@@ -64,7 +67,7 @@ function CategorySelect({
           placeholder="분야 이름"
           aria-label="분야 이름 직접 입력"
           maxLength={12}
-          className={`${FIELD_CLASS} w-32`}
+          className={`${fieldClass} w-32`}
           autoFocus={justPicked}
         />
       )}
@@ -109,22 +112,22 @@ function TeamEditor({
       onDelete={onDelete}
       saveDisabled={!nextName || !nextCategory}
     >
-      <div className="flex flex-wrap gap-3">
-        <Field
-          label="사역팀 이름"
-          hint="이름을 바꿔도 성도 배정은 그대로 유지됩니다."
-          className="w-full sm:w-72"
-        >
+      <div className="flex flex-wrap gap-x-3 gap-y-2.5">
+        <Field label="사역팀 이름" className="w-full sm:w-72">
           <input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
             aria-label="사역팀 이름"
-            className={`${FIELD_CLASS} w-full font-semibold`}
+            className={`${EDIT_FIELD_CLASS} w-full font-semibold`}
           />
         </Field>
         <Field label="분야">
-          <CategorySelect value={category} onChange={setCategory} />
+          <CategorySelect
+            value={category}
+            onChange={setCategory}
+            fieldClass={EDIT_FIELD_CLASS}
+          />
         </Field>
       </div>
     </OrgEditPanel>

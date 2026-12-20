@@ -290,7 +290,7 @@ export function ReceiptPreviewModal({
   const [tYear, tMonth, tDay] = today.split("-");
   const koreanHint = formatKoreanAmountHint(content.amount);
   const typeCode = donationTypeCode(content.donationType, settings.donationCode);
-  // 법정 서식 "구분(금전 또는 현물)" — 수기 현물 기부 외에는 모두 금전
+  // 법정 서식의 구분란은 "금전 또는 현물"로 적도록 정해져 있어 인쇄본에서만 `현물` 표기를 유지 (수기 헌물 기부 외에는 모두 금전)
   const isInKind = isManual && content.contributionForm === "현물";
   const inKindItem = isInKind ? content.itemDescription?.trim() ?? "" : "";
   const remarkText = [

@@ -1906,7 +1906,7 @@ export function MemberDetailDrawer({
                             <td className="py-1.5 px-2 sm:px-3 text-right font-extrabold text-slate-900 whitespace-nowrap align-top sm:align-middle">
                               {showAmounts
                                 ? row.amount === 0
-                                  ? "현물 (0원)"
+                                  ? "헌물 (0원)"
                                   : formatKRW(row.amount)
                                 : "••••••원"}
                             </td>

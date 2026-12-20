@@ -55,6 +55,8 @@ church-admin/
 | `src/lib/mock-store.ts` | 앱 전체 상태와 기능. `INITIAL_SETTINGS`(설치 기본값), `DEMO_SETTINGS`(체험용) |
 | `src/lib/finance-seed.ts` | 기본 통장·계정과 체험용 가상 재정 자료 |
 | `src/lib/church-name.ts` | 로그인 전 교회 이름 · 브라우저 탭 제목 |
+| `src/components/AppShell.tsx` | PC 사이드바 · 모바일 메뉴 · 화면 틀 |
+| `src/components/ProgramInfoModal.tsx` | `프로그램 정보` 버튼과 창 (제작자 · 사용 원칙) |
 | `src/lib/auto-backup.ts` | 기기 안 자동 시점 백업 |
 | `src/modules/auth/AuthProvider.tsx` | 로그인 · 가입 · 권한 · 미리보기 |
 | `src/modules/auth/components/LoginScreen.tsx` | 로그인 · 사용 신청 · 승인 대기 화면 |

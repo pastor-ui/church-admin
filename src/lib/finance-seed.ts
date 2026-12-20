@@ -749,7 +749,7 @@ const RAW_OFFERINGS: OfferingRecord[] = [
     method: "성전",
     accountId: "acc-main",
     amount: 0,
-    memo: "강단 꽃꽂이 (현물 봉헌)",
+    memo: "강단 꽃꽂이 (헌물 봉헌)",
     createdAt: "2026-12-13T12:08:00",
   },
   {

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -42,6 +42,7 @@ import {
 } from "@/lib/mock-store";
 import { ChurchLogo } from "@/components/ChurchLogo";
 import { CloudSaveBanner } from "@/components/CloudSaveBanner";
+import { ProgramInfoButton, ProgramInfoModal } from "@/components/ProgramInfoModal";
 import { NAV_ITEMS, ZONE_STYLES, type NavItem } from "@/components/nav-config";
 import {
   FINANCE_LOCK_MESSAGE,
@@ -308,6 +309,8 @@ function MainShell({ children }: { children: React.ReactNode }) {
   const auth = useAuth();
   const { resetSampleData, settings, access, cloud } = useChurchStore();
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
+  const [isProgramInfoOpen, setIsProgramInfoOpen] = useState(false);
+  const closeProgramInfo = useCallback(() => setIsProgramInfoOpen(false), []);
 
   const roles = access.roles;
   const pathAllowed = canAccessPath(roles, pathname);
@@ -505,6 +508,7 @@ function MainShell({ children }: { children: React.ReactNode }) {
         {/* Sidebar Footer: 계정 · 권한 미리보기 · 로그아웃 */}
         <div className="p-3 border-t border-slate-300 shrink-0" data-ro-ignore>
           <AccountFooter onReset={handleReset} />
+          <ProgramInfoButton onClick={() => setIsProgramInfoOpen(true)} className="mt-1.5 -mb-1" />
         </div>
       </aside>
 
@@ -859,11 +863,19 @@ function MainShell({ children }: { children: React.ReactNode }) {
                     }}
                   />
                 </div>
+                <ProgramInfoButton
+                  onClick={() => {
+                    setIsMobileDrawerOpen(false);
+                    setIsProgramInfoOpen(true);
+                  }}
+                />
               </div>
             </div>
           </div>
         </div>
       )}
+
+      {isProgramInfoOpen && <ProgramInfoModal onClose={closeProgramInfo} />}
     </div>
   );
 }

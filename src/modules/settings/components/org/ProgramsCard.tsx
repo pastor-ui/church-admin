@@ -7,6 +7,7 @@ import type { Program, ProgramLesson } from "@/modules/programs";
 import { useLabelText, useServiceOptions } from "@/modules/settings/use-church-labels";
 import { moveItem } from "../FinanceItemControls";
 import {
+  EDIT_FIELD_CLASS,
   Field,
   FIELD_CLASS,
   OrderToggle,
@@ -28,16 +29,18 @@ const STATUS_STYLE: Record<Program["status"], string> = {
 function StatusSelect({
   value,
   onChange,
+  fieldClass = FIELD_CLASS,
 }: {
   value: Program["status"];
   onChange: (next: Program["status"]) => void;
+  fieldClass?: string;
 }) {
   return (
     <select
       value={value}
       onChange={(e) => onChange(e.target.value as Program["status"])}
       aria-label="진행 상태"
-      className={FIELD_CLASS}
+      className={fieldClass}
     >
       <option value="진행중">진행중</option>
       <option value="예정">예정</option>
@@ -96,14 +99,14 @@ function ProgramEditor({
       saveDisabled={!title.trim()}
       deleteDisabledReason={deleteDisabledReason}
     >
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-x-3 gap-y-2.5">
         <Field label="과정명" className="flex-1 min-w-[200px]">
           <input
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             aria-label="과정명"
-            className={`${FIELD_CLASS} w-full font-semibold`}
+            className={`${EDIT_FIELD_CLASS} w-full font-semibold`}
           />
         </Field>
         <Field label="총 주차 수">
@@ -117,18 +120,18 @@ function ProgramEditor({
                 setWeeks(Math.max(1, Math.min(MAX_WEEKS, Math.floor(Number(e.target.value)) || 1)))
               }
               aria-label="총 주차 수"
-              className={`${FIELD_CLASS} w-20 text-center tabular-nums`}
+              className={`${EDIT_FIELD_CLASS} w-20 text-center tabular-nums`}
             />
             <span className="text-xs text-slate-500">주</span>
           </span>
         </Field>
         <Field label="진행 상태">
-          <StatusSelect value={status} onChange={setStatus} />
+          <StatusSelect value={status} onChange={setStatus} fieldClass={EDIT_FIELD_CLASS} />
         </Field>
       </div>
 
       <Field label="주차별 강의 제목 (선택 사항)">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-x-3 gap-y-1.5">
           {lessons.map((lesson) => (
             <label key={lesson.number} className="flex items-center gap-2">
               <span className="text-xs font-bold text-slate-500 w-9 shrink-0 tabular-nums">
@@ -145,7 +148,7 @@ function ProgramEditor({
                   if (e.key === "Enter") e.preventDefault();
                 }}
                 placeholder={`${lesson.number}강 제목`}
-                className={`${FIELD_CLASS} flex-1 min-w-0`}
+                className={`${EDIT_FIELD_CLASS} flex-1 min-w-0`}
               />
             </label>
           ))}
