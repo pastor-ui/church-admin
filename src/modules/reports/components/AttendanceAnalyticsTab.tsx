@@ -11,8 +11,9 @@ import {
   UserPlus,
   Printer,
   Download,
-  ArrowUpDown,
   BarChart3,
+  ChevronDown,
+  ClipboardList,
 } from "lucide-react";
 import {
   formatDateWithWeekday,
@@ -26,18 +27,11 @@ import {
   UI_DATE_SHORTCUT_BTN,
   UI_SEGMENT_GROUP,
   UI_SEGMENT_ITEM,
-  UI_TABLE_CTRL_SELECT,
-  UI_TABLE_SEGMENT_GROUP,
-  UI_TABLE_SEGMENT_ITEM,
+  UI_TABLE_CTRL_BTN,
   UI_TOOLBAR_BTN,
   UI_TOOLBAR_DATE_SELECT,
   UI_TOOLBAR_ICON,
 } from "@/lib/ui-tokens";
-import {
-  CELL_GROUP_COLOR_OPTIONS,
-  getSafeCellGroupStyle,
-  normalizeCellGroupColor,
-} from "@/modules/groups";
 import {
   WeeklyAttendanceReportSheet,
   type WeeklyAttendanceReportHandle,
@@ -46,8 +40,18 @@ import { defaultChurchSunday } from "@/lib/church-week";
 import { getAfternoonOffMap } from "@/modules/attendance/types";
 import { useLabelText, useServiceOptions } from "@/modules/settings/use-church-labels";
 import { secondaryServiceSessions } from "@/modules/attendance/types";
+import { buildAttendanceDays } from "@/modules/attendance/attendance-days";
+import { getMemberRoleOptions } from "@/modules/members/roles";
+import {
+  buildRoleComparison,
+  groupFilter,
+  newcomerTeamFilter,
+  type ComparisonRow,
+  type SundayView,
+} from "../sunday-attendance";
+import { AttendanceComparisonCard } from "./attendance/AttendanceComparisonCard";
+import { GroupAttendanceModal, type GroupAttendanceTarget } from "./attendance/GroupAttendanceModal";
 
-type MemberSortKey = "rate_desc" | "rate_asc" | "name_asc";
 /** 오후예배 없음(휴회)으로 기록된 주일 */
 interface AfternoonOffSunday {
   date: string;
@@ -87,7 +91,12 @@ function summarizeAfternoon(
   };
 }
 
-export function AttendanceAnalyticsTab() {
+interface AttendanceAnalyticsTabProps {
+  /** `주일 출석 현황` 탭으로 이동 — 조건을 넘기면 그 기간·대상이 적용된 채로 열림 */
+  onOpenSundayTab: (view?: SundayView) => void;
+}
+
+export function AttendanceAnalyticsTab({ onOpenSundayTab }: AttendanceAnalyticsTabProps) {
   const tx = useLabelText();
   const {
     members,
@@ -156,8 +165,8 @@ export function AttendanceAnalyticsTab() {
     2
   );
   const [hoveredBucketKey, setHoveredBucketKey] = useState<string | null>(null);
-  const [groupFilter, setGroupFilter] = useState<string>("all");
-  const [sortKey, setSortKey] = useState<MemberSortKey>("rate_desc");
+  const [showTrendTable, setShowTrendTable] = useState(false);
+  const [groupTarget, setGroupTarget] = useState<GroupAttendanceTarget | null>(null);
   const weeklyAttendanceRef = useRef<WeeklyAttendanceReportHandle>(null);
 
   // 메인 홈 `2~3주 연속 결석 주의` 카드에서 이동(?focus=absence):
@@ -466,17 +475,11 @@ export function AttendanceAnalyticsTab() {
           ? Math.round((sumPresent / (totalSundays * headcount)) * 1000) / 10
           : 0;
 
-      const safeColor = normalizeCellGroupColor(cg.color);
-      const colorMeta = CELL_GROUP_COLOR_OPTIONS.find(
-        (o) => o.value === safeColor
-      );
-
       return {
         id: cg.id,
         name: cg.name,
         leaderName: cg.leaderName || "-",
-        color: safeColor,
-        hex: colorMeta?.hex ?? "#14b8a6",
+        color: cg.color,
         headcount,
         avgPresent,
         avgRate,
@@ -485,6 +488,71 @@ export function AttendanceAnalyticsTab() {
 
     return list;
   }, [cellGroups, members, yearSundays, settings]);
+
+  const groupRows = useMemo<ComparisonRow[]>(
+    () =>
+      groupComparison.map((g) => ({
+        key: groupFilter(g.id),
+        name: g.name,
+        sub: g.leaderName === "-" ? undefined : g.leaderName,
+        color: g.color,
+        headcount: g.headcount,
+        avgMorning: g.avgPresent,
+        rate: g.avgRate,
+      })),
+    [groupComparison]
+  );
+
+  const roleRows = useMemo(
+    () =>
+      buildRoleComparison(
+        activeMembers,
+        buildAttendanceDays(sundayMorningAttendance, afternoonSessions, {
+          year: selectedYear,
+          startMonth: periodMeta.startMonth,
+          endMonth: periodMeta.endMonth,
+          secondaryOn,
+        }),
+        getMemberRoleOptions(settings, activeMembers),
+        secondaryOn
+      ),
+    [
+      activeMembers,
+      sundayMorningAttendance,
+      afternoonSessions,
+      selectedYear,
+      periodMeta.startMonth,
+      periodMeta.endMonth,
+      settings,
+      secondaryOn,
+    ]
+  );
+
+  /** 지금 보고 있는 기간 + 누른 대상 → 그룹 상세 팝업 (주간은 그 주일이 속한 달을 열고 그 주일을 강조) */
+  const openGroupDetail = (filter: string) => {
+    const weekly = periodMode === "weekly";
+    const month = weekly ? Number(weeklySundayDate.slice(5, 7)) : selectedMonth;
+    setGroupTarget({
+      highlightDate: weekly ? weeklySundayDate : undefined,
+      view: {
+        period:
+          weekly || periodMode === "monthly"
+            ? "monthly"
+            : periodMode === "half"
+            ? selectedHalf === 1
+              ? "h1"
+              : "h2"
+            : periodMode,
+        year: weekly ? Number(weeklySundayDate.slice(0, 4)) : selectedYear,
+        month,
+        quarter: selectedQuarter,
+        service: secondaryOn ? "both" : "morning",
+        filter,
+        query: "",
+        sort: "name",
+      },
+    });
+  };
 
   // 4. Newcomer settlement analysis for selectedYear
   const newcomerAnalysis = useMemo(() => {
@@ -548,7 +616,7 @@ export function AttendanceAnalyticsTab() {
     };
   }, [members, selectedYear, availableYears]);
 
-  // 5. Member-by-member annual attendance table
+  // 5. 성도별 출석 집계 (CSV 전용 — 화면은 `주일 출석 현황` 탭)
   const memberAttendanceRows = useMemo(() => {
     const totalSundays = yearSundays.length;
 
@@ -572,9 +640,7 @@ export function AttendanceAnalyticsTab() {
 
       return {
         member: m,
-        groupId: m.status === "새가족" ? "newcomer" : m.cellGroupId,
         groupName,
-        groupColor: m.status === "새가족" ? "emerald" : group?.color,
         morningCount,
         afternoonCount,
         totalSundays,
@@ -582,23 +648,10 @@ export function AttendanceAnalyticsTab() {
       };
     });
 
-    const filtered = rows.filter((r) => {
-      if (groupFilter === "all") return true;
-      return r.groupId === groupFilter;
-    });
-
-    return filtered.sort((a, b) => {
-      if (sortKey === "rate_desc") {
-        if (b.rate !== a.rate) return b.rate - a.rate;
-        return a.member.name.localeCompare(b.member.name, "ko");
-      }
-      if (sortKey === "rate_asc") {
-        if (a.rate !== b.rate) return a.rate - b.rate;
-        return a.member.name.localeCompare(b.member.name, "ko");
-      }
-      return a.member.name.localeCompare(b.member.name, "ko");
-    });
-  }, [activeMembers, yearSundays, cellGroups, groupFilter, sortKey]);
+    return rows.sort(
+      (a, b) => b.rate - a.rate || a.member.name.localeCompare(b.member.name, "ko")
+    );
+  }, [activeMembers, yearSundays, cellGroups]);
 
   const handleExportCsv = () => {
     const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
@@ -667,7 +720,34 @@ export function AttendanceAnalyticsTab() {
     }
     lines.push("");
 
-    lines.push(["[3] 성도별 연간 출석 집계"].map(esc).join(","));
+    lines.push(["[3] 직분별 출석 비교"].map(esc).join(","));
+    lines.push(
+      [
+        "직분",
+        "재적 인원(명)",
+        "평균 오전 출석(명)",
+        "오전 출석률(%)",
+        ...(secondaryOn ? [tx("평균 오후 출석(명)")] : []),
+      ]
+        .map(esc)
+        .join(",")
+    );
+    for (const r of roleRows) {
+      lines.push(
+        [
+          r.name,
+          r.headcount,
+          r.avgMorning,
+          `${r.rate}%`,
+          ...(secondaryOn ? [r.avgAfternoon ?? "휴회"] : []),
+        ]
+          .map(esc)
+          .join(",")
+      );
+    }
+    lines.push("");
+
+    lines.push(["[4] 성도별 연간 출석 집계"].map(esc).join(","));
     lines.push(
       ["이름", "직분", tx("소속 목장"), "주일 오전 출석(회)", ...(secondaryOn ? [tx("오후예배 출석(회)")] : []), "집계 주일수", "연간 오전 출석률(%)"]
         .map(esc)
@@ -723,7 +803,8 @@ export function AttendanceAnalyticsTab() {
   }, [yearSundays, activeIdSet]);
 
   return (
-    <div className="space-y-6 print:space-y-3">
+    <>
+    <div className="space-y-5 print:space-y-3">
       {/* Top 5-Period Selector Bar (주간 · 월간 · 분기 · 반기 · 연간 — hidden on print) */}
       <div className="no-print bg-white rounded-2xl border border-slate-300 shadow-xs p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -914,6 +995,9 @@ export function AttendanceAnalyticsTab() {
           availableSundays={availableSundays}
           hideTopBar
           highlightAbsence={highlightAbsence}
+          onSelectGroup={(groupId, isNewcomerTeam) =>
+            openGroupDetail(isNewcomerTeam ? newcomerTeamFilter(groupId) : groupFilter(groupId))
+          }
         />
       ) : (
         <>
@@ -1047,8 +1131,8 @@ export function AttendanceAnalyticsTab() {
           <div>
             <h2 className="text-base print:text-xs font-extrabold text-slate-900">
               {periodMode === "monthly"
-                ? `${selectedYear}년 ${selectedMonth}월 주일별 출석 추이 및 증감표`
-                : `${selectedYear}년 ${periodMeta.shortLabel} 월별 출석 추이 및 증감표`}
+                ? `${selectedYear}년 ${selectedMonth}월 주일별 출석 추이`
+                : `${selectedYear}년 ${periodMeta.shortLabel} 월별 출석 추이`}
             </h2>
             <p className="text-xs print:text-[10px] text-slate-500 mt-0.5">
               {!secondaryOn
@@ -1060,7 +1144,7 @@ export function AttendanceAnalyticsTab() {
                 : tx("월평균 주일 오전 출석(막대)과 오후예배 출석(꺾은선) 흐름을 월별로 비교합니다")}
             </p>
           </div>
-          <div className="flex items-center gap-4 text-xs print:text-[10px] font-bold">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs print:text-[10px] font-bold">
             <span className="inline-flex items-center gap-1.5 text-slate-700">
               <span className="w-3 h-3 rounded-xs bg-blue-500 inline-block" />
               {periodMode === "monthly" ? "주일 오전" : "월평균 주일 오전"}
@@ -1074,11 +1158,22 @@ export function AttendanceAnalyticsTab() {
                 {periodMode === "monthly" ? tx("오후예배") : tx("월평균 오후예배")}
               </span>
             )}
+            <button
+              type="button"
+              aria-expanded={showTrendTable}
+              onClick={() => setShowTrendTable((v) => !v)}
+              className={`${UI_TABLE_CTRL_BTN} print:hidden border border-slate-300 bg-white hover:bg-slate-50 text-slate-700`}
+            >
+              {showTrendTable ? "표 접기" : "표로 보기"}
+              <ChevronDown
+                className={`w-4 h-4 shrink-0 transition-transform ${showTrendTable ? "rotate-180" : ""}`}
+              />
+            </button>
           </div>
         </div>
 
         {/* Combo Chart */}
-        <div className="p-5 print:p-3 border-b border-slate-200">
+        <div className="p-5 print:p-3">
           <div className="relative h-52 print:h-36 pt-6 print:pt-4 pb-2 px-2">
             {/* Horizontal guide lines */}
             <div className="absolute inset-x-2 top-6 bottom-8 flex flex-col justify-between pointer-events-none">
@@ -1244,8 +1339,12 @@ export function AttendanceAnalyticsTab() {
           </div>
         </div>
 
-        {/* Summary Table */}
-        <div className="overflow-x-auto">
+        {/* 증감표 — 화면에서는 `표로 보기`를 눌렀을 때만, 인쇄에는 항상 포함 */}
+        <div
+          className={`overflow-x-auto border-t border-slate-200 ${
+            showTrendTable ? "" : "hidden print:block"
+          }`}
+        >
           <table className="w-full text-left border-collapse text-xs sm:text-sm print:text-[10.5px] [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
             <thead>
               <tr>
@@ -1309,13 +1408,13 @@ export function AttendanceAnalyticsTab() {
                     </td>
                   )}
                   {secondaryOn && (
-                    <td className="py-2.5 px-3 text-right">
+                    <td className="py-2.5 print:py-1 px-3 print:px-2 text-right">
                       {m.sundayCount > 0 && m.afternoonRatio !== null
                         ? `${m.afternoonRatio}%`
                         : "-"}
                     </td>
                   )}
-                  <td className="py-2.5 px-4 text-right font-bold">
+                  <td className="py-2.5 print:py-1 px-4 print:px-2.5 text-right font-bold">
                     {m.momDelta === null ? (
                       <span className="text-slate-400 font-normal">-</span>
                     ) : m.momDelta > 0 ? (
@@ -1341,115 +1440,15 @@ export function AttendanceAnalyticsTab() {
 
       {/* 3 & 4. Cell-Group Attendance Comparison + Newcomer Settlement Analysis (인쇄 시 페이지 경계 쪼개짐 방지) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 print:grid-cols-12 gap-5 print:gap-3">
-        {/* 3. Cell-Group Comparison (7 cols) */}
-        <section className="lg:col-span-7 print:col-span-7 bg-white rounded-2xl border border-slate-300 shadow-xs overflow-hidden flex flex-col print:break-inside-avoid">
-          <div className="px-5 py-4 print:px-3 print:py-2 border-b border-slate-300">
-            <h2 className="text-base print:text-xs font-extrabold text-slate-900">
-              {tx("목장별 ")}{periodMeta.shortLabel} 출석률 비교 분석
-            </h2>
-            <p className="text-xs print:text-[10px] text-slate-500 mt-0.5">
-              {tx("교회 설정의 목장 컬러가 반영된 목장별 현재 인원 ·")}{" "}
-              {periodMode === "annual" ? "연평균" : "기간 평균"} 출석 · 출석률(%)
-              비교
-            </p>
-          </div>
-
-          <div className="p-5 print:p-3 space-y-3.5 print:space-y-2 border-b border-slate-200">
-            {groupComparison.map((grp) => {
-              const style = getSafeCellGroupStyle(grp.color);
-              return (
-                <div key={grp.id} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs sm:text-sm">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`w-2.5 h-2.5 rounded-full ${style.dot}`}
-                      />
-                      <span className="font-extrabold text-slate-900">
-                        {grp.name}
-                      </span>
-                      <span className="text-xs text-slate-500">
-                        {tx("리더 ")}{grp.leaderName}
-                      </span>
-                    </div>
-                    <div className="tabular-nums text-xs sm:text-sm">
-                      <span className="text-slate-600 mr-2">
-                        평균{" "}
-                        <strong className="text-slate-900">
-                          {grp.avgPresent}
-                        </strong>
-                        /{grp.headcount}명
-                      </span>
-                      <strong className="font-extrabold text-slate-900">
-                        {grp.avgRate}%
-                      </strong>
-                    </div>
-                  </div>
-                  <div className="h-2.5 rounded-full bg-slate-100 border border-slate-200 overflow-hidden">
-                    <div
-                      className={`h-full rounded-full ${style.bar}`}
-                      style={{ width: `${Math.min(100, grp.avgRate)}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* 모바일(md 미만)은 위 막대 목록(목장·리더·평균/인원·출석률)과 내용이 같아 표를 숨김 */}
-          <div className="hidden md:block print:block overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs sm:text-sm print:text-[10px] [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
-              <thead>
-                <tr>
-                  <th className="py-2.5 print:py-1 px-4 print:px-2">{tx("목장명")}</th>
-                  <th className="py-2.5 print:py-1 px-3 print:px-2">{tx("리더")}</th>
-                  <th className="py-2.5 print:py-1 px-3 print:px-2 text-right">
-                    현재 인원
-                  </th>
-                  <th className="py-2.5 print:py-1 px-3 print:px-2 text-right">
-                    {periodMode === "annual" ? "연평균 출석" : "기간 평균 출석"}
-                  </th>
-                  <th className="py-2.5 print:py-1 px-4 print:px-2 text-right">
-                    {periodMode === "annual"
-                      ? "연간 평균 출석률"
-                      : `${periodMeta.shortLabel} 평균 출석률`}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 tabular-nums">
-                {groupComparison.map((grp) => {
-                  const style = getSafeCellGroupStyle(grp.color);
-                  return (
-                    <tr key={`gt-${grp.id}`}>
-                      <td className="py-2.5 px-4 font-bold text-slate-900">
-                        <span className="inline-flex items-center gap-1.5">
-                          <span
-                            className={`w-2 h-2 rounded-full ${style.dot}`}
-                          />
-                          {grp.name}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 text-slate-600">
-                        {grp.leaderName}
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-semibold">
-                        {grp.headcount}명
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-semibold">
-                        {grp.avgPresent}명
-                      </td>
-                      <td className="py-2.5 px-4 text-right font-extrabold text-teal-800">
-                        {grp.avgRate}%
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
+        <AttendanceComparisonCard
+          periodLabel={`${selectedYear}년 ${periodMeta.shortLabel}`}
+          groupRows={groupRows}
+          roleRows={roleRows}
+          onSelect={openGroupDetail}
+        />
 
         {/* 4. Newcomer Settlement Analysis (5 cols) */}
-        <section className="lg:col-span-5 print:col-span-5 bg-white rounded-2xl border border-slate-300 shadow-xs p-5 print:p-3 flex flex-col justify-between space-y-5 print:space-y-2.5 print:break-inside-avoid">
+        <section className="lg:col-span-5 print:col-span-12 bg-white rounded-2xl border border-slate-300 shadow-xs p-5 print:p-3 flex flex-col justify-between space-y-5 print:space-y-2.5 print:break-inside-avoid">
           <div className="space-y-4">
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -1580,234 +1579,28 @@ export function AttendanceAnalyticsTab() {
         </section>
       </div>
 
-      {/* 5. Member-by-member Period Attendance Table */}
-      <section className="bg-white rounded-2xl border border-slate-300 shadow-xs overflow-hidden print:break-before-page">
-        <div className="px-5 py-4 print:px-3 print:py-2 border-b border-slate-300 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base print:text-xs font-extrabold text-slate-900">
-              성도별 {selectedYear}년 {periodMeta.shortLabel} 출석 집계표
-            </h2>
-            <p className="text-xs print:text-[10px] text-slate-500 mt-0.5">
-              현역 성도 {memberAttendanceRows.length}명 표시 · 총{" "}
-              {annualKpi.totalSundays}{secondaryOn
-                ? tx("주 기준 개인별 주일 오전·오후 출석 횟수 및")
-                : "주 기준 개인별 주일 오전 출석 횟수 및"}{" "}
-              {periodMeta.shortLabel} 출석률
-            </p>
-          </div>
-
-          <div className="no-print flex flex-wrap items-center gap-2">
-            <select
-              value={groupFilter}
-              onChange={(e) => setGroupFilter(e.target.value)}
-              className={UI_TABLE_CTRL_SELECT}
-            >
-              <option value="all">{tx("목장 필터: 전체 (")}{activeMembers.length}명)</option>
-              {cellGroups.map((cg) => (
-                <option key={cg.id} value={cg.id}>
-                  {cg.name}
-                </option>
-              ))}
-              <option value="newcomer">새가족 (진행중)</option>
-            </select>
-
-            <div className={UI_TABLE_SEGMENT_GROUP}>
-              <button
-                type="button"
-                onClick={() => setSortKey("rate_desc")}
-                className={`${UI_TABLE_SEGMENT_ITEM} ${
-                  sortKey === "rate_desc"
-                    ? "bg-slate-900 text-white"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                <ArrowUpDown className={UI_TOOLBAR_ICON} />
-                출석률 높은순
-              </button>
-              <button
-                type="button"
-                onClick={() => setSortKey("rate_asc")}
-                className={`${UI_TABLE_SEGMENT_ITEM} ${
-                  sortKey === "rate_asc"
-                    ? "bg-slate-900 text-white"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                출석률 낮은순
-              </button>
-              <button
-                type="button"
-                onClick={() => setSortKey("name_asc")}
-                className={`${UI_TABLE_SEGMENT_ITEM} ${
-                  sortKey === "name_asc"
-                    ? "bg-slate-900 text-white"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                이름순
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* 모바일(md 미만): 성도별 2줄 카드 (1줄 이름·직분·목장 + 출석률 / 2줄 오전·오후 출석) */}
-        <ul className="md:hidden print:hidden divide-y divide-slate-200 tabular-nums">
-          {memberAttendanceRows.length === 0 ? (
-            <li className="py-10 text-center text-sm text-slate-400">
-              조건에 해당하는 성도가 없습니다.
-            </li>
-          ) : (
-            memberAttendanceRows.map((row) => {
-              const style = getSafeCellGroupStyle(row.groupColor);
-              return (
-                <li key={row.member.id} className="px-4 py-2.5 space-y-1">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-extrabold text-sm text-slate-900 whitespace-nowrap">
-                      {row.member.name}
-                    </span>
-                    <span className="text-xs text-slate-500 whitespace-nowrap">
-                      {row.member.role}
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[12px] font-semibold whitespace-nowrap min-w-0 truncate ${style.bg} ${style.text} ${style.border}`}
-                    >
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${style.dot}`}
-                      />
-                      {row.groupName}
-                    </span>
-                    <span
-                      className={`ml-auto shrink-0 font-extrabold text-sm ${
-                        row.rate >= 80
-                          ? "text-emerald-700"
-                          : row.rate >= 50
-                          ? "text-slate-800"
-                          : "text-amber-700"
-                      }`}
-                    >
-                      {row.rate}%
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-baseline gap-x-2.5 text-xs text-slate-500">
-                    <span className="whitespace-nowrap">
-                      주일 오전{" "}
-                      <strong className="text-slate-900">
-                        {row.morningCount.toLocaleString("ko-KR")}회
-                      </strong>{" "}
-                      / {row.totalSundays}주
-                    </span>
-                    {secondaryOn && <span className="text-slate-300">·</span>}
-                    {secondaryOn && (
-                      <span className="whitespace-nowrap">
-                        {tx("오후예배")}{" "}
-                        <strong className="text-slate-700">
-                          {row.afternoonCount.toLocaleString("ko-KR")}회
-                        </strong>
-                      </span>
-                    )}
-                  </div>
-                </li>
-              );
-            })
-          )}
-        </ul>
-
-        <div className="hidden md:block print:block overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs sm:text-sm">
-            <thead>
-              <tr>
-                <th className="py-3 px-4">성도명 / 직분</th>
-                <th className="py-3 px-3">{tx("소속 목장")}</th>
-                <th className="py-3 px-3 text-right">주일 오전 출석</th>
-                {secondaryOn && (
-                  <th className="py-3 px-3 text-right">{tx("오후예배 출석")}</th>
-                )}
-                <th className="py-3 px-4 text-right w-56">
-                  {periodMode === "annual" ? "연간" : periodMeta.shortLabel} 오전 출석률
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200 tabular-nums">
-              {memberAttendanceRows.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={secondaryOn ? 5 : 4}
-                    className="py-10 text-center text-sm text-slate-400"
-                  >
-                    조건에 해당하는 성도가 없습니다.
-                  </td>
-                </tr>
-              ) : (
-                memberAttendanceRows.map((row) => {
-                  const style = getSafeCellGroupStyle(row.groupColor);
-                  return (
-                    <tr key={row.member.id}>
-                      <td className="py-2.5 px-4">
-                        <span className="font-extrabold text-slate-900">
-                          {row.member.name}
-                        </span>
-                        <span className="ml-1.5 text-xs text-slate-500">
-                          {row.member.role}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border text-xs font-semibold ${style.bg} ${style.text} ${style.border}`}
-                        >
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full ${style.dot}`}
-                          />
-                          {row.groupName}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-bold text-slate-900">
-                        {row.morningCount.toLocaleString("ko-KR")}회
-                        <span className="ml-1 text-xs font-normal text-slate-400">
-                          / {row.totalSundays}주
-                        </span>
-                      </td>
-                      {secondaryOn && (
-                        <td className="py-2.5 px-3 text-right font-semibold text-slate-700">
-                          {row.afternoonCount.toLocaleString("ko-KR")}회
-                        </td>
-                      )}
-                      <td className="py-2.5 px-4">
-                        <div className="flex items-center justify-end gap-2.5">
-                          <div className="hidden sm:block w-28 h-2 rounded-full bg-slate-100 border border-slate-200 overflow-hidden">
-                            <div
-                              className={`h-full rounded-full ${
-                                row.rate >= 80
-                                  ? "bg-emerald-500"
-                                  : row.rate >= 50
-                                  ? "bg-sky-500"
-                                  : "bg-amber-500"
-                              }`}
-                              style={{ width: `${Math.min(100, row.rate)}%` }}
-                            />
-                          </div>
-                          <span
-                            className={`w-14 text-right font-extrabold ${
-                              row.rate >= 80
-                                ? "text-emerald-700"
-                                : row.rate >= 50
-                                ? "text-slate-800"
-                                : "text-amber-700"
-                            }`}
-                          >
-                            {row.rate}%
-                          </span>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <button
+        type="button"
+        onClick={() => onOpenSundayTab()}
+        className="print:hidden inline-flex items-center gap-1.5 px-1 text-sm text-slate-600 hover:text-teal-800"
+      >
+        <ClipboardList className="w-4 h-4 shrink-0 text-teal-700" />
+        <span>
+          성도별 상세 출석은{" "}
+          <strong className="font-bold text-teal-800 underline underline-offset-2">
+            주일 출석 현황
+          </strong>{" "}
+          탭에서 확인하세요
+        </span>
+      </button>
         </>
       )}
     </div>
+    <GroupAttendanceModal
+      target={groupTarget}
+      onClose={() => setGroupTarget(null)}
+      onOpenSundayTab={onOpenSundayTab}
+    />
+    </>
   );
 }

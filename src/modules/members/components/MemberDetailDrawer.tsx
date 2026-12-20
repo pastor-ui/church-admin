@@ -45,16 +45,11 @@ import {
 } from "@/modules/groups";
 import { PastoralNoteCard, VisitationTimeline } from "@/modules/pastoral";
 import { MemberProgramProgress } from "@/modules/programs";
-import {
-  afternoonOffNote,
-  getAfternoonOffMap,
-  secondaryServiceSessions,
-} from "@/modules/attendance/types";
+import { MemberYearAttendancePanel } from "@/modules/attendance/components/MemberYearAttendancePanel";
 import {
   formatDotDate,
   formatKRW,
   formatNewcomerWeekLabel,
-  formatShortDate,
   getNewcomerWeekCount,
   useChurchStore,
 } from "@/lib/mock-store";
@@ -64,7 +59,7 @@ import { MemberPhotoLightbox } from "./MemberPhotoLightbox";
 import { MemberCardPrintModal } from "./MemberCardPrintModal";
 import { maskResidentId } from "../resident-id";
 import { getMemberAgeLabel } from "../age";
-import { useLabelText, useServiceOptions } from "@/modules/settings/use-church-labels";
+import { useLabelText } from "@/modules/settings/use-church-labels";
 
 interface MemberDetailDrawerProps {
   member: Member | null;
@@ -122,7 +117,6 @@ export function MemberDetailDrawer({
   onSelectMember,
 }: MemberDetailDrawerProps) {
   const tx = useLabelText();
-  const { secondaryOn, separate } = useServiceOptions();
   const {
     members,
     cellGroups,
@@ -165,11 +159,6 @@ export function MemberDetailDrawer({
     String(new Date().getFullYear())
   );
   const [showAddTraining, setShowAddTraining] = useState(false);
-
-  // 탭 2: 올해 출석 상태
-  const [attendanceYearPick, setAttendanceYear] = useState<number>(() =>
-    new Date().getFullYear()
-  );
 
   // 탭 3: 헌금 내역 상태 (프라이버시 금액 눈 토글 + 공동명의 포함 토글 + 연도·검색)
   const [offeringYearPick, setOfferingYear] = useState<number | "all">(() =>
@@ -314,19 +303,6 @@ export function MemberDetailDrawer({
 
   // 연도 선택지: 실제 기록이 있는 연도만 (미래 연도 제외, 최신순)
   const currentYear = new Date().getFullYear();
-  const attendanceYearOptions = useMemo(() => {
-    const set = new Set<number>();
-    for (const r of sundayMorningAttendance) {
-      const y = Number(r.date.slice(0, 4));
-      if (y >= 2000 && y <= currentYear) set.add(y);
-    }
-    if (set.size === 0) set.add(currentYear);
-    return Array.from(set).sort((a, b) => b - a);
-  }, [sundayMorningAttendance, currentYear]);
-  const attendanceYear = attendanceYearOptions.includes(attendanceYearPick)
-    ? attendanceYearPick
-    : attendanceYearOptions[0];
-
   const offeringYearOptions = useMemo(() => {
     const set = new Set<number>();
     for (const o of offerings) {
@@ -346,122 +322,6 @@ export function MemberDetailDrawer({
       : `${offeringYearOptions[0]}`;
   const offeringPeriodLabel =
     offeringYear === "all" ? `전체 연도(${offeringYearRangeLabel})` : `${offeringYear}년`;
-
-  // 탭 2 출석 집계
-  const memberAttendanceStats = useMemo(() => {
-    if (!member) {
-      return {
-        totalSundays: 0,
-        afternoonSundays: 0,
-        morningAttended: 0,
-        morningRate: 0,
-        afternoonAttended: 0,
-        afternoonRate: 0,
-        recentStatusLabel: "기록 없음",
-        byMonth: [] as {
-          month: number;
-          weeks: {
-            date: string;
-            shortDate: string;
-            morning: boolean;
-            afternoon: boolean;
-            afternoonOff?: string;
-          }[];
-        }[],
-      };
-    }
-
-    const prefix = `${attendanceYear}-`;
-    const yearMorning = [...sundayMorningAttendance]
-      .filter((r) => r.date.startsWith(prefix))
-      .sort((a, b) => b.date.localeCompare(a.date));
-
-    const yearAfternoonByDate = new Map<string, Set<string>>();
-    for (const s of secondaryServiceSessions(afternoonSessions)) {
-      if (!s.date.startsWith(prefix)) continue;
-      const existing = yearAfternoonByDate.get(s.date) ?? new Set<string>();
-      for (const id of s.memberIds) existing.add(id);
-      yearAfternoonByDate.set(s.date, existing);
-    }
-
-    let morningAttended = 0;
-    let afternoonAttended = 0;
-
-    const monthMap = new Map<
-      number,
-      {
-        date: string;
-        shortDate: string;
-        morning: boolean;
-        afternoon: boolean;
-        afternoonOff?: string;
-      }[]
-    >();
-    const offMap = getAfternoonOffMap(afternoonSessions);
-
-    for (const rec of yearMorning) {
-      const mPresent = rec.memberIds.includes(member.id);
-      const aPresent =
-        yearAfternoonByDate.get(rec.date)?.has(member.id) ?? false;
-      if (mPresent) morningAttended += 1;
-      if (aPresent) afternoonAttended += 1;
-
-      const m = Number(rec.date.slice(5, 7) || 1);
-      const arr = monthMap.get(m) ?? [];
-      arr.push({
-        date: rec.date,
-        shortDate: formatShortDate(rec.date),
-        morning: mPresent,
-        afternoon: aPresent,
-        afternoonOff: offMap.get(rec.date),
-      });
-      monthMap.set(m, arr);
-    }
-
-    const totalSundays = yearMorning.length;
-    const morningRate =
-      totalSundays > 0 ? Math.round((morningAttended / totalSundays) * 100) : 0;
-    // 오후예배 없음(휴회) 주일은 오후 출석률 분모에서 제외
-    const afternoonSundays = yearMorning.filter((r) => !offMap.has(r.date)).length;
-    const afternoonRate =
-      afternoonSundays > 0
-        ? Math.round((afternoonAttended / afternoonSundays) * 100)
-        : 0;
-
-    let recentStatusLabel = "출석 기록 없음";
-    if (yearMorning.length > 0) {
-      if (yearMorning[0].memberIds.includes(member.id)) {
-        recentStatusLabel = `최근 주일(${formatShortDate(
-          yearMorning[0].date
-        )}) 출석`;
-      } else {
-        let streak = 0;
-        for (const r of yearMorning) {
-          if (!r.memberIds.includes(member.id)) streak += 1;
-          else break;
-        }
-        recentStatusLabel = `최근 ${streak}주 결석`;
-      }
-    }
-
-    const byMonth = Array.from(monthMap.entries())
-      .sort((a, b) => b[0] - a[0])
-      .map(([month, weeks]) => ({
-        month,
-        weeks: weeks.sort((a, b) => a.date.localeCompare(b.date)),
-      }));
-
-    return {
-      totalSundays,
-      afternoonSundays,
-      morningAttended,
-      morningRate,
-      afternoonAttended,
-      afternoonRate,
-      recentStatusLabel,
-      byMonth,
-    };
-  }, [member, attendanceYear, sundayMorningAttendance, afternoonSessions]);
 
   // 탭 3 개인 헌금 집계 (본인 귀속 + 공동명의 표기 · 연도/전체 · 항목·메모 검색)
   const memberOfferingsData = useMemo(() => {
@@ -1562,148 +1422,7 @@ export function MemberDetailDrawer({
 
           {/* ================= 탭 2: 올해 출석 ================= */}
           {drawerTab === "attendance" && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between bg-white rounded-2xl border border-slate-300 px-4 py-3">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">
-                    개인별 연간 출석 현황
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    {memberAttendanceStats.recentStatusLabel}
-                  </p>
-                </div>
-                <select
-                  value={attendanceYear}
-                  onChange={(e) => setAttendanceYear(Number(e.target.value))}
-                  className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-800 tabular-nums"
-                >
-                  {attendanceYearOptions.map((yr) => (
-                    <option key={yr} value={yr}>
-                      {yr}년
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className={`grid gap-3 ${secondaryOn ? "grid-cols-2" : "grid-cols-1"}`}>
-                <div className="rounded-2xl bg-white border border-blue-200 p-4 space-y-1">
-                  <p className="text-xs font-semibold text-blue-700">
-                    주일 오전 출석
-                  </p>
-                  <p className="text-2xl font-extrabold text-slate-900 tabular-nums">
-                    {memberAttendanceStats.morningAttended}회{" "}
-                    <span className="text-sm font-bold text-blue-700">
-                      ({memberAttendanceStats.morningRate}%)
-                    </span>
-                  </p>
-                  <p className="text-[12px] text-slate-500 tabular-nums">
-                    기록된 {memberAttendanceStats.totalSundays}주 기준
-                  </p>
-                </div>
-
-                {secondaryOn && (
-                  <div className="rounded-2xl bg-white border border-orange-200 p-4 space-y-1">
-                    <p className="text-xs font-semibold text-orange-700">
-                      {separate ? tx("오후예배 출석") : tx("오후예배 · 과정 출석")}
-                    </p>
-                    <p className="text-2xl font-extrabold text-slate-900 tabular-nums">
-                      {memberAttendanceStats.afternoonAttended}회{" "}
-                      <span className="text-sm font-bold text-orange-600">
-                        ({memberAttendanceStats.afternoonRate}%)
-                      </span>
-                    </p>
-                    <p className="text-[12px] text-slate-500 tabular-nums">
-                      기록된 {memberAttendanceStats.afternoonSundays}주 기준
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              <section className="rounded-2xl bg-white border border-slate-300 p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-sm font-bold text-slate-900">
-                    월별 · 주차별 출석 내역
-                  </h4>
-                  <div className="flex items-center gap-2 text-[12px] text-slate-500">
-                    <span className="inline-flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-full bg-blue-600" />
-                      오전
-                    </span>
-                    {secondaryOn && (
-                      <span className="inline-flex items-center gap-1">
-                        <span className="w-2 h-2 rounded-full bg-orange-500" />
-                        {tx("오후")}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {memberAttendanceStats.byMonth.length === 0 ? (
-                  <p className="py-6 text-center text-xs text-slate-400">
-                    {attendanceYear}년에 기록된 주일 출석 데이터가 없습니다.
-                  </p>
-                ) : (
-                  <div className="space-y-3">
-                    {memberAttendanceStats.byMonth.map(({ month, weeks }) => (
-                      <div
-                        key={month}
-                        className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2"
-                      >
-                        <div className="flex items-center justify-between text-xs">
-                          <strong className="text-slate-800">{month}월</strong>
-                          <span className="text-slate-500 tabular-nums">
-                            오전 {weeks.filter((w) => w.morning).length}/
-                            {weeks.length}회
-                            {secondaryOn && (
-                              <>
-                                {tx(" · 오후")} {weeks.filter((w) => w.afternoon).length}회
-                              </>
-                            )}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {weeks.map((wk) => (
-                            <div
-                              key={wk.date}
-                              className={`px-2.5 py-1.5 rounded-lg border text-xs tabular-nums flex items-center gap-1.5 ${
-                                wk.morning
-                                  ? "bg-white border-blue-300 text-slate-900 font-semibold"
-                                  : "bg-slate-100/80 border-slate-200 text-slate-400"
-                              }`}
-                            >
-                              <span>{wk.shortDate}</span>
-                              <span
-                                title="주일 오전"
-                                className={`w-2 h-2 rounded-full ${
-                                  wk.morning ? "bg-blue-600" : "bg-slate-300"
-                                }`}
-                              />
-                              {!secondaryOn ? null : wk.afternoonOff === undefined ? (
-                                <span
-                                  title={tx("오후예배")}
-                                  className={`w-2 h-2 rounded-full ${
-                                    wk.afternoon
-                                      ? "bg-orange-500"
-                                      : "bg-slate-200"
-                                  }`}
-                                />
-                              ) : (
-                                <span
-                                  title={wk.afternoonOff ? afternoonOffNote(wk.afternoonOff) : tx(afternoonOffNote(""))}
-                                  className="text-[11px] font-medium leading-none text-slate-400"
-                                >
-                                  휴회
-                                </span>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-            </div>
+            <MemberYearAttendancePanel key={member.id} member={member} />
           )}
 
           {/* ================= 탭 3: 헌금 내역 ================= */}

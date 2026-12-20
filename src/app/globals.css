@@ -511,3 +511,24 @@ table tbody tr:hover > td {
   .meeting-sheet h1 input { border-color: transparent; }
   .meeting-sheet h1 button { outline: none !important; background: none !important; }
 }
+
+/* 창(모달) 안에서 쓰는 인쇄 전용 서식 (components/PrintPortal.tsx)
+   - 화면에서는 숨기고, 인쇄할 때는 이 서식만 남김 */
+.print-portal { display: none; }
+@media print {
+  body.printing-portal > *:not(.print-portal) { display: none !important; }
+  body.printing-portal > .print-portal { display: block !important; }
+}
+
+/* 주일 출석 현황 A4 가로 인쇄 — 날짜 칸 폭을 mm로 고정하고, 장이 넘어가면 표 머리글을 반복 */
+.sunday-sheet table { border-collapse: collapse; table-layout: fixed; font-size: 8.5pt; line-height: 1.15; }
+.sunday-sheet thead { display: table-header-group; }
+.sunday-sheet tr { break-inside: avoid; page-break-inside: avoid; }
+.sunday-sheet th, .sunday-sheet td { border: 0.2mm solid #94a3b8; padding: 0.7mm 0.4mm; text-align: center; overflow: hidden; white-space: nowrap; }
+.sunday-sheet .l { text-align: left; padding-left: 1.2mm; text-overflow: ellipsis; }
+.sunday-sheet thead th { font-size: 8pt; letter-spacing: -0.2px; }
+.sunday-sheet .on { color: #047857; font-weight: 800; }
+.sunday-sheet .pm { color: #c2410c; font-weight: 800; }
+.sunday-sheet .x { color: #94a3b8; }
+.sunday-sheet .half + .half { break-before: page; page-break-before: always; }
+.sunday-sheet .sum td { background: #e9eef4; font-weight: 800; }

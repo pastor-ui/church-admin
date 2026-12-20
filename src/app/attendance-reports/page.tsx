@@ -3,8 +3,10 @@
 import React, { Suspense, useEffect } from "react";
 import { useRememberedState } from "@/lib/view-memory";
 import { useSearchParams } from "next/navigation";
-import { BarChart3, Printer, ClipboardCheck, Phone } from "lucide-react";
-import { AttendanceAnalyticsTab } from "@/modules/reports";
+import { BarChart3, Printer, ClipboardCheck, Phone, CalendarCheck2 } from "lucide-react";
+import { AttendanceAnalyticsTab, SundayAttendanceTab } from "@/modules/reports";
+import { defaultSundayView, type SundayView } from "@/modules/reports/sunday-attendance";
+import { getTodayISO, useChurchStore } from "@/lib/mock-store";
 import { PageTitle } from "@/components/PageTitle";
 import {
   AllMembersRosterPanel,
@@ -12,12 +14,13 @@ import {
 } from "@/modules/members";
 import { useLabelText, useServiceOptions } from "@/modules/settings/use-church-labels";
 
-type AttendanceReportTab = "analytics" | "print";
+type AttendanceReportTab = "analytics" | "sunday" | "print";
 type PrintDocKind = "roster" | "directory";
 
 function AttendanceReportsContent() {
   const tx = useLabelText();
   const { secondaryOn } = useServiceOptions();
+  const { sundayMorningAttendance } = useChurchStore();
   const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useRememberedState<AttendanceReportTab>(
     "attendance-reports:tab",
@@ -27,6 +30,18 @@ function AttendanceReportsContent() {
     "attendance-reports:printDoc",
     "roster"
   );
+  // 주일 출석 현황 조건 — 고르기 전(null)에는 최근 기록이 있는 분기
+  const [pickedSundayView, setSundayView] = useRememberedState<SundayView | null>(
+    "attendance-reports:sundayView",
+    null
+  );
+  const sundayView =
+    pickedSundayView ?? defaultSundayView(sundayMorningAttendance, getTodayISO());
+  const openSundayTab = (view?: SundayView) => {
+    if (view) setSundayView(view);
+    setActiveTab("sunday");
+    window.scrollTo({ top: 0 });
+  };
 
   useEffect(() => {
     const tabParam = searchParams.get("tab");
@@ -35,6 +50,8 @@ function AttendanceReportsContent() {
       setActiveTab("print");
     } else if (tabParam === "analytics") {
       setActiveTab("analytics");
+    } else if (tabParam === "sunday") {
+      setActiveTab("sunday");
     }
     if (docParam === "directory") {
       setPrintDoc("directory");
@@ -45,7 +62,7 @@ function AttendanceReportsContent() {
 
   return (
     <div className="w-full space-y-5">
-      {/* 상단 페이지 헤더 & 2단 탭 (인쇄 시 숨김) */}
+      {/* 상단 페이지 헤더 & 3단 탭 (인쇄 시 숨김) */}
       <div className="no-print space-y-4">
         <PageTitle
           href="/attendance-reports"
@@ -65,6 +82,18 @@ function AttendanceReportsContent() {
             >
               <BarChart3 className="w-4 h-4 shrink-0" />
               출석 통계 분석
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("sunday")}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                activeTab === "sunday"
+                  ? "bg-teal-700 text-white shadow-sm"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              }`}
+            >
+              <CalendarCheck2 className="w-4 h-4 shrink-0" />
+              주일 출석 현황
             </button>
             <button
               type="button"
@@ -113,7 +142,9 @@ function AttendanceReportsContent() {
 
       {/* 활성 탭 본문 */}
       {activeTab === "analytics" ? (
-        <AttendanceAnalyticsTab />
+        <AttendanceAnalyticsTab onOpenSundayTab={openSundayTab} />
+      ) : activeTab === "sunday" ? (
+        <SundayAttendanceTab view={sundayView} onChangeView={setSundayView} />
       ) : printDoc === "roster" ? (
         <AllMembersRosterPanel mode="page" />
       ) : (

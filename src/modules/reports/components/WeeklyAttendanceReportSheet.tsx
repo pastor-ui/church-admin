@@ -41,6 +41,8 @@ interface WeeklyAttendanceReportSheetProps {
   hideTopBar?: boolean;
   /** 메인 홈 결석 카드에서 이동해 왔을 때 `연속 결석 주의` 구역 잠깐 강조 */
   highlightAbsence?: boolean;
+  /** 목장 줄을 눌렀을 때 (그룹 상세 현황 팝업) */
+  onSelectGroup?: (groupId: string, isNewcomerTeam: boolean) => void;
 }
 
 /** 교회 주간(월요일 ~ 주일) — 앱 공통 기준 (기준 주일 S → S-6 ~ S) */
@@ -59,6 +61,7 @@ export const WeeklyAttendanceReportSheet = forwardRef<
     availableSundays,
     hideTopBar = false,
     highlightAbsence = false,
+    onSelectGroup,
   },
   ref
 ) {
@@ -458,6 +461,7 @@ export const WeeklyAttendanceReportSheet = forwardRef<
               <p className="text-xs text-slate-500 mt-0.5">
                 {newcomerTeamName ? `${newcomerTeamName}${fixJosa(newcomerTeamName, "과")} ` : ""}
                 {tx("각 목장별 출석 인원, 출석률, 출석·결석 명단을 한눈에 확인합니다.")}
+                {onSelectGroup && " 줄을 누르면 날짜별 출석이 열립니다."}
               </p>
             </div>
           </div>
@@ -467,14 +471,23 @@ export const WeeklyAttendanceReportSheet = forwardRef<
             {data.groupRows.map((r) => {
               const style = getSafeCellGroupStyle(r.group.color);
               return (
-                <li key={r.group.id} className="px-4 py-3 space-y-1.5">
+                <li
+                  key={r.group.id}
+                  onClick={() => onSelectGroup?.(r.group.id, r.isNewcomerTeam)}
+                  className={`px-4 py-3 space-y-1.5 ${onSelectGroup ? "cursor-pointer" : ""}`}
+                >
                   <div className="flex items-center gap-2 min-w-0">
                     <span
                       className={`w-2.5 h-2.5 rounded-full ${style.dot} shrink-0`}
                     />
-                    <span className="font-bold text-sm text-slate-900 whitespace-nowrap">
+                    <button
+                      type="button"
+                      data-ro-ignore
+                      disabled={!onSelectGroup}
+                      className="font-bold text-sm text-slate-900 whitespace-nowrap underline decoration-slate-300 underline-offset-4"
+                    >
                       {r.group.name}
-                    </span>
+                    </button>
                     <span className="text-xs text-slate-500 truncate min-w-0">
                       · {r.group.leaderName || "-"}
                     </span>
@@ -529,13 +542,24 @@ export const WeeklyAttendanceReportSheet = forwardRef<
                 {data.groupRows.map((r) => {
                   const style = getSafeCellGroupStyle(r.group.color);
                   return (
-                    <tr key={r.group.id} className="hover:bg-slate-50/80">
+                    <tr
+                      key={r.group.id}
+                      onClick={() => onSelectGroup?.(r.group.id, r.isNewcomerTeam)}
+                      className={`hover:bg-slate-50/80 ${onSelectGroup ? "cursor-pointer" : ""}`}
+                    >
                       <td className="py-3 px-4 font-bold text-slate-900 whitespace-nowrap">
                         <span className="inline-flex items-center gap-2">
                           <span
                             className={`w-2.5 h-2.5 rounded-full ${style.dot} shrink-0`}
                           />
-                          {r.group.name}
+                          <button
+                            type="button"
+                            data-ro-ignore
+                            disabled={!onSelectGroup}
+                            className="font-bold underline decoration-slate-300 underline-offset-4"
+                          >
+                            {r.group.name}
+                          </button>
                         </span>
                       </td>
                       <td className="py-3 px-3 text-center text-slate-700 whitespace-nowrap">

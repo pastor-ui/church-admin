@@ -33,7 +33,7 @@ church-admin/
 | `/attendance` | 출석 체크 |
 | `/members` | 교적 관리 |
 | `/pastoral` | 심방 관리 |
-| `/attendance-reports` | 출석 통계 · 명단 출력 |
+| `/attendance-reports` | 출석 통계 분석 · 주일 출석 현황(`?tab=sunday`) · 명단 출력 |
 | `/finance` | 수입 · 지출 입력 |
 | `/finance-reports` | 결산 · 예산 · 회의용 양식 |
 | `/tax-receipts` | 기부금 영수증 · 홈택스 |
@@ -67,6 +67,12 @@ church-admin/
 | `src/modules/groups/newcomer-team.ts` | 새가족 전용 소그룹 판별 · 숨김(미운영) 처리 |
 | `src/modules/settings/components/org/` | 서브 탭별 화면(`CellGroupsCard` · `MemberRolesCard` · `MinistryTeamsCard` · `ProgramsCard`), 소그룹 호칭 · 오후예배 운영 카드(`ChurchOperationCards`)와 공통 줄·수정 패널·순서 변경(`OrgListControls`) |
 | `src/modules/settings/church-labels.ts` | 소그룹 · 보조 예배 호칭 |
+| `src/modules/attendance/attendance-days.ts` | 주일별 출석 자료와 출석률 계산 (개인표 · 현황 · 통계 공용) |
+| `src/modules/attendance/components/MemberYearTable.tsx` | 개인별 연간 출석표. 조회·인쇄 틀은 `MemberYearAttendancePanel`, 팝업은 `MemberYearAttendanceModal` |
+| `src/modules/groups/affiliation.ts` | 성도의 소속 판정 (목회자 · 소그룹 · 새가족 · 미배정) |
+| `src/modules/reports/sunday-attendance.ts` | 주일 출석 현황의 기간 · 필터 · 정렬 · 합계 · CSV, 직분별 비교 |
+| `src/modules/reports/components/attendance/` | 주일 출석 현황 탭 · 도장표 · A4 가로 인쇄, 소그룹별·직분별 비교 카드와 상세 팝업 |
+| `src/components/PrintPortal.tsx` | 팝업 안에서 쓰는 인쇄 전용 서식 |
 | `src/modules/finance/opening-balance.ts` | 이월금 · 운영 잔액 계산 |
 | `src/modules/receipts/receipt-content.ts` | 기부금 영수증 집계 |
 
