@@ -66,7 +66,7 @@ const SIGNER: React.CSSProperties = { fontFamily: HEAD_FONT, fontSize: "11.5pt" 
 /** 선: 서식 원본보다 한 단계 옅게 (보기 편하게) */
 const LINE = "0.5pt solid #555";
 const THICK = "1.2pt solid #1a1a1a";
-/** 항목(❶~❹)을 나누는 선: 칸 안 선보다 조금 진하게 */
+/** 항목 제목(❶~❹)의 위아래 선: 칸 안 선보다 조금 진하게 */
 const SEC = "0.8pt solid #222";
 
 /** 칸 이름(왼쪽 위) + 기재 내용 */
@@ -280,7 +280,7 @@ export function OfficialReceiptSheet({
             label="주소(소재지)"
             below
             className="min-h-[11mm]"
-            style={{ borderBottom: SEC }}
+            style={{ borderBottom: LINE }}
           >
             {content.address}
           </Cell>
@@ -289,7 +289,7 @@ export function OfficialReceiptSheet({
         {/* ❷ 기부금 단체 — 지점(분사무소) 칸은 지점이 기부받은 경우에만 "추가로 기재할 수 있는" 칸이라 생략 */}
         <div className="mt-[3mm]" style={{ borderTop: SEC }}>
           <SectionHead>❷ 기부금 단체</SectionHead>
-          <div className="grid grid-cols-[58%_42%]" style={{ borderBottom: SEC }}>
+          <div className="grid grid-cols-[58%_42%]" style={{ borderBottom: LINE }}>
             <Cell label="단 체 명" className="min-h-[10mm]" style={{ borderBottom: LINE }}>
               {settings.officialName}
             </Cell>
@@ -323,16 +323,13 @@ export function OfficialReceiptSheet({
             <Cell label="단 체 명" className="min-h-[10mm]" />
             <Cell label="사업자등록번호" className="min-h-[10mm]" style={{ borderLeft: LINE }} />
           </div>
-          <Cell label="소 재 지" className="min-h-[10mm]" style={{ borderBottom: SEC }} />
+          <Cell label="소 재 지" className="min-h-[10mm]" style={{ borderBottom: LINE }} />
         </div>
 
         {/* ❹ 기부내용 */}
         <div className="mt-[3mm]" style={{ borderTop: SEC }}>
           <SectionHead>❹ 기부내용</SectionHead>
-          <table
-            className="w-full table-fixed border-collapse text-center text-[9pt]"
-            style={{ borderBottom: SEC }}
-          >
+          <table className="w-full table-fixed border-collapse text-center text-[9pt]">
             <colgroup>
               <col style={{ width: "15.6%" }} />
               <col style={{ width: "16.9%" }} />
@@ -418,7 +415,7 @@ export function OfficialReceiptSheet({
         </div>
 
         {/* 법정 증명 문구 · 서명·날인 */}
-        <div className="mt-[3mm] pt-[2.6mm]" style={{ borderTop: SEC }}>
+        <div className="mt-[3mm] pt-[2.6mm]" style={{ borderTop: LINE }}>
           <p className="break-keep text-justify indent-[13mm] text-[10pt] leading-[1.6]">
             「소득세법」 제34조, 「조세특례제한법」 제58조ㆍ제76조ㆍ제88조의4 및 「법인세법」
             제24조에 따른 기부금을 위와 같이 기부하였음을 증명하여 주시기 바랍니다.
@@ -435,7 +432,7 @@ export function OfficialReceiptSheet({
               {content.donorName}
             </span>
           </div>
-          <p className="pb-[0.4mm] pr-[3mm] text-right text-[8pt]" style={{ borderBottom: SEC }}>
+          <p className="pb-[0.4mm] pr-[3mm] text-right text-[8pt]" style={{ borderBottom: LINE }}>
             {SIGN_NOTE}
           </p>
 
@@ -447,31 +444,34 @@ export function OfficialReceiptSheet({
           </div>
           <div
             className="mt-[4mm] flex items-end gap-[3mm] pb-[0.6mm] text-[10.5pt]"
-            style={{ borderBottom: "1.8pt solid #6b6b6b" }}
+            style={{ borderBottom: "1.6pt solid #8a8a8a" }}
           >
             <span className="mb-[3.2mm] ml-[30%] shrink-0 whitespace-nowrap">기부금 수령인</span>
-            <span className="min-w-0 flex-1 text-center">
-              <span className="block break-keep leading-[1.35]" style={SIGNER}>
-                {settings.officialName}
-              </span>
-              <span className="mt-[0.6mm] flex items-end justify-end gap-[2mm]">
-                {representative && (
+            <span className="flex min-w-0 flex-1 items-end">
+              {/* 교회 이름과 대표자를 서로 가운데 맞춤 */}
+              <span className="flex min-w-0 flex-1 justify-center">
+                <span className="inline-flex max-w-full flex-col items-center text-center">
                   <span className="break-keep leading-[1.35]" style={SIGNER}>
-                    {representative}
+                    {settings.officialName}
                   </span>
-                )}
-                {/* 직인: 있으면 `(서명 또는 인)` 위에 겹쳐 날인, 없으면 직접 날인할 여백만 */}
-                <span className="relative inline-flex w-[20mm] shrink-0 justify-end pr-[3mm]">
-                  <span className="whitespace-nowrap text-[8pt]">{SIGN_NOTE}</span>
-                  {sealUrl && (
-                    <img
-                      src={sealUrl}
-                      alt="교회 직인"
-                      onError={onSealError}
-                      className="pointer-events-none absolute bottom-[-1.5mm] right-[3.5mm] h-[15mm] w-[15mm] object-contain opacity-90 mix-blend-multiply"
-                    />
+                  {representative && (
+                    <span className="mt-[0.6mm] break-keep leading-[1.35]" style={SIGNER}>
+                      {representative}
+                    </span>
                   )}
                 </span>
+              </span>
+              {/* 직인: 있으면 `(서명 또는 인)` 위에 겹쳐 날인, 없으면 직접 날인할 여백만 */}
+              <span className="relative inline-flex w-[20mm] shrink-0 justify-end pr-[3mm]">
+                <span className="whitespace-nowrap text-[8pt]">{SIGN_NOTE}</span>
+                {sealUrl && (
+                  <img
+                    src={sealUrl}
+                    alt="교회 직인"
+                    onError={onSealError}
+                    className="pointer-events-none absolute bottom-[-1.5mm] right-[3.5mm] h-[15mm] w-[15mm] object-contain opacity-90 mix-blend-multiply"
+                  />
+                )}
               </span>
             </span>
           </div>
