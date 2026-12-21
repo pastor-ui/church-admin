@@ -54,12 +54,20 @@ const FONT_FAMILY =
  *  - 제목: 맑은 고딕 굵게 (예전 견고딕보다 한 단계 가볍게)
  */
 const HEAD_FONT = '"Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif';
-const MEDIUM: React.CSSProperties = { fontFamily: HEAD_FONT, fontWeight: 500 };
-const TITLE: React.CSSProperties = { fontFamily: HEAD_FONT, fontWeight: 600 };
+const MEDIUM: React.CSSProperties = { fontFamily: HEAD_FONT, fontWeight: 700 };
+const TITLE: React.CSSProperties = {
+  fontFamily: HEAD_FONT,
+  fontWeight: 700,
+  WebkitTextStroke: "0.2pt currentColor",
+};
+/** 신청인·기부금 수령인 이름: 본문(굴림)보다 1pt 크고 조금 진하게 */
+const SIGNER: React.CSSProperties = { fontFamily: HEAD_FONT, fontSize: "11.5pt" };
 
 /** 선: 서식 원본보다 한 단계 옅게 (보기 편하게) */
 const LINE = "0.5pt solid #555";
-const THICK = "1pt solid #444";
+const THICK = "1.2pt solid #1a1a1a";
+/** 항목(❶~❹)을 나누는 선: 칸 안 선보다 조금 진하게 */
+const SEC = "0.8pt solid #222";
 
 /** 칸 이름(왼쪽 위) + 기재 내용 */
 function Cell({
@@ -101,7 +109,7 @@ function SectionHead({ children }: { children: React.ReactNode }) {
   return (
     <div
       className="flex h-[7mm] items-center pl-[0.6mm] text-[10pt]"
-      style={{ borderBottom: LINE, ...MEDIUM }}
+      style={{ borderBottom: SEC, ...MEDIUM }}
     >
       {children}
     </div>
@@ -272,16 +280,16 @@ export function OfficialReceiptSheet({
             label="주소(소재지)"
             below
             className="min-h-[11mm]"
-            style={{ borderBottom: LINE }}
+            style={{ borderBottom: SEC }}
           >
             {content.address}
           </Cell>
         </div>
 
         {/* ❷ 기부금 단체 — 지점(분사무소) 칸은 지점이 기부받은 경우에만 "추가로 기재할 수 있는" 칸이라 생략 */}
-        <div className="mt-[3mm]" style={{ borderTop: LINE }}>
+        <div className="mt-[3mm]" style={{ borderTop: SEC }}>
           <SectionHead>❷ 기부금 단체</SectionHead>
-          <div className="grid grid-cols-[58%_42%]" style={{ borderBottom: LINE }}>
+          <div className="grid grid-cols-[58%_42%]" style={{ borderBottom: SEC }}>
             <Cell label="단 체 명" className="min-h-[10mm]" style={{ borderBottom: LINE }}>
               {settings.officialName}
             </Cell>
@@ -309,19 +317,22 @@ export function OfficialReceiptSheet({
         </div>
 
         {/* ❸ 기부금 모집처 — 단체에 직접 기부한 경우 적지 않음 (작성방법 2) */}
-        <div className="mt-[3mm]" style={{ borderTop: LINE }}>
+        <div className="mt-[3mm]" style={{ borderTop: SEC }}>
           <SectionHead>❸ 기부금 모집처(언론기관 등)</SectionHead>
           <div className="grid grid-cols-[42%_58%]" style={{ borderBottom: LINE }}>
             <Cell label="단 체 명" className="min-h-[10mm]" />
             <Cell label="사업자등록번호" className="min-h-[10mm]" style={{ borderLeft: LINE }} />
           </div>
-          <Cell label="소 재 지" className="min-h-[10mm]" style={{ borderBottom: LINE }} />
+          <Cell label="소 재 지" className="min-h-[10mm]" style={{ borderBottom: SEC }} />
         </div>
 
         {/* ❹ 기부내용 */}
-        <div className="mt-[3mm]" style={{ borderTop: LINE }}>
+        <div className="mt-[3mm]" style={{ borderTop: SEC }}>
           <SectionHead>❹ 기부내용</SectionHead>
-          <table className="w-full table-fixed border-collapse text-center text-[9pt]">
+          <table
+            className="w-full table-fixed border-collapse text-center text-[9pt]"
+            style={{ borderBottom: SEC }}
+          >
             <colgroup>
               <col style={{ width: "15.6%" }} />
               <col style={{ width: "16.9%" }} />
@@ -407,7 +418,7 @@ export function OfficialReceiptSheet({
         </div>
 
         {/* 법정 증명 문구 · 서명·날인 */}
-        <div className="mt-[3mm] pt-[2.6mm]" style={{ borderTop: LINE }}>
+        <div className="mt-[3mm] pt-[2.6mm]" style={{ borderTop: SEC }}>
           <p className="break-keep text-justify indent-[13mm] text-[10pt] leading-[1.6]">
             「소득세법」 제34조, 「조세특례제한법」 제58조ㆍ제76조ㆍ제88조의4 및 「법인세법」
             제24조에 따른 기부금을 위와 같이 기부하였음을 증명하여 주시기 바랍니다.
@@ -417,11 +428,14 @@ export function OfficialReceiptSheet({
           </div>
           <div className="relative mt-[5mm] h-[6mm] text-[10.5pt]">
             <span className="absolute left-[38%] top-0 whitespace-nowrap">신청인</span>
-            <span className="absolute left-[52%] right-[16%] top-0 whitespace-nowrap text-center">
+            <span
+              className="absolute left-[52%] right-[16%] top-[-0.6mm] whitespace-nowrap text-center"
+              style={SIGNER}
+            >
               {content.donorName}
             </span>
           </div>
-          <p className="pb-[0.4mm] pr-[3mm] text-right text-[8pt]" style={{ borderBottom: LINE }}>
+          <p className="pb-[0.4mm] pr-[3mm] text-right text-[8pt]" style={{ borderBottom: SEC }}>
             {SIGN_NOTE}
           </p>
 
@@ -433,16 +447,18 @@ export function OfficialReceiptSheet({
           </div>
           <div
             className="mt-[4mm] flex items-end gap-[3mm] pb-[0.6mm] text-[10.5pt]"
-            style={{ borderBottom: "1.6pt solid #8a8a8a" }}
+            style={{ borderBottom: "1.8pt solid #6b6b6b" }}
           >
             <span className="mb-[3.2mm] ml-[30%] shrink-0 whitespace-nowrap">기부금 수령인</span>
             <span className="min-w-0 flex-1 text-center">
-              <span className="block break-keep leading-[1.35]">
+              <span className="block break-keep leading-[1.35]" style={SIGNER}>
                 {settings.officialName}
               </span>
               <span className="mt-[0.6mm] flex items-end justify-end gap-[2mm]">
                 {representative && (
-                  <span className="break-keep leading-[1.35]">{representative}</span>
+                  <span className="break-keep leading-[1.35]" style={SIGNER}>
+                    {representative}
+                  </span>
                 )}
                 {/* 직인: 있으면 `(서명 또는 인)` 위에 겹쳐 날인, 없으면 직접 날인할 여백만 */}
                 <span className="relative inline-flex w-[20mm] shrink-0 justify-end pr-[3mm]">
