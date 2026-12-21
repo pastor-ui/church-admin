@@ -152,6 +152,7 @@ import {
   INITIAL_OFFERING_CATEGORIES,
   INITIAL_OFFERINGS,
   INITIAL_RECURRING_TEMPLATES,
+  upgradeLegacySampleFinance,
 } from "./finance-seed";
 import {
   ACCOUNT_STRUCTURE_VERSION,
@@ -1294,6 +1295,31 @@ export function createInitialData(): ChurchStoreData {
     financeMonthLocks: [],
     settings: DEMO_SETTINGS,
   };
+}
+
+/**
+ * 로컬 체험 모드 전용: 이 브라우저에 이전 버전 체험 샘플(재정)이 손대지 않은 채 남아 있으면 새 샘플로 교체
+ *  - 헌금·지출 기록이 이전 샘플과 한 건도 다르지 않고, 휴지통·월별 잠금이 비어 있을 때만 바꿈
+ *  - 클라우드 모드에서는 아무것도 하지 않음 (운영 장부 보호)
+ *  - 직접 고친 체험 자료는 그대로 두며, 새 샘플은 교회 설정 > 백업 · 자료의 초기화로 받을 수 있음
+ */
+function upgradeLegacyLocalSample(data: ChurchStoreData): ChurchStoreData {
+  if (DATA_MODE !== "local") return data;
+  if (
+    data.deletedOfferings.length > 0 ||
+    data.deletedExpenses.length > 0 ||
+    data.financeMonthLocks.length > 0
+  ) {
+    return data;
+  }
+  const upgraded = upgradeLegacySampleFinance({
+    offerings: data.offerings,
+    expenses: data.expenses,
+    recurringExpenseTemplates: data.recurringExpenseTemplates,
+    settings: data.settings,
+  });
+  if (!upgraded) return data;
+  return normalizeStoreData({ ...data, ...upgraded });
 }
 
 function migrateStatus(rawStatus: string | undefined): MemberStatus {
@@ -3342,7 +3368,7 @@ export function ChurchStoreProvider({
     try {
       const savedV3 = window.localStorage.getItem(STORAGE_KEY);
       if (savedV3) {
-        setDataRaw(normalizeStoreData(JSON.parse(savedV3)));
+        setDataRaw(upgradeLegacyLocalSample(normalizeStoreData(JSON.parse(savedV3))));
       } else {
         setDataRaw(createInitialData());
       }
