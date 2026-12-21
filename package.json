@@ -1,7 +1,7 @@
 {
   "name": "church-admin",
   "version": "1.0.0",
-  "description": "교회 교적·재정 관리 시스템",
+  "description": "반석위 (BanseokWi) — 교회 교적 · 재정 관리 시스템",
   "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "scripts": {

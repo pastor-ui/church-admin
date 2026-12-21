@@ -1,4 +1,4 @@
-# 프로젝트 구조 (PROJECT_MAP.md)
+# 반석위 (BanseokWi) — 프로젝트 구조 (PROJECT_MAP.md)
 
 ## 1. 기술 구성
 
@@ -54,12 +54,13 @@ church-admin/
 | `src/lib/supabase/restore-merge.ts` | 백업 복원 전 서버 자료와 비교 · 병합 |
 | `src/lib/mock-store.ts` | 앱 전체 상태와 기능. `INITIAL_SETTINGS`(설치 기본값), `DEMO_SETTINGS`(체험용) |
 | `src/lib/finance-seed.ts` | 기본 통장·계정과 체험용 가상 재정 자료 |
-| `src/lib/church-name.ts` | 로그인 전 교회 이름 · 브라우저 탭 제목 |
+| `src/lib/church-name.ts` | 프로그램 이름(`PROGRAM_NAME`) · 로그인 전 교회 이름 · 브라우저 탭 제목(교회 이름이 없으면 `반석위 (BanseokWi) · 교회 교적·재정 관리`) |
+| `src/components/ChurchLogo.tsx` | 기본 로고 「모퉁잇돌」 (`public/icon.svg` · PNG 아이콘과 같은 도형) |
 | `src/components/AppShell.tsx` | PC 사이드바 · 모바일 메뉴 · 화면 틀 |
-| `src/components/ProgramInfoModal.tsx` | `프로그램 정보` 버튼과 창 (제작자 · 사용 원칙) |
+| `src/components/ProgramInfoModal.tsx` | `프로그램 정보` 버튼과 창 (반석위 이름 · 제작자 · 저장소 · 사용 원칙 · 인사 안내) |
 | `src/lib/auto-backup.ts` | 기기 안 자동 시점 백업 |
 | `src/modules/auth/AuthProvider.tsx` | 로그인 · 가입 · 권한 · 미리보기 |
-| `src/modules/auth/components/LoginScreen.tsx` | 로그인 · 사용 신청 · 승인 대기 화면 |
+| `src/modules/auth/components/LoginScreen.tsx` | 로그인 · 사용 신청 · 승인 대기 화면 (카드 아래 프로그램 이름 한 줄) |
 | `src/modules/auth/permissions.ts` | 역할별 메뉴 · 쓰기 범위 |
 | `src/modules/settings/account-structure.ts` | 기본 수입 · 지출 계정 |
 | `src/modules/settings/components/OrgAndProgramsTab.tsx` | 소그룹 · 직분 · 사역팀 · 과정 설정의 서브 탭 4개 |

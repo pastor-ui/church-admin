@@ -7,7 +7,7 @@ import { PUBLIC_CHURCH_NAME, buildAppTitle } from "@/lib/church-name";
 
 export const metadata: Metadata = {
   title: buildAppTitle(PUBLIC_CHURCH_NAME),
-  description: "교회 교적·출석·목회·재정 관리 웹앱 (반응형 PWA)",
+  description: "반석위 (BanseokWi) · 교회 교적·출석·목회·재정 관리 웹앱 (반응형 PWA)",
   manifest: "/manifest.json",
   icons: {
     icon: [

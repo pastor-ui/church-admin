@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { useChurchStore } from "@/lib/mock-store";
 import { ChurchLogo } from "@/components/ChurchLogo";
-import { DEFAULT_APP_NAME, PUBLIC_CHURCH_NAME } from "@/lib/church-name";
+import { DEFAULT_APP_NAME, PROGRAM_NAME, PUBLIC_CHURCH_NAME } from "@/lib/church-name";
 import { isNewcomerTeamGroup } from "@/modules/groups";
 import { PASSWORD_MIN_LENGTH, useAuth } from "../AuthProvider";
 import { ChangePasswordModal } from "./ChangePasswordModal";
@@ -63,6 +63,10 @@ function Frame({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         {children}
+        {/* 프로그램 이름 한 줄 (카드 바깥 · 인쇄 제외) — 제작자 정보는 넣지 않음 */}
+        <p className="no-print mt-6 text-center text-[11px] sm:text-xs text-slate-400 break-keep">
+          {PROGRAM_NAME} · 무료 교회 교적·재정 관리
+        </p>
       </div>
     </div>
   );

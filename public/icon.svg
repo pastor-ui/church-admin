@@ -1,8 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="교회">
   <rect width="64" height="64" rx="15" fill="#0F766E"/>
-  <path d="M30.5 9h3v4h4v3h-4v7h-3v-7h-4v-3h4z" fill="#FFFFFF"/>
-  <path d="M11 38.5 22 33v20H11zM53 38.5 42 33v20H53z" fill="#99F6E4"/>
-  <path d="M32 21 45 32v21H19V32z" fill="#FFFFFF"/>
-  <circle cx="32" cy="33" r="3" fill="#0F766E"/>
-  <path d="M27.5 53v-8.5a4.5 4.5 0 0 1 9 0V53z" fill="#0F766E"/>
+  <rect x="12" y="54" width="12" height="8" rx="2.2" fill="#5EEAD4"/>
+  <rect x="26" y="54" width="12" height="8" rx="2.2" fill="#99F6E4"/>
+  <rect x="40" y="54" width="12" height="8" rx="2.2" fill="#5EEAD4"/>
+  <rect x="19" y="44" width="12" height="8" rx="2.2" fill="#99F6E4"/>
+  <rect x="33" y="44" width="12" height="8" rx="2.2" fill="#CCFBF1"/>
+  <rect x="29" y="12.5" width="6" height="31" rx="2" fill="#FFFFFF"/>
+  <rect x="20" y="19.5" width="24" height="6" rx="2" fill="#FFFFFF"/>
 </svg>

@@ -1,5 +1,5 @@
-교회 교적·재정 관리 시스템 사용 조건 (비영리 무료 사용)
-Church Admin — Non-Commercial License
+반석위 (BanseokWi) — 교회 교적 · 재정 관리 시스템
+사용 조건 (비영리 무료 사용) / BanseokWi Non-Commercial License
 
 Copyright (c) 2026 돈암우리교회 남태웅 목사 (pastor@donamwoori.org)
 https://github.com/pastor-ui/church-admin
@@ -15,8 +15,8 @@ https://github.com/pastor-ui/church-admin
    사업에 사용하는 행위를 금지합니다.
 
 3. 조건
-   복사본이나 수정본을 나눌 때에는 이 사용 조건 전문을 함께 포함하고, 원 제작 출처
-   (돈암우리교회 남태웅 목사)를 남겨야 합니다.
+   복사본이나 수정본을 나눌 때에는 이 사용 조건 전문을 함께 포함하고, 프로그램 이름
+   (반석위 (BanseokWi))과 원 제작 출처(돈암우리교회 남태웅 목사)를 남겨야 합니다.
 
 4. 면책
    각 교회는 자체 클라우드 계정(Supabase·Vercel) 또는 자체 환경에 데이터를 독립적으로
@@ -33,6 +33,7 @@ https://github.com/pastor-ui/church-admin
 ---------------------------------------------------------------------------
 English summary (the Korean text above prevails)
 
+BanseokWi (반석위) — Church membership & finance management system.
 Churches and non-profit ministries may install, copy, modify, use and share this
 software free of charge. Selling it, or using it (modified or not) for a for-profit
 subscription service (SaaS) or agency business, is prohibited. Copies must include

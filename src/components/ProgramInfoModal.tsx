@@ -2,8 +2,8 @@
 
 import React, { useEffect, useRef } from "react";
 import { Code2, Info, Mail, UserRound, X } from "lucide-react";
+import { PROGRAM_NAME, PROGRAM_SUBTITLE } from "@/lib/church-name";
 
-const PROGRAM_TITLE = "교회 교적 · 재정 관리 시스템";
 const MAKER = "돈암우리교회 남태웅 목사";
 const MAKER_EMAIL = "pastor@donamwoori.org";
 const SOURCE_URL = "https://github.com/pastor-ui/church-admin";
@@ -18,8 +18,8 @@ const PRINCIPLES: { title: string; text: string }[] = [
     text: "본 프로그램이나 수정본을 유료로 판매하거나 영리 목적의 구독 서비스(SaaS)·대행 사업에 사용하는 것은 금지합니다.",
   },
   {
-    title: "출처 유지 및 안내",
-    text: "수정·재배포 시 원 제작 출처를 남겨 주시기 바랍니다. 데이터 백업과 성도 개인정보·세무 관리 책임은 운영하는 각 교회에 있습니다.",
+    title: "출처 유지",
+    text: "수정·재배포 시 프로그램 이름과 원 제작 출처를 남겨 주시기 바랍니다. 데이터 백업과 성도 개인정보·세무 관리 책임은 운영하는 각 교회에 있습니다.",
   },
 ];
 
@@ -44,7 +44,7 @@ export function ProgramInfoButton({
 }
 
 /**
- * 프로그램 정보 (제작자 · 소망 문구 · 사용 원칙)
+ * 프로그램 정보 (프로그램 이름 · 제작자 · 소망 문구 · 사용 원칙)
  *  제작자 이름과 메일은 앱 안에서 이 창에만 둠 (홈 · 로그인 · 인쇄물에는 넣지 않음)
  */
 export function ProgramInfoModal({ onClose }: { onClose: () => void }) {
@@ -64,7 +64,7 @@ export function ProgramInfoModal({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const rowLabel = "min-w-[5.5rem] sm:w-32 shrink-0 inline-flex items-center gap-1.5 text-slate-500 whitespace-nowrap";
+  const rowLabel = "min-w-[5rem] sm:w-24 shrink-0 inline-flex items-center gap-1.5 text-slate-500 whitespace-nowrap";
   const linkClass =
     "break-all font-semibold text-teal-700 underline underline-offset-2 hover:text-teal-900";
 
@@ -86,10 +86,11 @@ export function ProgramInfoModal({ onClose }: { onClose: () => void }) {
             <p className="text-xs font-semibold text-slate-500">프로그램 정보</p>
             <h2
               id="program-info-title"
-              className="text-base font-extrabold text-slate-900 break-keep"
+              className="text-lg font-extrabold text-slate-900 break-keep leading-snug"
             >
-              {PROGRAM_TITLE}
+              {PROGRAM_NAME}
             </h2>
+            <p className="text-[13px] font-medium text-slate-500 break-keep">{PROGRAM_SUBTITLE}</p>
           </div>
           <button
             ref={closeRef}
@@ -121,7 +122,7 @@ export function ProgramInfoModal({ onClose }: { onClose: () => void }) {
               <div className="flex items-baseline gap-2">
                 <dt className={rowLabel}>
                   <Mail className="w-3.5 h-3.5 self-center" />
-                  문의 메일
+                  문의
                 </dt>
                 <dd className="min-w-0">
                   <a href={`mailto:${MAKER_EMAIL}`} className={linkClass}>
@@ -132,7 +133,7 @@ export function ProgramInfoModal({ onClose }: { onClose: () => void }) {
               <div className="flex flex-col sm:flex-row sm:items-baseline gap-x-2 gap-y-0.5">
                 <dt className={rowLabel}>
                   <Code2 className="w-3.5 h-3.5 shrink-0 self-center" />
-                  소스코드 · 안내서
+                  저장소
                 </dt>
                 <dd className="min-w-0">
                   <a
@@ -160,6 +161,11 @@ export function ProgramInfoModal({ onClose }: { onClose: () => void }) {
             </ul>
           </section>
         </div>
+
+        <p className="shrink-0 px-5 py-3 border-t border-slate-100 text-[11.5px] leading-relaxed text-slate-400 break-keep">
+          사용 중이신 교회의 반가운 인사나 개선 의견은 언제든 메일 또는 GitHub Discussions로
+          남겨 주세요.
+        </p>
       </div>
     </div>
   );
