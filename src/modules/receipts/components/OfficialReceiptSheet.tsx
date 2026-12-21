@@ -63,8 +63,8 @@ const TITLE: React.CSSProperties = {
 /** 신청인·기부금 수령인 이름: 본문(굴림)보다 1pt 크고 조금 진하게 */
 const SIGNER: React.CSSProperties = { fontFamily: HEAD_FONT, fontSize: "11.5pt" };
 
-/** 선: 서식 원본보다 한 단계 옅게 (보기 편하게) */
-const LINE = "0.5pt solid #555";
+/** 칸 안의 선: 옅은 회색 가는 선 */
+const LINE = "0.5pt solid #9a9a9a";
 const THICK = "1.2pt solid #1a1a1a";
 /** 항목 제목(❶~❹)의 위아래 선: 칸 안 선보다 조금 진하게 */
 const SEC = "0.8pt solid #222";
