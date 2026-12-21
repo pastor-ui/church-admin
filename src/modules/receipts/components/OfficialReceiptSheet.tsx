@@ -48,12 +48,18 @@ const MM_TO_PX = 96 / 25.4;
 const FONT_FAMILY =
   '"굴림", Gulim, "돋움", Dotum, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
 
-/** 굵은 글씨용 (굴림은 굵은꼴이 없어 인쇄 시 얇게 나옴) */
-const BOLD_FONT = '"HY견고딕", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
-const BOLD: React.CSSProperties = { fontFamily: BOLD_FONT, fontWeight: 700 };
+/**
+ * 제목·항목 머리는 중간 굵기 (굴림은 굵은꼴이 없어 맑은 고딕으로 표시)
+ *  - 항목 머리: 맑은 고딕 보통 (맥은 Apple SD Gothic Neo Medium)
+ *  - 제목: 맑은 고딕 굵게 (예전 견고딕보다 한 단계 가볍게)
+ */
+const HEAD_FONT = '"Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif';
+const MEDIUM: React.CSSProperties = { fontFamily: HEAD_FONT, fontWeight: 500 };
+const TITLE: React.CSSProperties = { fontFamily: HEAD_FONT, fontWeight: 600 };
 
-const LINE = "0.75pt solid #000";
-const DOT = "0.75pt dotted #333";
+/** 선: 서식 원본보다 한 단계 옅게 (보기 편하게) */
+const LINE = "0.5pt solid #555";
+const THICK = "1pt solid #444";
 
 /** 칸 이름(왼쪽 위) + 기재 내용 */
 function Cell({
@@ -95,7 +101,7 @@ function SectionHead({ children }: { children: React.ReactNode }) {
   return (
     <div
       className="flex h-[7mm] items-center pl-[0.6mm] text-[10pt]"
-      style={{ borderBottom: LINE, ...BOLD }}
+      style={{ borderBottom: LINE, ...MEDIUM }}
     >
       {children}
     </div>
@@ -224,7 +230,7 @@ export function OfficialReceiptSheet({
           </div>
           <h1
             className="absolute inset-x-0 top-[-0.6mm] pl-[13mm] text-center text-[19pt] leading-[1.3] tracking-[0.06em] whitespace-nowrap"
-            style={{ ...BOLD, fontWeight: 800 }}
+            style={TITLE}
           >
             기 부 금<span className="inline-block w-[5mm]" />영 수 증
           </h1>
@@ -235,10 +241,10 @@ export function OfficialReceiptSheet({
         </div>
 
         {/* ❶ 기부자 */}
-        <div className="mt-[1.6mm]" style={{ borderTop: "1.4pt solid #000" }}>
+        <div className="mt-[1.6mm]" style={{ borderTop: THICK }}>
           <SectionHead>❶ 기부자</SectionHead>
           <div className="grid grid-cols-[42%_58%]" style={{ borderBottom: LINE }}>
-            <Cell label="성명(법인명)" className="min-h-[10mm]">
+            <Cell label="성명(법인명)" className="min-h-[11mm]">
               {content.donorName}
             </Cell>
             <Cell
@@ -272,62 +278,44 @@ export function OfficialReceiptSheet({
           </Cell>
         </div>
 
-        {/* ❷ 기부금 단체 */}
+        {/* ❷ 기부금 단체 — 지점(분사무소) 칸은 지점이 기부받은 경우에만 "추가로 기재할 수 있는" 칸이라 생략 */}
         <div className="mt-[3mm]" style={{ borderTop: LINE }}>
           <SectionHead>❷ 기부금 단체</SectionHead>
-          <div className="grid grid-cols-[58%_42%]">
-            <Cell
-              label="단 체 명"
-              className="min-h-[6.4mm]"
-              style={{ borderBottom: DOT }}
-             
-            >
+          <div className="grid grid-cols-[58%_42%]" style={{ borderBottom: LINE }}>
+            <Cell label="단 체 명" className="min-h-[10mm]" style={{ borderBottom: LINE }}>
               {settings.officialName}
             </Cell>
             <Cell
-              label="사업자등록번호(고유번호)"
-              className="min-h-[6.4mm]"
-              style={{ borderBottom: DOT, borderLeft: LINE }}
+              label={"사업자등록번호\n(고유번호)"}
+              className="min-h-[10mm]"
+              style={{ borderBottom: LINE, borderLeft: LINE }}
               valueClassName="whitespace-nowrap tabular-nums"
             >
               {settings.registrationNumber}
             </Cell>
-            <Cell label="(지점명)" className="min-h-[4.6mm]" style={{ borderBottom: LINE }} />
-            <Cell
-              label="(지점 사업자등록번호 등)"
-              className="min-h-[4.6mm]"
-              style={{ borderBottom: LINE, borderLeft: LINE }}
-            />
-            <Cell label="소 재 지" className="min-h-[8.9mm]" style={{ borderBottom: DOT }}>
+            <Cell label="소 재 지" className="min-h-[13mm]">
               {settings.address}
             </Cell>
             <Cell
               label={"기부금공제대상\n기부금단체 근거법령"}
               below
-              className="row-span-2"
+              className="min-h-[13mm]"
               style={{ borderLeft: LINE }}
               valueClassName="text-[10pt]"
             >
               <NoBreakSegments text={legalBasis} />
             </Cell>
-            <Cell label="(지점 소재지)" className="min-h-[6.6mm]" />
           </div>
-          <p
-            className="flex h-[6mm] items-center pl-[1.5mm] text-[8.5pt]"
-            style={{ borderTop: LINE, borderBottom: LINE }}
-          >
-            * 기부금 단체의 지점(분사무소)이 기부받은 경우, 지점명 등을 추가로 기재할 수 있습니다.
-          </p>
         </div>
 
         {/* ❸ 기부금 모집처 — 단체에 직접 기부한 경우 적지 않음 (작성방법 2) */}
-        <div>
+        <div className="mt-[3mm]" style={{ borderTop: LINE }}>
           <SectionHead>❸ 기부금 모집처(언론기관 등)</SectionHead>
           <div className="grid grid-cols-[42%_58%]" style={{ borderBottom: LINE }}>
-            <Cell label="단 체 명" className="min-h-[9mm]" />
-            <Cell label="사업자등록번호" className="min-h-[9mm]" style={{ borderLeft: LINE }} />
+            <Cell label="단 체 명" className="min-h-[10mm]" />
+            <Cell label="사업자등록번호" className="min-h-[10mm]" style={{ borderLeft: LINE }} />
           </div>
-          <Cell label="소 재 지" className="min-h-[9mm]" style={{ borderBottom: LINE }} />
+          <Cell label="소 재 지" className="min-h-[10mm]" style={{ borderBottom: LINE }} />
         </div>
 
         {/* ❹ 기부내용 */}
@@ -381,7 +369,7 @@ export function OfficialReceiptSheet({
             </thead>
             <tbody>
               <tr>
-                <td className="h-[6.5mm] text-[10.5pt]" style={{ ...td(), ...BOLD }}>
+                <td className="h-[7.5mm] text-[10.5pt]" style={{ ...td(), ...MEDIUM }}>
                   {typeCode}
                 </td>
                 <td className="text-[10pt]" style={td()}>
@@ -410,7 +398,7 @@ export function OfficialReceiptSheet({
               {Array.from({ length: 5 }).map((_, i) => (
                 <tr key={i} aria-hidden>
                   {Array.from({ length: 7 }).map((__, j) => (
-                    <td key={j} className="h-[6.5mm]" style={td(j === 6)} />
+                    <td key={j} className="h-[7.5mm]" style={td(j === 6)} />
                   ))}
                 </tr>
               ))}
@@ -445,7 +433,7 @@ export function OfficialReceiptSheet({
           </div>
           <div
             className="mt-[4mm] flex items-end gap-[3mm] pb-[0.6mm] text-[10.5pt]"
-            style={{ borderBottom: "2.4pt solid #737373" }}
+            style={{ borderBottom: "1.6pt solid #8a8a8a" }}
           >
             <span className="mb-[3.2mm] ml-[30%] shrink-0 whitespace-nowrap">기부금 수령인</span>
             <span className="min-w-0 flex-1 text-center">
@@ -472,9 +460,6 @@ export function OfficialReceiptSheet({
             </span>
           </div>
         </div>
-        <p className="mt-[0.8mm] text-right text-[8pt]">
-          210mm×297mm[백상지 80g/㎡ 또는 중질지 80g/㎡]
-        </p>
       </div>
     </div>
   );
