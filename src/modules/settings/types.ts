@@ -134,7 +134,7 @@ export interface ChurchSettings {
    * 값이 있는 연도는 그 금액부터 결산·주계표·현재 잔액을 계산하고, 없는 연도는 전년도 말 잔액에서 자동 이월
    */
   yearlyOpeningBalances?: Record<string, number>;
-  /** 직분 목록 (순서 = 직분순 정렬 순서, isClergy = 목회자 구분) — 없으면 기본 목록 */
+  /** 직분 목록 (순서 = 직분순 정렬 순서, isClergy = 목회자 구분, isOfficer = 제직회 포함) — 없으면 기본 목록 */
   memberRoles?: MemberRoleItem[];
   /** 직분 목록 1회 정리(기존 교역자 직분 이관) 완료 버전 */
   memberRoleVersion?: number;

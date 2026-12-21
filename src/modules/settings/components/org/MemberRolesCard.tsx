@@ -4,8 +4,11 @@ import React, { useMemo, useState } from "react";
 import { BadgeCheck, Plus, TriangleAlert, X } from "lucide-react";
 import { useChurchStore } from "@/lib/mock-store";
 import {
+  buildMemberRoleItem,
   FIXED_ROLE_NAMES,
   getMemberRoleItems,
+  isDefaultOfficerRoleName,
+  isOfficerRoleItem,
   PASTOR_FAMILY_LABEL,
   type MemberRoleItem,
 } from "@/modules/members/roles";
@@ -23,7 +26,7 @@ import {
   useOrgList,
 } from "./OrgListControls";
 
-/** 직분 수정 패널 — 이름(성도 정보 함께 변경) · 교역자 지정 · 삭제(대체 직분으로 옮긴 뒤) */
+/** 직분 수정 패널 — 이름(성도 정보 함께 변경) · 교역자 지정 · 제직회 포함 · 삭제(대체 직분으로 옮긴 뒤) */
 function RoleEditor({
   item,
   items,
@@ -45,6 +48,8 @@ function RoleEditor({
   const { updateSettings, reassignMemberRole, updateMemberRoleItem } = useChurchStore();
   const [name, setName] = useState(item.name);
   const [isClergy, setIsClergy] = useState(item.isClergy === true);
+  // 제직회 포함 — 저장 시 값을 직분에 함께 기록해 이름을 바꿔도 그대로 유지
+  const [isOfficer, setIsOfficer] = useState(isOfficerRoleItem(item));
   const [choosingReplacement, setChoosingReplacement] = useState(false);
   const [replacement, setReplacement] = useState(
     items.find((i) => i.name !== item.name && i.name === "성도")?.name ?? ""
@@ -56,10 +61,7 @@ function RoleEditor({
 
   const save = () => {
     if (!nextName || duplicated) return;
-    updateMemberRoleItem(
-      item.name,
-      isClergy ? { name: nextName, isClergy: true } : { name: nextName }
-    );
+    updateMemberRoleItem(item.name, buildMemberRoleItem(nextName, { isClergy, isOfficer }));
     onClose();
     onNotice(
       !renamed
@@ -162,7 +164,7 @@ function RoleEditor({
         )
       }
     >
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+      <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
         <Field label="직분 이름" className="w-full sm:w-64">
           <input
             type="text"
@@ -187,6 +189,18 @@ function RoleEditor({
             </span>
           </span>
         </label>
+        <label className="min-h-9 flex items-center gap-2 text-sm text-slate-800 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={isOfficer}
+            onChange={(e) => setIsOfficer(e.target.checked)}
+            className="w-4 h-4 shrink-0 rounded border-slate-300 accent-teal-700"
+          />
+          <span className="break-keep">
+            <span className="font-semibold">제직회 포함</span>{" "}
+            <span className="text-xs text-slate-500">(제직회 명부 대상)</span>
+          </span>
+        </label>
       </div>
     </OrgEditPanel>
   );
@@ -205,6 +219,9 @@ export function MemberRolesCard({ onNotice }: { onNotice: (msg: string) => void 
 
   const [newName, setNewName] = useState("");
   const [newIsClergy, setNewIsClergy] = useState(false);
+  // 새 직분의 제직회 포함 — 직접 고르기 전에는 이름 기준 기본값(예: '시무집사' 입력 → 자동 체크)
+  const [newIsOfficer, setNewIsOfficer] = useState<boolean | null>(null);
+  const newOfficerChecked = newIsOfficer ?? isDefaultOfficerRoleName(newName);
 
   // 직분별 인원 (소천 · 이명 등 보관함 성도도 직분을 갖고 있으므로 전체 기준 + 활동 인원 별도)
   const counts = useMemo(() => {
@@ -250,9 +267,13 @@ export function MemberRolesCard({ onNotice }: { onNotice: (msg: string) => void 
       onNotice(`'${name}' 직분은 이미 목록에 있습니다.`);
       return;
     }
-    save([...items, newIsClergy ? { name, isClergy: true } : { name }]);
+    save([
+      ...items,
+      buildMemberRoleItem(name, { isClergy: newIsClergy, isOfficer: newOfficerChecked }),
+    ]);
     setNewName("");
     setNewIsClergy(false);
+    setNewIsOfficer(null);
     onNotice(`'${name}' 직분을 추가했습니다.`);
   };
 
@@ -264,7 +285,8 @@ export function MemberRolesCard({ onNotice }: { onNotice: (msg: string) => void 
       description={
         <>
           순서대로 교적 &apos;직분순&apos; 정렬에 쓰입니다. 교역자로 지정한 직분은{" "}
-          {tx("일반 목장 대신")} <strong>{PASTOR_FAMILY_LABEL}</strong>(으)로 자동 관리됩니다.
+          {tx("일반 목장 대신")} <strong>{PASTOR_FAMILY_LABEL}</strong>(으)로 자동 관리되고,{" "}
+          <strong>제직</strong> 표시 직분은 제직회 명부에 들어갑니다.
         </>
       }
       tools={
@@ -305,6 +327,14 @@ export function MemberRolesCard({ onNotice }: { onNotice: (msg: string) => void 
               {item.isClergy && (
                 <span className="text-xs font-bold px-1.5 py-0.5 rounded-md bg-violet-50 border border-violet-200 text-violet-800 whitespace-nowrap">
                   {PASTOR_FAMILY_LABEL}
+                </span>
+              )}
+              {isOfficerRoleItem(item) && (
+                <span
+                  title="제직회 명부 대상"
+                  className="text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-slate-50 border border-slate-200 text-slate-500 whitespace-nowrap"
+                >
+                  제직
                 </span>
               )}
               <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
@@ -348,6 +378,15 @@ export function MemberRolesCard({ onNotice }: { onNotice: (msg: string) => void 
             className="rounded border-slate-300"
           />
           교역자({PASTOR_FAMILY_LABEL})
+        </label>
+        <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 select-none">
+          <input
+            type="checkbox"
+            checked={newOfficerChecked}
+            onChange={(e) => setNewIsOfficer(e.target.checked)}
+            className="rounded border-slate-300"
+          />
+          제직회 포함
         </label>
         <button
           type="submit"

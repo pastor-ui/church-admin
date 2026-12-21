@@ -62,19 +62,10 @@ const DEFAULT_COLUMNS: ColumnSelection = {
   noteBlank: false,
 };
 
-import { getMemberRoleOptions, getRoleRank } from "../roles";
+import { getMemberRoleOptions, getRoleRank, isOfficerRole } from "../roles";
 import { useLabelText } from "@/modules/settings/use-church-labels";
 
-const OFFICER_ROLES = new Set([
-  "담임목사",
-  "목사",
-  "장로",
-  "안수집사",
-  "권사",
-  "서리집사",
-  "집사",
-]);
-
+// 제직회용 대상 = 교회 설정 > 직분 관리의 '제직회 포함' 직분 (값이 없으면 안수집사 · 시무집사 등 기본 제직)
 
 /** 문서 제목 원클릭 예시 — 교단마다 부르는 회의 이름이 달라 자유롭게 고쳐 쓸 수 있음 */
 const ROSTER_TITLE_PRESETS = [
@@ -113,7 +104,7 @@ export function AllMembersRosterPanel({
     [settings, members]
   );
   const presetRoles =
-    scope === "officers" ? roleOptions.filter((r) => OFFICER_ROLES.has(r)) : roleOptions;
+    scope === "officers" ? roleOptions.filter((r) => isOfficerRole(r, settings)) : roleOptions;
   const checkedRoles = customRoles ?? presetRoles;
   const toggleRole = (role: string) =>
     setCustomRoles(
@@ -203,7 +194,7 @@ export function AllMembersRosterPanel({
       }
       if (customRoles) return customRoles.includes((m.role ?? "").trim());
       if (scope === "officers") {
-        return OFFICER_ROLES.has(m.role);
+        return isOfficerRole(m.role, settings);
       }
       return true;
     });
@@ -562,12 +553,17 @@ export function AllMembersRosterPanel({
                   [
                     { id: "all_active", label: "전체 활동 성도" },
                     { id: "congregational", label: "공동의회용 (세례·입교)" },
-                    { id: "officers", label: "제직회용 (제직)" },
-                  ] as { id: RosterScope; label: string }[]
+                    {
+                      id: "officers",
+                      label: "제직회용 (제직)",
+                      title: "교회 설정 > 직분 관리에서 '제직회 포함'으로 지정한 직분",
+                    },
+                  ] as { id: RosterScope; label: string; title?: string }[]
                 ).map((opt) => (
                   <button
                     key={opt.id}
                     type="button"
+                    title={opt.title}
                     onClick={() => handleScopeChange(opt.id)}
                     className={`px-2.5 py-1 rounded-lg font-bold transition-colors ${
                       scope === opt.id && !customRoles

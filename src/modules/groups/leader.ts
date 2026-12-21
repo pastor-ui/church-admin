@@ -4,7 +4,7 @@
  */
 
 const ROLE_SUFFIX =
-  /(목사|강도사|전도사|사모|장로|권사|안수집사|서리집사|집사|성도|청년|목자|리더|님)$/;
+  /(목사|강도사|전도사|사모|장로|권사|안수집사|시무집사|서리집사|집사|성도|청년|목자|리더|님)$/;
 
 export function getLeaderNameTokens(leaderName: string | undefined | null): string[] {
   if (!leaderName) return [];

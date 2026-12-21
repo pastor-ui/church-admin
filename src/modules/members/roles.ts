@@ -5,12 +5,17 @@
  *    추가·수정·삭제·순서 변경할 수 있습니다. (church_meta settings JSONB → SQL 패치 불필요)
  *  - isClergy 가 켜진 직분(기본: 목사 · 사모 · 강도사 · 전도사)은 일반 목장에 배정하지 않고
  *    '목회자'로 따로 묶어 출석 체크·교적 정렬에 표시합니다.
+ *  - isOfficer 는 '제직회 포함' 여부입니다. 값이 없으면(예전 설정) 직분 이름으로 기본값을 정합니다
+ *    (목사 · 장로 · 권사 · 안수집사 · 시무집사 · 서리집사 · 집사 → 포함). 직분 관리에서 한 번 저장하면
+ *    값이 직분에 함께 저장되므로 이름을 바꿔도 제직회 명부에서 빠지지 않습니다.
  */
 
 export interface MemberRoleItem {
   name: string;
   /** 교역자 직분 — 목장 대신 '목회자'로 관리 */
   isClergy?: boolean;
+  /** 제직회 포함 — 없으면 isDefaultOfficerRoleName(이름)으로 결정 */
+  isOfficer?: boolean;
 }
 
 export const PASTOR_FAMILY_LABEL = "목회자";
@@ -71,6 +76,33 @@ const DEFAULT_CLERGY_NAMES = new Set(
 
 type RoleSettings = { memberRoles?: MemberRoleItem[] } | null | undefined;
 
+/**
+ * 직분 이름으로 정하는 기본 제직 여부 (제직회 포함 값이 아직 없는 기존 설정·목록에 없는 직분용)
+ *  - 포함: 목사(담임·부·협동목사 등) · 장로(시무장로 등) · 권사(시무권사 등) · 안수집사 · 시무집사 · 서리집사 · 집사
+ *  - 미포함: 전도사 · 강도사 · 사모 · 성도 · 청년 · 학생 · 어린이 · 새가족 등 나머지
+ */
+export function isDefaultOfficerRoleName(role: string | undefined): boolean {
+  const r = (role ?? "").trim();
+  if (!r) return false;
+  return r.includes("목사") || r.includes("장로") || r.includes("권사") || r.endsWith("집사");
+}
+
+/** 직분 항목의 제직회 포함 여부 (저장된 값 우선, 없으면 이름 기준 기본값) */
+export function isOfficerRoleItem(item: MemberRoleItem): boolean {
+  return typeof item.isOfficer === "boolean" ? item.isOfficer : isDefaultOfficerRoleName(item.name);
+}
+
+/** 직분 항목 만들기 — 꺼진 교역자 값은 생략, 제직회 포함 값은 지정했을 때만 저장 (설정 JSON 하위 호환) */
+export function buildMemberRoleItem(
+  name: string,
+  opts: { isClergy?: boolean; isOfficer?: boolean } = {}
+): MemberRoleItem {
+  const item: MemberRoleItem = { name };
+  if (opts.isClergy) item.isClergy = true;
+  if (typeof opts.isOfficer === "boolean") item.isOfficer = opts.isOfficer;
+  return item;
+}
+
 /** 저장된 직분 목록 정규화 (빈 이름·중복 제거) */
 export function normalizeMemberRoleItems(raw: unknown): MemberRoleItem[] | undefined {
   if (!Array.isArray(raw)) return undefined;
@@ -89,7 +121,14 @@ export function normalizeMemberRoleItems(raw: unknown): MemberRoleItem[] | undef
       typeof item === "object" && item !== null
         ? (item as MemberRoleItem).isClergy === true
         : DEFAULT_CLERGY_NAMES.has(name);
-    out.push(isClergy ? { name, isClergy: true } : { name });
+    const rawOfficer =
+      typeof item === "object" && item !== null ? (item as MemberRoleItem).isOfficer : undefined;
+    out.push(
+      buildMemberRoleItem(name, {
+        isClergy,
+        isOfficer: typeof rawOfficer === "boolean" ? rawOfficer : undefined,
+      })
+    );
   }
   return out.length > 0 ? out : undefined;
 }
@@ -126,11 +165,34 @@ export function isClergyRole(role: string | undefined, settings?: RoleSettings):
   return DEFAULT_CLERGY_NAMES.has(r) || r.endsWith("목사") || r.endsWith("전도사");
 }
 
-/** 직분 정렬 순위 (설정 목록 순서, 목록에 없으면 맨 뒤) */
+/**
+ * 제직 여부 (제직회 명부) — 교회 설정 > 직분 관리의 '제직회 포함' 값,
+ * 값이 없거나 목록에 없는 직분이면 이름 기준 기본값(안수집사 · 시무집사 등)
+ */
+export function isOfficerRole(role: string | undefined, settings?: RoleSettings): boolean {
+  const r = (role ?? "").trim();
+  if (!r) return false;
+  const item = getMemberRoleItems(settings).find((i) => i.name === r);
+  return item ? isOfficerRoleItem(item) : isDefaultOfficerRoleName(r);
+}
+
+/** 같은 자리로 보는 직분 이름 (교회마다 안수집사 · 시무집사 중 하나를 씀) */
+const ROLE_RANK_ALIASES: Record<string, string[]> = {
+  안수집사: ["시무집사"],
+  시무집사: ["안수집사"],
+};
+
+/** 직분 정렬 순위 (설정 목록 순서, 목록에 없으면 같은 자리 직분 순위 → 그래도 없으면 맨 뒤) */
 export function getRoleRank(role: string | undefined, settings?: RoleSettings): number {
   const items = getMemberRoleItems(settings);
-  const idx = items.findIndex((i) => i.name === (role ?? "").trim());
-  return idx >= 0 ? idx : items.length + 1;
+  const r = (role ?? "").trim();
+  const idx = items.findIndex((i) => i.name === r);
+  if (idx >= 0) return idx;
+  for (const alias of ROLE_RANK_ALIASES[r] ?? []) {
+    const aliasIdx = items.findIndex((i) => i.name === alias);
+    if (aliasIdx >= 0) return aliasIdx;
+  }
+  return items.length + 1;
 }
 
 /**

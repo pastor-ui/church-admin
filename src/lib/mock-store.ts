@@ -171,10 +171,12 @@ import {
   getExternalDonorOfferings,
 } from "@/modules/offerings/external-donor";
 import {
+  buildMemberRoleItem,
   extractLegacyClergyRole,
   getMemberRoleItems,
   ensureYouthRoles,
   isClergyRole,
+  isOfficerRoleItem,
   MEMBER_ROLE_VERSION,
   normalizeMemberRoleItems,
   type MemberRoleItem,
@@ -3731,8 +3733,15 @@ export function ChurchStoreProvider({
             : prev.members,
         settings: {
           ...prev.settings,
+          // 제직회 포함 값은 이름을 바꿔도 그대로 (값을 안 넘기면 기존 직분의 현재 값 유지)
           memberRoles: items.map((i) =>
-            i.name === from ? (next.isClergy ? { name: to, isClergy: true } : { name: to }) : i
+            i.name === from
+              ? buildMemberRoleItem(to, {
+                  isClergy: next.isClergy === true,
+                  isOfficer:
+                    typeof next.isOfficer === "boolean" ? next.isOfficer : isOfficerRoleItem(i),
+                })
+              : i
           ),
         },
       };
