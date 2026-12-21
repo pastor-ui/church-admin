@@ -611,7 +611,7 @@ export function MembersView() {
             className={`${UI_TOOLBAR_BTN} bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 shadow-2xs`}
           >
             <Printer className={`${UI_TOOLBAR_ICON} text-slate-700`} />
-            비상연락망 인쇄
+            연락망 인쇄
           </button>
           <button
             type="button"

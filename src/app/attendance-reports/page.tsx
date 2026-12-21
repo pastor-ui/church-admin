@@ -12,6 +12,7 @@ import {
   AllMembersRosterPanel,
   EmergencyDirectoryPanel,
 } from "@/modules/members";
+import { MemberNoteHostProvider } from "@/modules/members/components/MemberNoteHost";
 import { useLabelText, useServiceOptions } from "@/modules/settings/use-church-labels";
 
 type AttendanceReportTab = "analytics" | "sunday" | "print";
@@ -66,7 +67,7 @@ function AttendanceReportsContent() {
       <div className="no-print space-y-4">
         <PageTitle
           href="/attendance-reports"
-          subtitle={tx(secondaryOn ? "연간 주일 오전·오후 출석 추이 및 목장별·성도별 통계를 분석하고, 공동의회·제직회 명부와 목장별 비상연락망을 출력합니다." : "연간 주일 오전 출석 추이 및 목장별·성도별 통계를 분석하고, 공동의회·제직회 명부와 목장별 비상연락망을 출력합니다.")}
+          subtitle={tx(secondaryOn ? "연간 주일 오전·오후 출석 추이 및 목장별·성도별 통계를 분석하고, 공동의회·제직회 명부와 목장별 연락망을 출력합니다." : "연간 주일 오전 출석 추이 및 목장별·성도별 통계를 분석하고, 공동의회·제직회 명부와 목장별 연락망을 출력합니다.")}
         />
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -105,7 +106,7 @@ function AttendanceReportsContent() {
               }`}
             >
               <Printer className="w-4 h-4 shrink-0" />
-              명단 · 비상연락망 출력
+              명단 · 연락망 출력
             </button>
           </div>
 
@@ -133,7 +134,7 @@ function AttendanceReportsContent() {
                 }`}
               >
                 <Phone className="w-4 h-4" />
-                {tx("목장별 비상연락망")}
+                {tx("목장별 연락망")}
               </button>
             </div>
           )}
@@ -163,7 +164,10 @@ export default function AttendanceReportsPage() {
         </div>
       }
     >
-      <AttendanceReportsContent />
+      {/* [목회노트 열기] → 페이지 이동 없이 이 화면 위에 목회 노트 패널 (심방 관리와 같은 방식) */}
+      <MemberNoteHostProvider>
+        <AttendanceReportsContent />
+      </MemberNoteHostProvider>
     </Suspense>
   );
 }

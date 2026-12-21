@@ -33,7 +33,7 @@ church-admin/
 | `/attendance` | 출석 체크 |
 | `/members` | 교적 관리 |
 | `/pastoral` | 심방 관리 |
-| `/attendance-reports` | 출석 통계 분석 · 주일 출석 현황(`?tab=sunday`) · 명단 출력 |
+| `/attendance-reports` | 출석 통계 분석 · 주일 출석 현황(`?tab=sunday`) · 명단 · 연락망 출력(`?tab=print`) |
 | `/finance` | 수입 · 지출 입력 |
 | `/finance-reports` | 결산 · 예산 · 회의용 양식 |
 | `/tax-receipts` | 기부금 영수증 · 홈택스 |
@@ -69,6 +69,9 @@ church-admin/
 | `src/modules/settings/components/org/` | 서브 탭별 화면(`CellGroupsCard` · `MemberRolesCard` · `MinistryTeamsCard` · `ProgramsCard`), 소그룹 호칭 · 오후예배 운영 카드(`ChurchOperationCards`)와 공통 줄·수정 패널·순서 변경(`OrgListControls`) |
 | `src/modules/settings/church-labels.ts` | 소그룹 · 보조 예배 호칭 |
 | `src/modules/attendance/attendance-days.ts` | 주일별 출석 자료와 출석률 계산 (개인표 · 현황 · 통계 공용) |
+| `src/modules/members/components/MemberNoteHost.tsx` | 제자리 목회 노트 패널(`MemberNoteHostProvider` · `useInPageMemberNote`). 감싼 화면에서 `목회노트 열기`를 누르면 페이지 이동 없이 목회 노트와 성도 정보 수정 창을 띄움 |
+| `src/modules/members/components/AllMembersPrintModal.tsx` | 전교인 · 회의 출석 명부(대상 범위 · `직분 세부 선택` 펼침 · A4 2단/1단 인쇄 · CSV) |
+| `src/modules/members/components/EmergencyDirectoryModal.tsx` | 소그룹별 연락망 인쇄 · CSV |
 | `src/modules/attendance/components/MemberYearTable.tsx` | 개인별 연간 출석표. 조회·인쇄 틀은 `MemberYearAttendancePanel`, 팝업은 `MemberYearAttendanceModal` |
 | `src/modules/groups/affiliation.ts` | 성도의 소속 판정 (목회자 · 소그룹 · 새가족 · 미배정) |
 | `src/modules/reports/sunday-attendance.ts` | 주일 출석 현황의 기간 · 필터 · 정렬 · 합계 · CSV, 직분별 비교 |

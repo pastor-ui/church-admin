@@ -9,6 +9,7 @@ import {
   Columns2,
   Rows3,
   RotateCcw,
+  ChevronDown,
 } from "lucide-react";
 import {
   formatDotDate,
@@ -105,6 +106,8 @@ export function AllMembersRosterPanel({
 
   // 명부에 넣을 직분 직접 선택 — null이면 위 대상 범위(프리셋) 그대로
   const [customRoles, setCustomRoles] = useState<string[] | null>(null);
+  // 직분 세부 선택 줄 — 평소에는 접어 두고, 교단별 예외가 있을 때만 펼쳐서 사용
+  const [showRolePicker, setShowRolePicker] = useState<boolean>(false);
   const roleOptions = useMemo(
     () => getMemberRoleOptions(settings, members),
     [settings, members]
@@ -128,6 +131,7 @@ export function AllMembersRosterPanel({
   const handleScopeChange = (nextScope: RosterScope) => {
     setScope(nextScope);
     setCustomRoles(null);
+    setShowRolePicker(false);
     if (!isCustomTitle) {
       setDocTitle(getDefaultTitle(nextScope));
     }
@@ -443,22 +447,26 @@ export function AllMembersRosterPanel({
     </table>
   );
 
+  // 인쇄 머리 회색 줄: 직분을 몇 개 골랐는지(`직분 N종 선택`)는 적지 않고,
+  // 5개 이하로 직접 고른 경우에만 그 직분 이름을 보여 줌
   const customRoleLabel = customRoles
     ? customRoles.length === 0
       ? "직분 선택 없음"
       : customRoles.length <= 5
       ? customRoles.join("·")
-      : `직분 ${customRoles.length}종 선택`
+      : ""
     : "";
-  const scopeLabel = customRoles
-    ? scope === "congregational"
-      ? `세례·입교 · ${customRoleLabel}`
-      : customRoleLabel
-    : scope === "congregational"
+  const presetScopeLabel =
+    scope === "congregational"
       ? "공동의회 회원 (세례·입교)"
       : scope === "officers"
       ? "제직회 회원"
       : "전체 활동 성도";
+  const scopeLabel = customRoles
+    ? scope === "congregational"
+      ? ["세례·입교", customRoleLabel].filter(Boolean).join(" · ")
+      : customRoleLabel || presetScopeLabel
+    : presetScopeLabel;
 
   const sortLabel =
     sortBy === "role" ? "직분별순" : sortBy === "group" ? tx("목장순") : "가나다순";
@@ -572,15 +580,35 @@ export function AllMembersRosterPanel({
                 ))}
               </div>
 
-              <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-300 font-semibold text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={includeAbsentees}
-                  onChange={(e) => setIncludeAbsentees(e.target.checked)}
-                  className="rounded border-slate-300 text-teal-700"
-                />
-                장결자 포함
-              </label>
+              {/* 장결자 포함과 직분 세부 선택은 한 덩어리로 줄바꿈 */}
+              <span className="inline-flex items-center gap-1">
+                <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-300 font-semibold text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={includeAbsentees}
+                    onChange={(e) => setIncludeAbsentees(e.target.checked)}
+                    className="rounded border-slate-300 text-teal-700"
+                  />
+                  장결자 포함
+                </label>
+
+                <button
+                  type="button"
+                  onClick={() => setShowRolePicker((v) => !v)}
+                  aria-expanded={showRolePicker}
+                  title="교단·교회마다 기준이 다를 때 명부에 넣을 직분을 직접 고릅니다"
+                  className={`inline-flex items-center gap-0.5 px-2 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                    customRoles
+                      ? "text-teal-800 bg-teal-50 hover:bg-teal-100"
+                      : "text-slate-500 hover:text-slate-800 hover:bg-slate-100"
+                  }`}
+                >
+                  직분 세부 선택
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform ${showRolePicker ? "rotate-180" : ""}`}
+                  />
+                </button>
+              </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -637,45 +665,47 @@ export function AllMembersRosterPanel({
             </div>
           </div>
 
-          {/* 대상 직분 체크박스 (프리셋을 누르면 해당 직분으로 다시 맞춰짐) */}
-          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 pt-2 border-t border-slate-200">
-            <span className="font-bold text-slate-600">대상 직분:</span>
-            {roleOptions.map((role) => {
-              const checked = checkedRoles.includes(role);
-              return (
-                <label
-                  key={role}
-                  className={`inline-flex items-center gap-1.5 cursor-pointer font-semibold ${
-                    checked ? "text-teal-800" : "text-slate-600"
-                  }`}
+          {/* 대상 직분 체크박스 — `직분 세부 선택`을 눌렀을 때만 펼침 (프리셋을 누르면 닫히고 해당 직분으로 다시 맞춰짐) */}
+          {showRolePicker && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200">
+              <span className="font-bold text-slate-600">대상 직분:</span>
+              {roleOptions.map((role) => {
+                const checked = checkedRoles.includes(role);
+                return (
+                  <label
+                    key={role}
+                    className={`inline-flex items-center gap-1.5 cursor-pointer font-semibold ${
+                      checked ? "text-teal-800" : "text-slate-600"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleRole(role)}
+                      className="rounded border-slate-300 text-teal-700"
+                    />
+                    {role}
+                  </label>
+                );
+              })}
+              <span className="ml-auto inline-flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setCustomRoles(roleOptions)}
+                  className="px-2 py-1 rounded-lg text-[11.5px] font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100"
                 >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => toggleRole(role)}
-                    className="rounded border-slate-300 text-teal-700"
-                  />
-                  {role}
-                </label>
-              );
-            })}
-            <span className="ml-auto inline-flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setCustomRoles(roleOptions)}
-                className="px-2 py-1 rounded-lg text-[11.5px] font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100"
-              >
-                모두 선택
-              </button>
-              <button
-                type="button"
-                onClick={() => setCustomRoles([])}
-                className="px-2 py-1 rounded-lg text-[11.5px] font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100"
-              >
-                모두 해제
-              </button>
-            </span>
-          </div>
+                  모두 선택
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCustomRoles([])}
+                  className="px-2 py-1 rounded-lg text-[11.5px] font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100"
+                >
+                  모두 해제
+                </button>
+              </span>
+            </div>
+          )}
 
           {/* 2줄: 인쇄할 열 체크박스 */}
           <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 pt-2 border-t border-slate-200">

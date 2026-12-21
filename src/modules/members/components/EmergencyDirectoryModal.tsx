@@ -123,7 +123,7 @@ export function EmergencyDirectoryPanel({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${settings.shortName}${tx("_목장별비상연락망_")}${getTodayISO()}.csv`;
+    a.download = `${settings.shortName}${tx("_목장별연락망_")}${getTodayISO()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -197,7 +197,7 @@ export function EmergencyDirectoryPanel({
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900">
-                {tx("목장별 비상연락망 인쇄 · 내보내기")}
+                {tx("목장별 연락망 인쇄 · 내보내기")}
               </h2>
               <p className="text-xs text-slate-500">
                 총 {groupedDirectory.length}{tx("개 목장 · ")}{totalCount}명 (개인정보
@@ -285,7 +285,7 @@ export function EmergencyDirectoryPanel({
                 {getRegistryName(settings)}
               </p>
               <h1 className="text-xl font-extrabold text-slate-900 mt-0.5">
-                {tx("목장별 비상연락망")}
+                {tx("목장별 연락망")}
               </h1>
             </div>
             <p className="text-xs text-slate-500 tabular-nums">

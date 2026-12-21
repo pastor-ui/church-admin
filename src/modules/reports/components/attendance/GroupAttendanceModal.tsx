@@ -6,6 +6,7 @@ import { formatShortDate, useChurchStore } from "@/lib/mock-store";
 import { useEscapeKey } from "@/lib/use-escape-key";
 import { buildAttendanceDays } from "@/modules/attendance/attendance-days";
 import { MemberYearAttendanceModal } from "@/modules/attendance/components/MemberYearAttendanceModal";
+import { useInPageMemberNote } from "@/modules/members/components/MemberNoteHost";
 import { useServiceOptions } from "@/modules/settings/use-church-labels";
 import {
   buildSundayRows,
@@ -40,7 +41,9 @@ export function GroupAttendanceModal({
     useChurchStore();
   const [pickedMemberId, setPickedMemberId] = useState<string | null>(null);
   const pickMember = useCallback((id: string) => setPickedMemberId(id), []);
-  useEscapeKey(onClose, target !== null && pickedMemberId === null);
+  // 위에 개인 출석표나 목회 노트가 열려 있으면 ESC 는 맨 위 창만 닫음
+  const noteOpen = useInPageMemberNote()?.isNoteOpen ?? false;
+  useEscapeKey(onClose, target !== null && pickedMemberId === null && !noteOpen);
 
   const view = target?.view;
   const data = useMemo(() => {

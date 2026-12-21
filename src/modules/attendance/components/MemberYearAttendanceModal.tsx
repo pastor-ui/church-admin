@@ -7,6 +7,7 @@ import { useChurchStore } from "@/lib/mock-store";
 import { useEscapeKey } from "@/lib/use-escape-key";
 import { getSafeCellGroupStyle } from "@/modules/groups";
 import { getMemberAffiliation } from "@/modules/groups/affiliation";
+import { useInPageMemberNote } from "@/modules/members/components/MemberNoteHost";
 import { MemberYearAttendancePanel } from "./MemberYearAttendancePanel";
 
 interface MemberYearAttendanceModalProps {
@@ -22,6 +23,7 @@ export function MemberYearAttendanceModal({
   onClose,
 }: MemberYearAttendanceModalProps) {
   const router = useRouter();
+  const inPageNote = useInPageMemberNote();
   const { members, cellGroups, settings } = useChurchStore();
   const member = memberId ? members.find((m) => m.id === memberId) : undefined;
   useEscapeKey(onClose, Boolean(member));
@@ -70,7 +72,15 @@ export function MemberYearAttendanceModal({
             actions={
               <button
                 type="button"
-                onClick={() => router.push(`/members?memberId=${encodeURIComponent(member.id)}`)}
+                onClick={() => {
+                  // 출석 통계·보고서처럼 제자리 목회 노트가 있는 화면: 이 팝업만 닫고 그 자리에서 열기
+                  if (inPageNote) {
+                    onClose();
+                    inPageNote.openMemberNote(member.id);
+                    return;
+                  }
+                  router.push(`/members?memberId=${encodeURIComponent(member.id)}`);
+                }}
                 className="h-[40px] inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold whitespace-nowrap"
               >
                 <NotebookPen className="w-4 h-4 shrink-0" />
