@@ -330,13 +330,6 @@ export function ReceiptPreviewModal({
       serialNumber={effectiveSerial}
       onReset={serialDraft.changed ? serialDraft.reset : undefined}
       conflict={serialDraft.conflict}
-      hint={
-        issuedSerial
-          ? isManual
-            ? "발급대장에 저장된 번호입니다. 고친 뒤 '번호 저장'을 누르면 반영됩니다."
-            : "이미 발급된 번호를 그대로 유지합니다. 고치면 다시 발급 기록할 때 함께 저장됩니다."
-          : `올해 발급대장의 마지막 번호 다음 번호를 자동으로 채웠습니다. 고치면 다음 영수증은 그 번호 다음부터 이어집니다.`
-      }
     />
   );
 
@@ -538,11 +531,13 @@ export function ReceiptPreviewModal({
                     )}
                   </button>
                   {editOpen && (
-                    <div className="px-4 pb-4 space-y-3 border-t border-amber-200/70 pt-3">
+                    <div className="@container px-4 pb-4 space-y-3 border-t border-amber-200/70 pt-3">
                       {serialEditor}
-                      <p className="text-[12px] text-amber-800 bg-amber-50 rounded-lg px-2.5 py-1.5">
-                        이 수정은 영수증 발급본에만 적용되며, 교회 헌금 장부와
-                        통장 잔액은 바뀌지 않습니다.
+                      <p
+                        title="수정은 발급본에만 적용되며, 교회 헌금 장부와 통장 잔액은 바뀌지 않습니다."
+                        className="text-[min(12px,3cqw)] text-amber-800 bg-amber-50 rounded-lg px-2.5 py-1.5 whitespace-nowrap truncate"
+                      >
+                        수정은 발급본에만 적용되며, 교회 헌금 장부와 통장 잔액은 바뀌지 않습니다.
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <label className="text-xs font-bold text-slate-700 space-y-1">
