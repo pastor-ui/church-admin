@@ -69,7 +69,7 @@ church-admin/
 | `src/modules/settings/components/org/` | 서브 탭별 화면(`CellGroupsCard` · `MemberRolesCard`(교역자 · 제직회 포함 지정) · `MinistryTeamsCard` · `ProgramsCard`), 소그룹 호칭 · 오후예배 운영 카드(`ChurchOperationCards`)와 공통 줄·수정 패널·순서 변경(`OrgListControls`) |
 | `src/modules/settings/church-labels.ts` | 소그룹 · 보조 예배 호칭 |
 | `src/modules/attendance/attendance-days.ts` | 주일별 출석 자료와 출석률 계산 (개인표 · 현황 · 통계 공용) |
-| `src/modules/members/components/MemberNoteHost.tsx` | 제자리 목회 노트 패널(`MemberNoteHostProvider` · `useInPageMemberNote`). 감싼 화면에서 `목회노트 열기`를 누르면 페이지 이동 없이 목회 노트와 성도 정보 수정 창을 띄움 |
+| `src/modules/members/components/MemberNoteHost.tsx` | 제자리 목회 노트 패널(`MemberNoteHostProvider` · `useInPageMemberNote`). 감싼 화면(`메인 홈` · `출석 통계·보고서`)에서 성도 이름이나 `목회 노트`를 누르면 페이지 이동 없이 목회 노트와 성도 정보 수정 창을 띄움 |
 | `src/modules/members/roles.ts` | 직분 목록 공통 규칙: 교역자(`isClergyRole`) · 제직회 포함(`isOfficerRole`, 기본값 `isDefaultOfficerRoleName`) · 직분순 정렬(`getRoleRank`) |
 | `src/modules/members/components/AllMembersPrintModal.tsx` | 전교인 · 회의 출석 명부(대상 범위 · `제직회용`은 직분 관리의 `제직회 포함` 기준 · `직분 세부 선택` 펼침 · A4 2단/1단 인쇄 · CSV) |
 | `src/modules/members/components/EmergencyDirectoryModal.tsx` | 소그룹별 연락망 인쇄 · CSV |

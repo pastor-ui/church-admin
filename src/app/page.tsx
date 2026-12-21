@@ -38,6 +38,10 @@ import {
 import { getSafeCellGroupStyle } from "@/modules/groups";
 import { QuickVisitationModal, VISITATION_TYPES } from "@/modules/pastoral";
 import { MemberAvatar } from "@/modules/members";
+import {
+  MemberNoteHostProvider,
+  useInPageMemberNote,
+} from "@/modules/members/components/MemberNoteHost";
 import { DashboardCharts } from "@/components/DashboardCharts";
 import { PageTitle } from "@/components/PageTitle";
 import { LeaderReportsPanel } from "@/modules/attendance/components/LeaderReportsPanel";
@@ -81,7 +85,16 @@ function KpiCardShell({
   );
 }
 
+/** 메인 홈 — 성도 이름·[목회 노트] 클릭 시 교적 관리로 이동하지 않고 이 화면 위에 목회 노트를 엶 */
 export default function DashboardPage() {
+  return (
+    <MemberNoteHostProvider>
+      <DashboardContent />
+    </MemberNoteHostProvider>
+  );
+}
+
+function DashboardContent() {
   const tx = useLabelText();
   const { secondaryOn, separate } = useServiceOptions();
   const {
@@ -107,6 +120,10 @@ export default function DashboardPage() {
   const pendingApprovals = access.isAdmin && !access.isPreviewing ? pendingCount : 0;
   const canOpen = (href: string) =>
     !access.isLeaderOnly && canAccessPath(access.roles, href.split("?")[0]);
+
+  // 제자리 목회 노트 (심방 관리·출석 통계와 같은 MemberDetailDrawer 재사용) — 닫으면 보던 탭·스크롤 그대로
+  const noteHost = useInPageMemberNote();
+  const openNote = (memberId: string) => noteHost?.openMemberNote(memberId);
 
   const [quickVisitOpen, setQuickVisitOpen] = useState(false);
   const [quickVisitMemberId, setQuickVisitMemberId] = useState<
@@ -660,9 +677,11 @@ export default function DashboardPage() {
                         key={member.id}
                         className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-5 py-3 min-h-[76px] hover:bg-rose-50/30 transition-colors"
                       >
-                        <Link
-                          href={`/members?memberId=${member.id}`}
-                          className="flex items-center gap-3 min-w-0 flex-1"
+                        <button
+                          type="button"
+                          onClick={() => openNote(member.id)}
+                          title="목회 노트 열기"
+                          className="flex items-center gap-3 min-w-0 flex-1 text-left"
                         >
                           <MemberAvatar member={member} size="sm" />
                           <div className="min-w-0">
@@ -697,7 +716,7 @@ export default function DashboardPage() {
                               {age !== null ? ` · 만 ${age}세` : ""}
                             </p>
                           </div>
-                        </Link>
+                        </button>
 
                         {/* 원클릭 문자 · 카톡 복사 버튼 */}
                         <div className="flex items-center gap-1.5 shrink-0 pl-11 sm:pl-0">
@@ -757,12 +776,13 @@ export default function DashboardPage() {
                     >
                       <div className="space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <Link
-                            href={`/members?memberId=${member.id}`}
-                            className="text-sm font-bold text-slate-900 hover:text-violet-700"
+                          <button
+                            type="button"
+                            onClick={() => openNote(member.id)}
+                            className="text-sm font-bold text-slate-900 hover:text-violet-700 text-left"
                           >
                             故 {member.name} {member.role}
-                          </Link>
+                          </button>
                           <span className="text-[12px] font-bold px-2 py-0.5 rounded-md bg-violet-100 text-violet-800 border border-violet-200 tabular-nums">
                             {anniversaryYear}주기
                           </span>
@@ -786,19 +806,21 @@ export default function DashboardPage() {
 
                       <div className="flex items-center gap-1.5 shrink-0">
                         {survivingFamily[0] && (
-                          <Link
-                            href={`/members?memberId=${survivingFamily[0].id}`}
+                          <button
+                            type="button"
+                            onClick={() => openNote(survivingFamily[0].id)}
                             className="px-2.5 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200 text-xs font-semibold transition-colors"
                           >
                             유가족 보기
-                          </Link>
+                          </button>
                         )}
-                        <Link
-                          href={`/members?memberId=${member.id}`}
+                        <button
+                          type="button"
+                          onClick={() => openNote(member.id)}
                           className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-600 text-xs font-semibold transition-colors"
                         >
                           추모 기록
-                        </Link>
+                        </button>
                       </div>
                     </div>
                   )
@@ -934,13 +956,14 @@ export default function DashboardPage() {
                             <PhoneCall className="w-3.5 h-3.5" />
                             심방 입력
                           </button>
-                          <Link
-                            href={`/members?memberId=${member.id}`}
+                          <button
+                            type="button"
+                            onClick={() => openNote(member.id)}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors"
                           >
                             목회 노트
                             <ArrowRight className="w-3.5 h-3.5" />
-                          </Link>
+                          </button>
                         </div>
                       </div>
                     );
@@ -964,9 +987,11 @@ export default function DashboardPage() {
                       key={member.id}
                       className="px-5 py-3 min-h-[76px] hover:bg-slate-50/70 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                     >
-                      <Link
-                        href={`/members?memberId=${member.id}`}
-                        className="space-y-1 min-w-0 flex-1"
+                      <button
+                        type="button"
+                        onClick={() => openNote(member.id)}
+                        title="목회 노트 열기"
+                        className="space-y-1 min-w-0 flex-1 text-left"
                       >
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="text-sm font-bold text-slate-900 hover:text-teal-800">
@@ -997,7 +1022,7 @@ export default function DashboardPage() {
                               : "기록없음"}
                           </span>
                         </div>
-                      </Link>
+                      </button>
 
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button
@@ -1008,13 +1033,14 @@ export default function DashboardPage() {
                           <PhoneCall className="w-3.5 h-3.5" />
                           심방 입력
                         </button>
-                        <Link
-                          href={`/members?memberId=${member.id}`}
+                        <button
+                          type="button"
+                          onClick={() => openNote(member.id)}
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors"
                         >
                           목회 노트
                           <ArrowRight className="w-3.5 h-3.5" />
-                        </Link>
+                        </button>
                       </div>
                     </div>
                   );
@@ -1094,10 +1120,12 @@ export default function DashboardPage() {
                 VISITATION_TYPES.find((t) => t.type === v.type) ??
                 VISITATION_TYPES[4];
               return (
-                <Link
+                <button
+                  type="button"
                   key={v.id}
-                  href={`/members?memberId=${v.memberId}`}
-                  className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-5 py-3.5 transition-colors ${
+                  onClick={() => openNote(v.memberId)}
+                  title="목회 노트 열기"
+                  className={`w-full text-left flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-5 py-3.5 transition-colors ${
                     effectiveVisitationTab === "pinned"
                       ? "bg-amber-50/25 hover:bg-amber-50/60"
                       : "hover:bg-slate-50/80"
@@ -1126,7 +1154,7 @@ export default function DashboardPage() {
                   <span className="text-xs text-slate-500 font-medium shrink-0 pl-10 sm:pl-0 tabular-nums">
                     {formatDotDate(v.date)}
                   </span>
-                </Link>
+                </button>
               );
             })
           )}
