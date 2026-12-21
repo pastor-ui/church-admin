@@ -1,16 +1,18 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { maskResidentId } from "@/modules/members/resident-id";
 import type { ChurchSettings } from "@/modules/settings/types";
 import { formatLegalBasis } from "../receipt-content";
 import type { ReceiptFinalContent } from "../types";
 
 /**
- * 「소득세법 시행규칙」 [별지 제45호의2서식] 기부금 영수증 (앞쪽) — A4 세로 1장
- *  - 뒤쪽 `작성방법`은 출력하지 않음
+ * 「소득세법 시행규칙」 [별지 제45호의2서식] <개정 2026. 1. 2.> 기부금 영수증 (앞쪽)
+ *  - 국가법령정보센터 서식의 칸 배치·선·비율을 그대로 따름 (뒤쪽 작성방법은 출력하지 않음)
+ *  - 인쇄 기준 크기(가로 177mm)로 그리고, 화면에서는 같은 모양을 축소해서 보여 줌
  *  - 모든 교회 정보는 `교회 설정`에서 불러옴 (코드에 교회 고유 정보 없음)
  *  - 주민등록번호: 화면은 가림, 인쇄·PDF 저장 시에만 원문 (자동 기입을 끄면 빈칸)
+ *  - 칸 안 글자는 낱말 단위로만 줄을 바꿈 (`break-keep`), 번호·날짜·금액은 한 줄 유지
  */
 
 interface OfficialReceiptSheetProps {
@@ -39,25 +41,118 @@ interface OfficialReceiptSheetProps {
   onSealError: () => void;
 }
 
-const LINE = "border border-black/70 print:border-black";
-const LABEL = `${LINE} px-2 py-1.5 print:py-2.5 text-left align-middle font-medium leading-tight text-slate-900`;
-const VALUE = `${LINE} px-2.5 py-1.5 print:py-2.5 align-middle text-slate-950`;
+/** 인쇄 기준 서식 폭 (A4 210mm 안의 서식 본문 폭) */
+const SHEET_WIDTH_MM = 177;
+const MM_TO_PX = 96 / 25.4;
 
-function SectionTitle({ children }: { children: React.ReactNode }) {
+const FONT_FAMILY =
+  '"굴림", Gulim, "돋움", Dotum, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
+
+/** 굵은 글씨용 (굴림은 굵은꼴이 없어 인쇄 시 얇게 나옴) */
+const BOLD_FONT = '"HY견고딕", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
+const BOLD: React.CSSProperties = { fontFamily: BOLD_FONT, fontWeight: 700 };
+
+const LINE = "0.75pt solid #000";
+const DOT = "0.75pt dotted #333";
+
+/** 칸 이름(왼쪽 위) + 기재 내용 */
+function Cell({
+  label,
+  children,
+  below = false,
+  className = "",
+  valueClassName = "",
+  style,
+}: {
+  label: React.ReactNode;
+  children?: React.ReactNode;
+  /** 칸 이름 아래 줄에 내용을 적음 (좁은 칸·긴 내용) */
+  below?: boolean;
+  className?: string;
+  valueClassName?: string;
+  style?: React.CSSProperties;
+}) {
   return (
-    <h3 className="pt-2.5 pb-1 text-[13px] font-bold text-black print:pt-5 print:pb-1.5">
-      ● {children}
-    </h3>
+    <div
+      className={`flex min-w-0 ${below ? "flex-col" : "items-stretch"} ${className}`}
+      style={style}
+    >
+      <span className="shrink-0 self-start whitespace-pre-line break-keep pl-[0.6mm] pr-[1.5mm] pt-[0.4mm] text-[8.5pt] leading-[1.25]">
+        {label}
+      </span>
+      <span
+        className={`flex min-w-0 flex-1 items-center justify-center break-keep px-[1.5mm] text-center text-[10.5pt] leading-[1.3] ${
+          below ? "pb-[1mm]" : ""
+        } ${valueClassName}`}
+      >
+        {children}
+      </span>
+    </div>
   );
 }
 
-function koreanDate(iso: string): string {
-  const [y, m, d] = iso.split("-");
-  return `${y}년 ${Number(m)}월 ${Number(d)}일`;
+function SectionHead({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      className="flex h-[7mm] items-center pl-[0.6mm] text-[10pt]"
+      style={{ borderBottom: LINE, ...BOLD }}
+    >
+      {children}
+    </div>
+  );
 }
 
-function dotDate(iso: string): string {
-  return iso ? iso.replace(/-/g, ".") : "";
+/** `2026-01-01`~`2026-12-31` → `2026.1.1-12.31` (같은 해), 하루면 `2026.3.5` */
+function compactPeriod(start: string, end: string): React.ReactNode {
+  const iso = /^\d{4}-\d{2}-\d{2}$/;
+  if (!iso.test(start) || !iso.test(end)) return `${start}-${end}`;
+  const p = (s: string) => s.split("-").map(Number);
+  const [ay, am, ad] = p(start);
+  const [by, bm, bd] = p(end);
+  if (start === end) return `${ay}.${am}.${ad}`;
+  if (ay === by) return `${ay}.${am}.${ad}-${bm}.${bd}`;
+  return (
+    <>
+      {`${ay}.${am}.${ad}-`}
+      <wbr />
+      {`${by}.${bm}.${bd}`}
+    </>
+  );
+}
+
+/** 서식의 `년 월 일` 칸에 날짜를 채움 */
+function DateLine({ iso }: { iso: string }) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return (
+    <p className="flex justify-end whitespace-nowrap pr-[3mm] text-[10pt] tabular-nums">
+      <span>{y}</span>
+      <span className="ml-[1.5mm]">년</span>
+      <span className="ml-[3mm] inline-block w-[5mm] text-right">{m}</span>
+      <span className="ml-[1.5mm]">월</span>
+      <span className="ml-[3mm] inline-block w-[5mm] text-right">{d}</span>
+      <span className="ml-[1.5mm]">일</span>
+    </p>
+  );
+}
+
+const SIGN_NOTE = "(서명 또는 인)";
+
+/**
+ * 법령 이름처럼 중간에서 끊기면 안 되는 글: `」 ` 뒤에서만 줄을 바꾸고 나머지는 한 덩어리로 유지
+ * 예) `「법인세법 시행령」` / `제39조제1항제1호마목(405)`
+ */
+function NoBreakSegments({ text }: { text: string }) {
+  const parts = text.split(/(?<=」)\s+/).filter(Boolean);
+  return (
+    <span>
+      {parts.map((part, i) => (
+        <React.Fragment key={i}>
+          {i > 0 && " "}
+          <span className="whitespace-nowrap">{part}</span>
+        </React.Fragment>
+      ))}
+    </span>
+  );
 }
 
 export function OfficialReceiptSheet({
@@ -73,267 +168,313 @@ export function OfficialReceiptSheet({
   sealUrl,
   onSealError,
 }: OfficialReceiptSheetProps) {
-  const dateText = koreanDate(dateISO);
+  // 화면에서는 미리보기 칸 폭에 맞춰 서식 전체를 같은 비율로 축소 (인쇄는 원래 크기)
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(1);
+  useEffect(() => {
+    const el = frameRef.current;
+    if (!el) return;
+    const update = () => {
+      const w = el.clientWidth;
+      if (w > 0) setZoom(Math.min(1, w / (SHEET_WIDTH_MM * MM_TO_PX)));
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   const legalBasis = formatLegalBasis(settings.legalBasis);
   const representative = [settings.representativeTitle, settings.representativeName]
     .map((v) => (v ?? "").trim())
     .filter(Boolean)
     .join(" ");
+  const amountText = `${Math.round(content.amount).toLocaleString("ko-KR")}원`;
+  const td = (last = false): React.CSSProperties => ({
+    borderBottom: LINE,
+    ...(last ? {} : { borderRight: LINE }),
+  });
 
   return (
-    <div className="official-receipt text-[12px] leading-snug text-black">
-      {/* 서식 머리 */}
-      <p className="text-[11px] text-slate-800">
-        ■ 소득세법 시행규칙 [별지 제45호의2서식]
-      </p>
-      <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-        <span aria-hidden />
-        <h1 className="text-center text-[24px] font-extrabold tracking-[0.12em] whitespace-nowrap text-black">
-          기 부 금 &nbsp;영 수 증
-        </h1>
-        <div className="flex justify-end">
-          <table className="border-collapse text-[11px]">
-            <tbody>
-              <tr>
-                <td className={`${LINE} px-2 py-1 whitespace-nowrap`}>일련번호</td>
-                <td className={`${LINE} px-2.5 py-1 font-bold tabular-nums whitespace-nowrap`}>
-                  {serialNumber}
-                </td>
-              </tr>
-            </tbody>
-          </table>
+    <div ref={frameRef} className="w-full">
+      <style>{`@media print { .official-receipt { zoom: 1 !important; } }`}</style>
+      <div
+        className="official-receipt mx-auto text-[9pt] leading-[1.25] text-black"
+        style={{ width: `${SHEET_WIDTH_MM}mm`, zoom, fontFamily: FONT_FAMILY }}
+      >
+        {/* 서식 머리 */}
+        <p className="text-[8.5pt]">
+          ■ 소득세법 시행규칙 [별지 제45호의2서식] &lt;개정 2026. 1. 2.&gt;
+        </p>
+        <div className="relative mt-[3.5mm] h-[7mm]">
+          <div
+            className="absolute left-[1mm] top-0 flex h-[7mm] w-[40.6mm]"
+            style={{ border: LINE }}
+          >
+            <span
+              className="flex w-[19mm] items-center justify-center text-[8.5pt]"
+              style={{ borderRight: LINE }}
+            >
+              일련번호
+            </span>
+            <span className="flex flex-1 items-center justify-center whitespace-nowrap text-[9.5pt] tabular-nums">
+              {serialNumber}
+            </span>
+          </div>
+          <h1
+            className="absolute inset-x-0 top-[-0.6mm] pl-[13mm] text-center text-[19pt] leading-[1.3] tracking-[0.06em] whitespace-nowrap"
+            style={{ ...BOLD, fontWeight: 800 }}
+          >
+            기 부 금<span className="inline-block w-[5mm]" />영 수 증
+          </h1>
         </div>
-      </div>
-      <div className="mt-1.5 flex items-end justify-between gap-2 border-b-2 border-black pb-0.5 text-[10.5px] text-slate-700">
-        <span>※ 뒤쪽의 작성방법을 읽고 작성하여 주시기 바랍니다.</span>
-        <span className="shrink-0">(앞쪽)</span>
-      </div>
+        <div className="mt-[4mm] flex items-end justify-between">
+          <span className="text-[8pt]">※ 뒤쪽의 작성방법을 읽고 작성하여 주시기 바랍니다.</span>
+          <span className="translate-y-[1.2mm] pr-[0.5mm] text-[8pt]">(앞쪽)</span>
+        </div>
 
-      {/* ● 기부자 */}
-      <SectionTitle>기부자</SectionTitle>
-      <table className="w-full table-fixed border-collapse">
-        <colgroup>
-          <col className="w-[17%]" />
-          <col className="w-[33%]" />
-          <col className="w-[20%]" />
-          <col className="w-[30%]" />
-        </colgroup>
-        <tbody>
-          <tr>
-            <td className={LABEL}>성명(법인명)</td>
-            <td className={`${VALUE} font-bold`}>{content.donorName}</td>
-            <td className={LABEL}>
-              주민등록번호
-              <br />
-              (사업자등록번호)
-            </td>
-            <td className={`${VALUE} tabular-nums whitespace-nowrap`}>
+        {/* ❶ 기부자 */}
+        <div className="mt-[1.6mm]" style={{ borderTop: "1.4pt solid #000" }}>
+          <SectionHead>❶ 기부자</SectionHead>
+          <div className="grid grid-cols-[42%_58%]" style={{ borderBottom: LINE }}>
+            <Cell label="성명(법인명)" className="min-h-[10mm]">
+              {content.donorName}
+            </Cell>
+            <Cell
+              label={"주민등록번호\n(사업자등록번호)"}
+              className="min-h-[10mm]"
+              style={{ borderLeft: LINE }}
+              valueClassName="whitespace-nowrap tabular-nums tracking-wide"
+            >
               {printedResidentId ? (
                 <>
                   {/* 화면에는 뒷자리 가림, 인쇄·PDF 저장 시에만 원문 */}
-                  <span className="print:hidden font-semibold tracking-wide">
+                  <span className="print:hidden" title="인쇄·PDF 저장 시 전체 번호가 찍힙니다">
                     {maskResidentId(printedResidentId)}
-                    <span className="ml-1 text-[10px] font-normal text-slate-400">
-                      (인쇄 시 전체)
-                    </span>
                   </span>
-                  <span className="hidden print:inline font-semibold tracking-wide">
-                    {printedResidentId}
-                  </span>
+                  <span className="hidden print:inline">{printedResidentId}</span>
                 </>
               ) : (
-                <span className="text-[11px] text-slate-400 print:hidden">
+                <span className="text-[7.5pt] tracking-normal text-slate-400 print:hidden">
                   {autoFillResidentId ? "(미입력 · 직접 기재)" : "(빈칸 출력)"}
                 </span>
               )}
-            </td>
-          </tr>
-          <tr>
-            <td className={LABEL}>주소(소재지)</td>
-            <td colSpan={3} className={VALUE}>
-              {content.address}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-
-      {/* ● 기부금 단체 */}
-      <SectionTitle>기부금 단체</SectionTitle>
-      <table className="w-full table-fixed border-collapse">
-        <colgroup>
-          <col className="w-[17%]" />
-          <col className="w-[33%]" />
-          <col className="w-[20%]" />
-          <col className="w-[30%]" />
-        </colgroup>
-        <tbody>
-          <tr>
-            <td className={LABEL}>단체명</td>
-            <td className={`${VALUE} font-bold whitespace-nowrap overflow-hidden text-ellipsis`}>
-              {settings.officialName}
-            </td>
-            <td className={LABEL}>
-              사업자등록번호
-              <br />
-              (고유번호)
-            </td>
-            <td className={`${VALUE} font-semibold tabular-nums whitespace-nowrap`}>
-              {settings.registrationNumber}
-            </td>
-          </tr>
-          <tr>
-            <td className={LABEL}>소재지</td>
-            <td className={VALUE}>{settings.address}</td>
-            <td className={LABEL}>
-              기부금공제대상
-              <br />
-              기부금단체 근거법령
-            </td>
-            <td className={`${VALUE} text-[11px] leading-snug`}>{legalBasis}</td>
-          </tr>
-        </tbody>
-      </table>
-
-      {/* ● 기부금 모집처 — 단체에 직접 기부한 경우 적지 않음 (작성방법 2) */}
-      <SectionTitle>기부금 모집처(언론기관 등)</SectionTitle>
-      <table className="w-full table-fixed border-collapse">
-        <colgroup>
-          <col className="w-[17%]" />
-          <col className="w-[33%]" />
-          <col className="w-[20%]" />
-          <col className="w-[30%]" />
-        </colgroup>
-        <tbody>
-          <tr>
-            <td className={LABEL}>단체명</td>
-            <td className={`${VALUE} h-8`} />
-            <td className={LABEL}>사업자등록번호</td>
-            <td className={VALUE} />
-          </tr>
-          <tr>
-            <td className={LABEL}>소재지</td>
-            <td colSpan={3} className={`${VALUE} h-8`} />
-          </tr>
-        </tbody>
-      </table>
-
-      {/* ● 기부내용 */}
-      <SectionTitle>기부내용</SectionTitle>
-      <table className="w-full table-fixed border-collapse text-center">
-        <colgroup>
-          <col className="w-[8%]" />
-          <col className="w-[14%]" />
-          <col className="w-[24%]" />
-          <col className="w-[14%]" />
-          <col className="w-[8%]" />
-          <col className="w-[11%]" />
-          <col className="w-[21%]" />
-        </colgroup>
-        <thead>
-          <tr className="font-medium" style={{ backgroundColor: "transparent" }}>
-            <td rowSpan={2} className={`${LINE} px-1 py-1.5`}>
-              코드
-            </td>
-            <td rowSpan={2} className={`${LINE} px-1 py-1.5 leading-tight`}>
-              구분
-              <br />
-              <span className="text-[10.5px]">(금전 또는 현물)</span>
-            </td>
-            <td rowSpan={2} className={`${LINE} px-1 py-1.5`}>
-              연월일
-            </td>
-            <td colSpan={3} className={`${LINE} px-1 py-1`}>
-              내용
-            </td>
-            <td rowSpan={2} className={`${LINE} px-1 py-1.5`}>
-              금액
-            </td>
-          </tr>
-          <tr className="font-medium" style={{ backgroundColor: "transparent" }}>
-            <td className={`${LINE} px-1 py-1`}>품명</td>
-            <td className={`${LINE} px-1 py-1`}>수량</td>
-            <td className={`${LINE} px-1 py-1`}>단가</td>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td className={`${LINE} px-1 py-2 print:py-3 font-bold tabular-nums`}>{typeCode}</td>
-            <td className={`${LINE} px-1 py-2 font-semibold`}>
-              {isInKind ? "현물" : "금전"}
-            </td>
-            <td className={`${LINE} px-1 py-2 tabular-nums leading-tight`}>
-              <span className="whitespace-nowrap">{dotDate(content.periodStart)}</span>{" "}
-              ~{" "}
-              <span className="whitespace-nowrap">{dotDate(content.periodEnd)}</span>
-            </td>
-            <td className={`${LINE} px-1.5 py-2 text-[11px] break-keep`}>
-              {isInKind ? inKindItem : ""}
-            </td>
-            <td className={`${LINE} px-1 py-2`} />
-            <td className={`${LINE} px-1 py-2`} />
-            <td className={`${LINE} px-2 py-2 text-right font-extrabold tabular-nums whitespace-nowrap`}>
-              {Math.round(content.amount).toLocaleString("ko-KR")}원
-            </td>
-          </tr>
-          {[0, 1].map((i) => (
-            <tr key={i} aria-hidden>
-              {Array.from({ length: 7 }).map((_, j) => (
-                <td key={j} className={`${LINE} h-7 print:h-9`} />
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      {/* 법정 증명 문구 · 서명·날인 */}
-      <div className="mt-4 border-t-2 border-black pt-3 print:mt-8 print:pt-5">
-        <p className="indent-4 text-[12.5px] leading-relaxed text-black">
-          「소득세법」 제34조, 「조세특례제한법」 제58조·제76조·제88조의4 및
-          「법인세법」 제24조에 따른 기부금을 위와 같이 기부하였음을 증명하여
-          주시기 바랍니다.
-        </p>
-        <p className="mt-3 print:mt-6 text-right text-[12.5px] tabular-nums pr-1">{dateText}</p>
-        <div className="mt-2 print:mt-5 flex items-end justify-end gap-3 pr-1 text-[13px]">
-          <span className="font-bold">신청인</span>
-          <span className="min-w-24 text-center font-semibold">{content.donorName}</span>
-          <span className="text-[11px] text-slate-700">(서명 또는 인)</span>
+            </Cell>
+          </div>
+          <Cell
+            label="주소(소재지)"
+            below
+            className="min-h-[11mm]"
+            style={{ borderBottom: LINE }}
+          >
+            {content.address}
+          </Cell>
         </div>
 
-        <div className="mt-3 print:mt-5 border-t border-black/60 pt-3 print:pt-5">
-          <p className="indent-4 text-[12.5px] text-black">
+        {/* ❷ 기부금 단체 */}
+        <div className="mt-[3mm]" style={{ borderTop: LINE }}>
+          <SectionHead>❷ 기부금 단체</SectionHead>
+          <div className="grid grid-cols-[58%_42%]">
+            <Cell
+              label="단 체 명"
+              className="min-h-[6.4mm]"
+              style={{ borderBottom: DOT }}
+             
+            >
+              {settings.officialName}
+            </Cell>
+            <Cell
+              label="사업자등록번호(고유번호)"
+              className="min-h-[6.4mm]"
+              style={{ borderBottom: DOT, borderLeft: LINE }}
+              valueClassName="whitespace-nowrap tabular-nums"
+            >
+              {settings.registrationNumber}
+            </Cell>
+            <Cell label="(지점명)" className="min-h-[4.6mm]" style={{ borderBottom: LINE }} />
+            <Cell
+              label="(지점 사업자등록번호 등)"
+              className="min-h-[4.6mm]"
+              style={{ borderBottom: LINE, borderLeft: LINE }}
+            />
+            <Cell label="소 재 지" className="min-h-[8.9mm]" style={{ borderBottom: DOT }}>
+              {settings.address}
+            </Cell>
+            <Cell
+              label={"기부금공제대상\n기부금단체 근거법령"}
+              below
+              className="row-span-2"
+              style={{ borderLeft: LINE }}
+              valueClassName="text-[10pt]"
+            >
+              <NoBreakSegments text={legalBasis} />
+            </Cell>
+            <Cell label="(지점 소재지)" className="min-h-[6.6mm]" />
+          </div>
+          <p
+            className="flex h-[6mm] items-center pl-[1.5mm] text-[8.5pt]"
+            style={{ borderTop: LINE, borderBottom: LINE }}
+          >
+            * 기부금 단체의 지점(분사무소)이 기부받은 경우, 지점명 등을 추가로 기재할 수 있습니다.
+          </p>
+        </div>
+
+        {/* ❸ 기부금 모집처 — 단체에 직접 기부한 경우 적지 않음 (작성방법 2) */}
+        <div>
+          <SectionHead>❸ 기부금 모집처(언론기관 등)</SectionHead>
+          <div className="grid grid-cols-[42%_58%]" style={{ borderBottom: LINE }}>
+            <Cell label="단 체 명" className="min-h-[9mm]" />
+            <Cell label="사업자등록번호" className="min-h-[9mm]" style={{ borderLeft: LINE }} />
+          </div>
+          <Cell label="소 재 지" className="min-h-[9mm]" style={{ borderBottom: LINE }} />
+        </div>
+
+        {/* ❹ 기부내용 */}
+        <div className="mt-[3mm]" style={{ borderTop: LINE }}>
+          <SectionHead>❹ 기부내용</SectionHead>
+          <table className="w-full table-fixed border-collapse text-center text-[9pt]">
+            <colgroup>
+              <col style={{ width: "15.6%" }} />
+              <col style={{ width: "16.9%" }} />
+              <col style={{ width: "14.3%" }} />
+              <col style={{ width: "11.2%" }} />
+              <col style={{ width: "16.2%" }} />
+              <col style={{ width: "12.9%" }} />
+              <col style={{ width: "12.9%" }} />
+            </colgroup>
+            <thead>
+              <tr style={{ backgroundColor: "transparent" }}>
+                <th rowSpan={2} className="h-[7.6mm] font-normal" style={td()}>
+                  코&nbsp;&nbsp;&nbsp;드
+                </th>
+                <th rowSpan={2} className="font-normal leading-[1.2]" style={td()}>
+                  구&nbsp;&nbsp;&nbsp;분
+                  <br />
+                  <span className="text-[7.5pt]">
+                    (금전 또는
+                    <br />
+                    현물)
+                  </span>
+                </th>
+                <th rowSpan={2} className="font-normal" style={td()}>
+                  연월일
+                </th>
+                <th colSpan={3} className="font-normal" style={td()}>
+                  내&nbsp;&nbsp;&nbsp;용
+                </th>
+                <th rowSpan={2} className="font-normal" style={td(true)}>
+                  금&nbsp;&nbsp;&nbsp;액
+                </th>
+              </tr>
+              <tr style={{ backgroundColor: "transparent" }}>
+                <th className="h-[8.8mm] text-[8.5pt] font-normal" style={td()}>
+                  품명
+                </th>
+                <th className="text-[8.5pt] font-normal" style={td()}>
+                  수량
+                </th>
+                <th className="text-[8.5pt] font-normal" style={td()}>
+                  단가
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td className="h-[6.5mm] text-[10.5pt]" style={{ ...td(), ...BOLD }}>
+                  {typeCode}
+                </td>
+                <td className="text-[10pt]" style={td()}>
+                  {isInKind ? "현 물" : "금 전"}
+                </td>
+                <td
+                  className="px-[0.5mm] text-[9pt] leading-[1.2] whitespace-nowrap tabular-nums"
+                  style={td()}
+                >
+                  {compactPeriod(content.periodStart, content.periodEnd)}
+                </td>
+                <td className="px-[0.8mm] text-[8.5pt] leading-[1.2] break-keep" style={td()}>
+                  {isInKind ? inKindItem : ""}
+                </td>
+                <td style={td()} />
+                <td style={td()} />
+                <td
+                  className={`pr-[1mm] text-right whitespace-nowrap tabular-nums ${
+                    content.amount >= 100_000_000 ? "text-[8.5pt]" : "text-[9.5pt]"
+                  }`}
+                  style={td(true)}
+                >
+                  {amountText}
+                </td>
+              </tr>
+              {Array.from({ length: 5 }).map((_, i) => (
+                <tr key={i} aria-hidden>
+                  {Array.from({ length: 7 }).map((__, j) => (
+                    <td key={j} className="h-[6.5mm]" style={td(j === 6)} />
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* 법정 증명 문구 · 서명·날인 */}
+        <div className="mt-[3mm] pt-[2.6mm]" style={{ borderTop: LINE }}>
+          <p className="break-keep text-justify indent-[13mm] text-[10pt] leading-[1.6]">
+            「소득세법」 제34조, 「조세특례제한법」 제58조ㆍ제76조ㆍ제88조의4 및 「법인세법」
+            제24조에 따른 기부금을 위와 같이 기부하였음을 증명하여 주시기 바랍니다.
+          </p>
+          <div className="mt-[3.5mm]">
+            <DateLine iso={dateISO} />
+          </div>
+          <div className="relative mt-[5mm] h-[6mm] text-[10.5pt]">
+            <span className="absolute left-[38%] top-0 whitespace-nowrap">신청인</span>
+            <span className="absolute left-[52%] right-[16%] top-0 whitespace-nowrap text-center">
+              {content.donorName}
+            </span>
+          </div>
+          <p className="pb-[0.4mm] pr-[3mm] text-right text-[8pt]" style={{ borderBottom: LINE }}>
+            {SIGN_NOTE}
+          </p>
+
+          <p className="mt-[3mm] break-keep indent-[13mm] text-[10pt]">
             위와 같이 기부금을 기부받았음을 증명합니다.
           </p>
-          <p className="mt-3 print:mt-6 text-right text-[12.5px] tabular-nums pr-1">{dateText}</p>
-          <div className="mt-2 print:mt-3 flex items-center justify-end gap-3 pr-1 text-[13px]">
-            <span className="font-bold whitespace-nowrap">기부금 수령인</span>
-            <span className="text-right">
-              <span className="font-semibold">{settings.officialName}</span>
-              {representative && (
-                <span className="ml-2 font-semibold whitespace-nowrap">
-                  대표자 {representative}
-                </span>
-              )}
-            </span>
-            {/* 직인: 있으면 `(서명 또는 인)` 위에 겹쳐 날인, 없으면 직접 날인할 여백만 */}
-            <span className="relative inline-flex h-[72px] w-[84px] shrink-0 items-center justify-center">
-              <span className="text-[11px] text-slate-700 whitespace-nowrap">
-                (서명 또는 인)
+          <div className="mt-[3.5mm]">
+            <DateLine iso={dateISO} />
+          </div>
+          <div
+            className="mt-[4mm] flex items-end gap-[3mm] pb-[0.6mm] text-[10.5pt]"
+            style={{ borderBottom: "2.4pt solid #737373" }}
+          >
+            <span className="mb-[3.2mm] ml-[30%] shrink-0 whitespace-nowrap">기부금 수령인</span>
+            <span className="min-w-0 flex-1 text-center">
+              <span className="block break-keep leading-[1.35]">
+                {settings.officialName}
               </span>
-              {sealUrl && (
-                <img
-                  src={sealUrl}
-                  alt="교회 직인"
-                  onError={onSealError}
-                  className="absolute left-1/2 top-1/2 h-[64px] w-[64px] -translate-x-1/2 -translate-y-1/2 object-contain opacity-90 mix-blend-multiply"
-                />
-              )}
+              <span className="mt-[0.6mm] flex items-end justify-end gap-[2mm]">
+                {representative && (
+                  <span className="break-keep leading-[1.35]">{representative}</span>
+                )}
+                {/* 직인: 있으면 `(서명 또는 인)` 위에 겹쳐 날인, 없으면 직접 날인할 여백만 */}
+                <span className="relative inline-flex w-[20mm] shrink-0 justify-end pr-[3mm]">
+                  <span className="whitespace-nowrap text-[8pt]">{SIGN_NOTE}</span>
+                  {sealUrl && (
+                    <img
+                      src={sealUrl}
+                      alt="교회 직인"
+                      onError={onSealError}
+                      className="pointer-events-none absolute bottom-[-1.5mm] right-[3.5mm] h-[15mm] w-[15mm] object-contain opacity-90 mix-blend-multiply"
+                    />
+                  )}
+                </span>
+              </span>
             </span>
           </div>
         </div>
-      </div>
-
-      <div className="mt-1 border-t-[3px] border-black/70 pt-1 text-right text-[10px] text-slate-700">
-        210mm×297mm[백상지 80g/㎡ 또는 중질지 80g/㎡]
+        <p className="mt-[0.8mm] text-right text-[8pt]">
+          210mm×297mm[백상지 80g/㎡ 또는 중질지 80g/㎡]
+        </p>
       </div>
     </div>
   );

@@ -94,5 +94,5 @@ export function downloadCsv(fileName: string, header: string[], rows: (string | 
 export function formatLegalBasis(text: string | undefined): string {
   const t = (text ?? "").trim();
   if (!t || /\(\s*\d{3}\s*\)/.test(t)) return t;
-  return t.replace(/\s+/g, "").includes("제39조제1항제1호마목") ? `${t} (405)` : t;
+  return t.replace(/\s+/g, "").includes("제39조제1항제1호마목") ? `${t}(405)` : t;
 }
