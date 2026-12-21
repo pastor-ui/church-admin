@@ -20,6 +20,9 @@ import {
   type DonationReceiptIssuance,
   type ReceiptContributionForm,
 } from "../types";
+import { nextSerialNumber } from "../serial-number";
+import { useSerialDraft } from "../use-serial-draft";
+import { SerialNumberField } from "./SerialNumberField";
 
 interface ManualReceiptModalProps {
   isOpen: boolean;
@@ -53,8 +56,19 @@ export function ManualReceiptModal({
   onClose,
   onCreated,
 }: ManualReceiptModalProps) {
-  const { members, externalDonors, settings, createManualReceipt } =
-    useChurchStore();
+  const {
+    members,
+    externalDonors,
+    settings,
+    receiptIssuances,
+    createManualReceipt,
+  } = useChurchStore();
+  // 일련번호: 발급 연도의 마지막 번호 + 1을 자동으로 채우고 뒤 숫자만 고칠 수 있음
+  const serialDraft = useSerialDraft(
+    nextSerialNumber(receiptIssuances),
+    "manual-receipt",
+    receiptIssuances
+  );
 
   // 부모가 열 때만 렌더링(조건부 마운트) → 열 때마다 새 입력 상태로 시작
   const initialDate = (() => {
@@ -137,7 +151,11 @@ export function ManualReceiptModal({
       return setError("품목·적요(사유)를 적어 주세요.");
     if (
       !window.confirm(
-        `${year}년 귀속 수기 영수증을 발급할까요?\n${name} · ${formatKRW(amount)} (${form})\n\n헌금 장부·통장 잔액에는 합산되지 않고 발급대장에만 [수기]로 보관됩니다.`
+        `${year}년 귀속 수기 영수증을 발급할까요?\n일련번호 ${serialDraft.serialNumber}\n${name} · ${formatKRW(amount)} (${form})${
+          serialDraft.conflict
+            ? `\n\n⚠ ${serialDraft.serialNumber}은 이미 다른 발급 기록에 사용된 번호입니다.`
+            : ""
+        }\n\n헌금 장부·통장 잔액에는 합산되지 않고 발급대장에만 [수기]로 보관됩니다.`
       )
     )
       return;
@@ -149,6 +167,7 @@ export function ManualReceiptModal({
       externalDonorId: linked?.externalDonorId,
       linkedDonorKey: linked?.key,
       emailedTo: email.trim() || undefined,
+      serialNumber: serialDraft.serialNumber,
       finalContent: {
         donorName: name,
         residentId: normalizeResidentId(residentId),
@@ -251,6 +270,16 @@ export function ManualReceiptModal({
               </p>
             )}
           </div>
+
+          <SerialNumberField
+            year={serialDraft.year}
+            seqInput={serialDraft.seqInput}
+            onSeqInputChange={serialDraft.setSeqInput}
+            serialNumber={serialDraft.serialNumber}
+            onReset={serialDraft.changed ? serialDraft.reset : undefined}
+            conflict={serialDraft.conflict}
+            hint="앞 4자리는 발급 연도로 자동 지정되고, 올해 마지막 번호 다음 번호가 미리 채워집니다."
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="text-xs font-bold text-slate-700 space-y-1">

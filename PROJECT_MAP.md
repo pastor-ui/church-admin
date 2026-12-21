@@ -74,7 +74,11 @@ church-admin/
 | `src/modules/reports/components/attendance/` | 주일 출석 현황 탭 · 도장표 · A4 가로 인쇄, 소그룹별·직분별 비교 카드와 상세 팝업 |
 | `src/components/PrintPortal.tsx` | 팝업 안에서 쓰는 인쇄 전용 서식 |
 | `src/modules/finance/opening-balance.ts` | 이월금 · 운영 잔액 계산 |
-| `src/modules/receipts/receipt-content.ts` | 기부금 영수증 집계 |
+| `src/modules/receipts/receipt-content.ts` | 기부금 영수증 출력 내용 · 근거법령 표기 |
+| `src/modules/receipts/serial-number.ts` | 일련번호 규칙(발급 연도 · 다음 번호 · 중복 확인), 입력 상태는 `use-serial-draft.ts` |
+| `src/modules/receipts/components/OfficialReceiptSheet.tsx` | 별지 제45호의2서식 앞쪽 A4 1장 인쇄 양식 |
+| `src/modules/receipts/components/ReceiptPreviewModal.tsx` | 영수증 미리보기 · 출력 내용 직접 수정(일련번호 포함) · 이메일 발송 준비 |
+| `src/modules/receipts/components/ManualReceiptModal.tsx` | 수기 영수증 작성 (일련번호 입력 포함) |
 
 ## 4. 지켜야 할 구조
 

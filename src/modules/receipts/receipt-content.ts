@@ -86,3 +86,13 @@ export function downloadCsv(fileName: string, header: string[], rows: (string | 
   a.click();
   URL.revokeObjectURL(url);
 }
+
+/**
+ * 근거법령 표기: 종교단체 기본 근거법령(「법인세법 시행령」 제39조제1항제1호마목)에
+ * 서식 작성방법의 코드 `(405)`가 빠져 있으면 화면·인쇄에서만 붙여 보여 줌 (저장값은 그대로)
+ */
+export function formatLegalBasis(text: string | undefined): string {
+  const t = (text ?? "").trim();
+  if (!t || /\(\s*\d{3}\s*\)/.test(t)) return t;
+  return t.replace(/\s+/g, "").includes("제39조제1항제1호마목") ? `${t} (405)` : t;
+}

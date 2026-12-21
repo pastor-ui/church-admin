@@ -51,6 +51,7 @@ import {
 } from "@/lib/ui-tokens";
 import { kstDateOf, kstTodayISO } from "@/lib/church-week";
 import { ChurchInfoMissingBanner, SealMissingNotice } from "./ChurchInfoMissingBanner";
+import { nextSerialNumber } from "../serial-number";
 
 /** 수기 영수증 발급 기록 → 목록 행 (헌금 장부 집계와 무관) */
 function manualRowFromRecord(r: DonationReceiptIssuance): AggregatedReceiptDonor {
@@ -310,16 +311,11 @@ export function DonationReceiptTab() {
   const residentForOutput = (rid: string | undefined) =>
     autoFillResidentId && canManage ? normalizeResidentId(rid) ?? "" : "";
 
-  // Next preview serial number for unissued donors
-  const nextSerialPreview = useMemo(() => {
-    const maxSeq = receiptIssuances
-      .filter((r) => r.year === selectedYear)
-      .reduce((acc, r) => {
-        const m = r.serialNumber.match(/-(\d+)$/);
-        return Math.max(acc, m ? Number(m[1]) : 0);
-      }, 0);
-    return `${selectedYear}-${String(maxSeq + 1).padStart(4, "0")}`;
-  }, [receiptIssuances, selectedYear]);
+  // 미발급 영수증에 제안할 다음 일련번호 (발급 연도 기준 최대 번호 + 1)
+  const nextSerialPreview = useMemo(
+    () => nextSerialNumber(receiptIssuances),
+    [receiptIssuances]
+  );
 
   // Filtered rows
   const filteredDonors = useMemo(() => {

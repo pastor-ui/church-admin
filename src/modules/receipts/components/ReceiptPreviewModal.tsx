@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   X,
   Printer,
@@ -19,12 +19,10 @@ import {
 } from "lucide-react";
 import {
   isValidResidentIdInput,
-  maskResidentId,
   normalizeResidentId,
 } from "@/modules/members/resident-id";
 import { ResidentIdField } from "@/modules/members/components/ResidentIdField";
 import { formatKRW, getTodayISO, useChurchStore } from "@/lib/mock-store";
-import { formatKoreanAmountHint } from "@/lib/amount-utils";
 import { KoreanAmountInput } from "@/components/KoreanAmountInput";
 import { useAuth } from "@/modules/auth/AuthProvider";
 import { canManageDonationReceipts } from "@/modules/auth/permissions";
@@ -36,19 +34,15 @@ import {
   RECEIPT_DONATION_TYPE_OPTIONS,
   buildBaseContent,
   donationTypeCode,
-  formatPeriod,
   getEffectiveContent,
   isContentModified,
 } from "../receipt-content";
 import type { AggregatedReceiptDonor, ReceiptFinalContent } from "../types";
 import { SealMissingNotice } from "./ChurchInfoMissingBanner";
 import { DonorOfferingListModal } from "./DonorOfferingListModal";
-
-/** `종교단체 기부금` → [`종교단체`, `기부금`] (유형 칸 두 줄 표기 — 글자 중간이 끊기지 않게) */
-function splitDonationTypeLabel(label: string): string[] {
-  const m = label.trim().match(/^(.+?)\s*(기부금)$/);
-  return m ? [m[1], m[2]] : [label];
-}
+import { OfficialReceiptSheet } from "./OfficialReceiptSheet";
+import { SerialNumberField } from "./SerialNumberField";
+import { useSerialDraft } from "../use-serial-draft";
 
 interface ReceiptPreviewModalProps {
   donor: AggregatedReceiptDonor | null;
@@ -70,7 +64,12 @@ export function ReceiptPreviewModal({
   autoFillResidentId,
   onToggleAutoFill,
 }: ReceiptPreviewModalProps) {
-  const { settings, recordReceiptIssuance } = useChurchStore();
+  const {
+    settings,
+    receiptIssuances,
+    recordReceiptIssuance,
+    updateReceiptSerialNumber,
+  } = useChurchStore();
   const { effectiveRoles } = useAuth();
   // 출력 직전 직접 수정은 담임목사·재정 담당자만
   const canEditContent = canManageDonationReceipts(effectiveRoles);
@@ -113,7 +112,15 @@ export function ReceiptPreviewModal({
     "mailto-local" | "record-only" | null
   >(null);
 
-  const effectiveSerial = donor?.issuance?.serialNumber ?? previewSerialNumber;
+  // 일련번호: 발급본은 기존 번호 유지, 새 영수증은 발급 연도의 다음 번호 (뒤 숫자는 직접 수정 가능)
+  const issuedSerial = donor?.issuance?.serialNumber;
+  const serialDraft = useSerialDraft(
+    issuedSerial ?? previewSerialNumber,
+    donorKeyForDraft,
+    receiptIssuances,
+    donor?.issuance?.id
+  );
+  const effectiveSerial = serialDraft.serialNumber;
   const isManual = Boolean(donor?.isManual);
   const content: ReceiptFinalContent | null = draft ?? baseContent;
   const modified =
@@ -137,30 +144,38 @@ export function ReceiptPreviewModal({
   const isAlreadyHometax =
     donor?.issuance?.channel === "홈택스 전자발급 완료";
 
-  useEffect(() => {
-    if (!donor || !emailDonor) return;
-    setRecipientEmail(donor.email || "");
-    const defaultDocIds = settings.supportingDocuments.map((d) => d.id);
-    setSelectedDocIds(defaultDocIds);
-    const draft = buildReceiptEmailDraft({
-      donor: emailDonor,
-      year,
-      serialNumber: effectiveSerial,
-      settings,
-      selectedDocs: settings.supportingDocuments,
-    });
-    setEmailSubject(draft.subject);
-    setEmailBody(draft.body);
-    setShowDuplicateWarning(false);
-    setPendingAction(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [donorKeyForDraft, effectiveSerial, settings, content?.donorName, content?.amount]);
-
   const selectedDocs = useMemo(
     () =>
       settings.supportingDocuments.filter((d) => selectedDocIds.includes(d.id)),
     [settings.supportingDocuments, selectedDocIds]
   );
+
+  // 다른 영수증을 열 때만 받는 사람·첨부 선택을 새로 채우고,
+  // 일련번호·성명·금액만 바뀌면 메일 제목·본문만 다시 만듦 (입력한 이메일 주소는 유지)
+  const emailDraftKeyRef = useRef("");
+  useEffect(() => {
+    if (!donor || !emailDonor) return;
+    const donorChanged = emailDraftKeyRef.current !== donorKeyForDraft;
+    emailDraftKeyRef.current = donorKeyForDraft;
+    let docs = selectedDocs;
+    if (donorChanged) {
+      setRecipientEmail(donor.email || "");
+      setSelectedDocIds(settings.supportingDocuments.map((d) => d.id));
+      docs = settings.supportingDocuments;
+      setShowDuplicateWarning(false);
+      setPendingAction(null);
+    }
+    const draft = buildReceiptEmailDraft({
+      donor: emailDonor,
+      year,
+      serialNumber: effectiveSerial,
+      settings,
+      selectedDocs: docs,
+    });
+    setEmailSubject(draft.subject);
+    setEmailBody(draft.body);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [donorKeyForDraft, effectiveSerial, settings, content?.donorName, content?.amount]);
 
   // Sync draft body when attachments toggle
   const toggleDoc = (docId: string) => {
@@ -215,10 +230,30 @@ export function ReceiptPreviewModal({
     setTimeout(cleanup, 1500);
   };
 
+  const confirmSerialConflict = (): boolean =>
+    !serialDraft.conflict ||
+    window.confirm(
+      `${effectiveSerial}은 이미 다른 발급 기록에 사용된 번호입니다.\n그래도 이 번호로 저장할까요?`
+    );
+
+  /** 수기 영수증(이미 발급대장에 저장됨)의 일련번호만 고쳐 저장 */
+  const saveManualSerial = (): boolean => {
+    if (!donor.issuance || !serialDraft.changed) return true;
+    if (!confirmSerialConflict()) return false;
+    const ok = updateReceiptSerialNumber(donor.issuance.id, effectiveSerial);
+    if (!ok) window.alert("일련번호를 저장하지 못했습니다. 권한을 확인해 주세요.");
+    return ok;
+  };
+
   const executeIssue = async (mode: "mailto-local" | "record-only") => {
     const problem = isManual ? null : validateContent();
     if (problem) {
       window.alert(problem);
+      setShowDuplicateWarning(false);
+      setPendingAction(null);
+      return;
+    }
+    if (isManual ? !saveManualSerial() : !confirmSerialConflict()) {
       setShowDuplicateWarning(false);
       setPendingAction(null);
       return;
@@ -247,6 +282,7 @@ export function ReceiptPreviewModal({
       externalDonorId: donor.externalDonorId,
       donorName: modified ? content.donorName.trim() : donor.donorName,
       channel: "PDF 발급 완료",
+      serialNumber: effectiveSerial,
       totalAmountSnapshot: donor.totalAmount,
       emailedTo: recipientEmail.trim() || undefined,
       attachedDocNames: selectedDocs.map((d) =>
@@ -286,9 +322,25 @@ export function ReceiptPreviewModal({
     void executeIssue(mode);
   };
 
+  const serialEditor = (
+    <SerialNumberField
+      year={serialDraft.year}
+      seqInput={serialDraft.seqInput}
+      onSeqInputChange={serialDraft.setSeqInput}
+      serialNumber={effectiveSerial}
+      onReset={serialDraft.changed ? serialDraft.reset : undefined}
+      conflict={serialDraft.conflict}
+      hint={
+        issuedSerial
+          ? isManual
+            ? "발급대장에 저장된 번호입니다. 고친 뒤 '번호 저장'을 누르면 반영됩니다."
+            : "이미 발급된 번호를 그대로 유지합니다. 고치면 다시 발급 기록할 때 함께 저장됩니다."
+          : `올해 발급대장의 마지막 번호 다음 번호를 자동으로 채웠습니다. 고치면 다음 영수증은 그 번호 다음부터 이어집니다.`
+      }
+    />
+  );
+
   const today = getTodayISO();
-  const [tYear, tMonth, tDay] = today.split("-");
-  const koreanHint = formatKoreanAmountHint(content.amount);
   const typeCode = donationTypeCode(content.donationType, settings.donationCode);
   // 법정 서식의 구분란은 "금전 또는 현물"로 적도록 정해져 있어 인쇄본에서만 `현물` 표기를 유지 (수기 헌물 기부 외에는 모두 금전)
   const isInKind = isManual && content.contributionForm === "현물";
@@ -401,280 +453,59 @@ export function ReceiptPreviewModal({
 
         {/* Body Split: Left Statutory Form Preview / Right Email Dispatch Panel */}
         <div className="flex-1 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-5 p-4 sm:p-5 receipt-modal-body">
-          {/* LEFT: Formal Statutory Receipt (Printable Area) */}
+          {/* LEFT: 법정 서식 (소득세법 시행규칙 별지 제45호의2서식, A4 세로 1장) */}
           <div className="lg:col-span-7 receipt-print-sheet">
-            <div className="bg-white rounded-xl border border-slate-300 shadow-sm p-6 sm:p-8 text-slate-900 space-y-5 print:border-0 print:shadow-none print:p-0">
-              {/* Statutory Form Header */}
-              <div className="flex items-start justify-between text-[13px] text-slate-500">
-                <span>
-                  ■ 소득세법 시행규칙 [별지 제45호의2서식] (종교단체용)
-                </span>
-                <span className="tabular-nums font-bold text-slate-800 border border-slate-400 px-2 py-0.5">
-                  일련번호: {effectiveSerial}
-                </span>
-              </div>
-
-              <h1 className="text-center text-2xl font-extrabold tracking-[0.25em] text-slate-900 py-1 border-b-2 border-slate-900">
-                기 부 금 영 수 증
-              </h1>
-
-              {/* 1. 기부자 */}
-              <div>
-                <h3 className="text-xs font-bold text-slate-800 mb-1.5">
-                  ① 기부자
-                </h3>
-                <table className="w-full border-collapse border border-slate-400 text-xs">
-                  <tbody>
-                    <tr>
-                      <td className="border border-slate-400 bg-slate-50 px-2.5 py-2 font-semibold w-24 whitespace-nowrap">
-                        성 명
-                      </td>
-                      <td className="border border-slate-400 px-3 py-2 font-bold">
-                        {content.donorName}
-                      </td>
-                      <td className="border border-slate-400 bg-slate-50 px-2.5 py-2 font-semibold w-24 whitespace-nowrap">
-                        주민등록번호
-                      </td>
-                      <td className="border border-slate-400 px-3 py-2 tabular-nums whitespace-nowrap">
-                        {printedResidentId ? (
-                          <>
-                            {/* 화면에는 뒷자리 가림, 법정 서식 인쇄·PDF 저장 시에만 원문 */}
-                            <span className="print:hidden font-semibold text-slate-900 tracking-wide">
-                              {maskResidentId(printedResidentId)}
-                              <span className="ml-1 text-[10px] font-normal text-slate-400">
-                                (인쇄 시 전체 표시)
-                              </span>
-                            </span>
-                            <span className="hidden print:inline font-semibold text-slate-900 tracking-wide">
-                              {printedResidentId}
-                            </span>
-                          </>
-                        ) : (
-                          <span className="text-slate-400 print:hidden">
-                            {autoFillResidentId
-                              ? "(미입력 / 직접 기재)"
-                              : "(자동 기입 꺼짐 — 빈칸 출력)"}
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="border border-slate-400 bg-slate-50 px-2.5 py-2 font-semibold whitespace-nowrap">
-                        주 소
-                      </td>
-                      <td
-                        colSpan={3}
-                        className="border border-slate-400 px-3 py-2"
-                      >
-                        {content.address || "-"}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* 2. 기부금 단체 */}
-              <div>
-                <h3 className="text-xs font-bold text-slate-800 mb-1.5">
-                  ② 기부금 단체
-                </h3>
-                <table className="w-full border-collapse border border-slate-400 text-xs">
-                  <tbody>
-                    <tr>
-                      <td className="border border-slate-400 bg-slate-50 px-2.5 py-2 font-semibold w-24 whitespace-nowrap">
-                        단 체 명
-                      </td>
-                      <td className="border border-slate-400 px-3 py-2 font-bold whitespace-nowrap">
-                        {settings.officialName}
-                      </td>
-                      <td className="border border-slate-400 bg-slate-50 px-2.5 py-2 font-semibold w-24 whitespace-nowrap">
-                        고 유 번 호
-                      </td>
-                      <td className="border border-slate-400 px-3 py-2 tabular-nums font-semibold whitespace-nowrap">
-                        {settings.registrationNumber}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="border border-slate-400 bg-slate-50 px-2.5 py-2 font-semibold whitespace-nowrap">
-                        소 재 지
-                      </td>
-                      <td
-                        colSpan={3}
-                        className="border border-slate-400 px-3 py-2"
-                      >
-                        {settings.address}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="border border-slate-400 bg-slate-50 px-2.5 py-2 font-semibold whitespace-nowrap">
-                        근거 법령
-                      </td>
-                      <td
-                        colSpan={3}
-                        className="border border-slate-400 px-3 py-2 text-[13px]"
-                      >
-                        {settings.legalBasis}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* 3. 기부금 모집처 — 단체에 직접 기부한 경우에는 적지 않음 (서식 작성방법 2) */}
-              <p className="text-xs text-slate-800">
-                <strong>③ 기부금 모집처(언론기관 등)</strong>
-                <span className="ml-2 text-slate-600">해당 없음 (단체에 직접 기부)</span>
-              </p>
-
-              {/* 4. 기부내용 */}
-              <div>
-                <h3 className="text-xs font-bold text-slate-800 mb-1.5">
-                  ④ 기부내용 (기부금 유형 코드: {typeCode})
-                </h3>
-                <table className="w-full border-collapse border border-slate-400 text-xs">
-                  <thead>
-                    <tr className="bg-slate-50 text-center font-semibold whitespace-nowrap">
-                      <td className="border border-slate-400 px-2 py-2 w-24 whitespace-nowrap">유형</td>
-                      <td className="border border-slate-400 px-2 py-2 w-14">
-                        코드
-                      </td>
-                      <td className="border border-slate-400 px-2 py-2 w-14">
-                        구분
-                      </td>
-                      <td className="border border-slate-400 px-2 py-2">
-                        연월일(기간)
-                      </td>
-                      <td className="border border-slate-400 px-2 py-2 w-16">
-                        건수
-                      </td>
-                      <td className="border border-slate-400 px-2 py-2 text-right">
-                        기부 금액
-                      </td>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr className="text-center">
-                      <td className="border border-slate-400 px-2 py-2 font-semibold leading-snug">
-                        {splitDonationTypeLabel(content.donationType).map((part) => (
-                          <span key={part} className="block whitespace-nowrap">
-                            {part}
-                          </span>
-                        ))}
-                      </td>
-                      <td className="border border-slate-400 px-2 py-2.5 tabular-nums font-bold">
-                        {typeCode}
-                      </td>
-                      <td className="border border-slate-400 px-2 py-2.5 font-semibold whitespace-nowrap">
-                        {isInKind ? "현물" : "금전"}
-                      </td>
-                      <td className="border border-slate-400 px-2 py-2.5 tabular-nums whitespace-nowrap">
-                        {formatPeriod(content.periodStart, content.periodEnd)}
-                      </td>
-                      <td className="border border-slate-400 px-2 py-2.5 tabular-nums whitespace-nowrap">
-                        {isManual ? "1건" : `${donor.offeringCount}건`}
-                      </td>
-                      <td className="border border-slate-400 px-2.5 py-2.5 text-right tabular-nums font-extrabold text-sm whitespace-nowrap">
-                        {formatKRW(content.amount)}
-                      </td>
-                    </tr>
-                    <tr className="bg-slate-50/70">
-                      <td
-                        colSpan={6}
-                        className="border border-slate-400 px-3 py-2 text-[13px] text-slate-700"
-                      >
-                        <span className="font-semibold">
-                          합계 금액 (한글 표기):
-                        </span>{" "}
-                        <span className="font-bold text-slate-900">
-                          일금 {koreanHint || `${content.amount.toLocaleString("ko-KR")}원`} 정
-                        </span>
-                        {inKindItem && (
-                          <span className="block mt-0.5 text-slate-900">
-                            내용 (품명·수량·단가): {inKindItem}
-                          </span>
-                        )}
-                        {remarkText && (
-                          <span className="block mt-0.5 text-slate-600">
-                            비고: {remarkText}
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Legal Attestation & Church Seal */}
-              <div className="pt-2 space-y-4">
-                <p className="text-xs text-slate-800 leading-relaxed text-center">
-                  「소득세법」 제34조, 「조세특례제한법」 제58조·제76조·제88조의4 및
-                  「법인세법」 제24조에 따른 기부금을 위와 같이 기부하였음을
-                  증명하여 주시기 바랍니다.
-                </p>
-
-                <div className="flex items-baseline justify-between gap-4 pr-2 text-slate-800">
-                  <p className="text-xs font-semibold">
-                    {tYear}년 {tMonth}월 {tDay}일
-                  </p>
-                  <p className="text-sm">
-                    신청인{" "}
-                    <span className="mx-2 font-semibold text-slate-900">{content.donorName}</span>
-                    <span className="text-xs text-slate-600">(서명 또는 인)</span>
-                  </p>
-                </div>
-
-                <p className="text-xs text-slate-800 text-center border-t border-slate-300 pt-4">
-                  위와 같이 기부금을 기부받았음을 증명합니다.
-                </p>
-
-                <p className="text-xs font-semibold text-center text-slate-800">
-                  {tYear}년 {tMonth}월 {tDay}일
-                </p>
-
-                <div className="flex items-center justify-end gap-4 pt-2 pr-2">
-                  <div className="text-right space-y-1">
-                    <p className="text-sm font-bold text-slate-900">
-                      기부금 수령인: {settings.officialName}
-                    </p>
-                    <p className="text-sm font-semibold text-slate-800">
-                      대표자 {settings.representativeName}{" "}
-                      {settings.representativeTitle}
-                    </p>
-                  </div>
-
-                  {/* Church Seal Image Auto-Stamp */}
-                  <div
-                    className={`${sealUrl ? "min-w-16 h-16" : "w-24 h-24"} flex items-center justify-center shrink-0`}
-                  >
-                    {sealUrl ? (
-                      <img
-                        src={sealUrl}
-                        alt="교회 직인"
-                        onError={() => setBrokenSealUrl(sealUrl)}
-                        className="w-16 h-16 object-contain opacity-90 mix-blend-multiply"
-                      />
-                    ) : (
-                      // 직접 날인할 자리: 실제 직인 크기(약 2.4cm)만큼 비워 두고 `(인)`만 표시
-                      <span className="w-24 h-24 flex items-center justify-center text-sm text-slate-500">
-                        (인)
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
+            <div className="bg-white rounded-xl border border-slate-300 shadow-sm p-5 sm:p-8 print:border-0 print:shadow-none print:p-0 print:rounded-none">
+              <OfficialReceiptSheet
+                serialNumber={effectiveSerial}
+                content={content}
+                typeCode={typeCode}
+                isInKind={isInKind}
+                inKindItem={inKindItem}
+                printedResidentId={printedResidentId}
+                autoFillResidentId={autoFillResidentId}
+                settings={settings}
+                dateISO={today}
+                sealUrl={sealUrl}
+                onSealError={() => sealUrl && setBrokenSealUrl(sealUrl)}
+              />
             </div>
+            {remarkText && (
+              <p className="no-print mt-2 px-1 text-[12px] text-slate-500">
+                비고(인쇄되지 않음 · 발급대장에 보관): {remarkText}
+              </p>
+            )}
           </div>
 
           {/* RIGHT: Email Dispatch Preparation Panel (hidden on print) */}
           <div className="no-print lg:col-span-5 space-y-4">
             {/* 출력 내용 직접 수정 (담임목사·재정 담당자) */}
             {isManual ? (
-              <div className="rounded-2xl bg-violet-50/70 border border-violet-200 px-4 py-3 text-xs text-violet-950 space-y-1">
+              <div className="rounded-2xl bg-violet-50/70 border border-violet-200 px-4 py-3 text-xs text-violet-950 space-y-2">
                 <p className="font-bold">수기 영수증 (헌금 장부와 분리)</p>
                 <p className="text-violet-900/80">
                   발급대장에 저장된 내용 그대로 다시 인쇄·발송합니다. 내용을
                   바꾸려면 목록에서 삭제 후 다시 작성해 주세요.
                 </p>
+                {canEditContent && (
+                  <div className="rounded-xl bg-white border border-violet-200 px-3 py-2.5 space-y-2">
+                    {serialEditor}
+                    {serialDraft.changed && (
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (saveManualSerial())
+                              onIssued(`[수기] ${content.donorName} 영수증 일련번호를 ${effectiveSerial}(으)로 바꿨습니다.`);
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-violet-700 hover:bg-violet-800 text-white text-xs font-bold"
+                        >
+                          번호 저장
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             ) : (
               canEditContent && (
@@ -692,6 +523,13 @@ export function ReceiptPreviewModal({
                           수정됨
                         </span>
                       )}
+                      <span
+                        className={`text-[11px] font-semibold tabular-nums ${
+                          serialDraft.conflict ? "text-amber-700" : "text-slate-500"
+                        }`}
+                      >
+                        No.{effectiveSerial}
+                      </span>
                     </span>
                     {editOpen ? (
                       <ChevronUp className="w-4 h-4 text-slate-500" />
@@ -701,6 +539,7 @@ export function ReceiptPreviewModal({
                   </button>
                   {editOpen && (
                     <div className="px-4 pb-4 space-y-3 border-t border-amber-200/70 pt-3">
+                      {serialEditor}
                       <p className="text-[12px] text-amber-800 bg-amber-50 rounded-lg px-2.5 py-1.5">
                         이 수정은 영수증 발급본에만 적용되며, 교회 헌금 장부와
                         통장 잔액은 바뀌지 않습니다.

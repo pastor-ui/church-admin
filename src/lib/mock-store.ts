@@ -184,6 +184,13 @@ import {
   needsReceiptAudit,
 } from "@/modules/receipts/receipt-audit";
 import {
+  currentIssueYear,
+  formatSerialNumber,
+  maxSerialSeq,
+  nextSerialNumber,
+  parseSerialNumber,
+} from "@/modules/receipts/serial-number";
+import {
   LEGACY_BUDGET_YEAR,
   getBudgetSource,
   getBudgetYear,
@@ -2866,6 +2873,8 @@ export interface ChurchStoreContextValue extends ChurchStoreData {
     originalAmount?: number;
     /** 감사 로그 비교용 (원문은 로그에 남기지 않음) */
     originalResidentId?: string;
+    /** 사용자가 정한 일련번호 `YYYY-NNNN` (없으면 기존 번호 또는 발급 연도 다음 번호) */
+    serialNumber?: string;
   }) => DonationReceiptIssuance;
   /** 헌금 장부와 무관한 수기 영수증 1장 발급 (장부·통장 잔액에 합산되지 않음) */
   createManualReceipt: (input: {
@@ -2876,8 +2885,12 @@ export interface ChurchStoreContextValue extends ChurchStoreData {
     linkedDonorKey?: string;
     finalContent: ReceiptFinalContent;
     emailedTo?: string;
+    /** 사용자가 정한 일련번호 `YYYY-NNNN` (없으면 발급 연도 다음 번호) */
+    serialNumber?: string;
   }) => DonationReceiptIssuance | null;
   deleteManualReceipt: (id: string) => void;
+  /** 이미 발급된 영수증의 일련번호만 고치기 (수기 영수증 재출력 화면) */
+  updateReceiptSerialNumber: (id: string, serialNumber: string) => boolean;
   recordReceiptIssuancesBulk: (
     year: number,
     entries: {
@@ -5977,24 +5990,23 @@ export function ChurchStoreProvider({
       originalDonorName?: string;
       originalAmount?: number;
       originalResidentId?: string;
+      serialNumber?: string;
     }): DonationReceiptIssuance => {
       const nowIso = new Date().toISOString();
+      const requestedSerial = parseSerialNumber(input.serialNumber)
+        ? input.serialNumber!.trim()
+        : undefined;
       const isEdited = input.kind === "edited" && Boolean(input.finalContent);
       let createdOrUpdated: DonationReceiptIssuance | null = null;
       setData((prev) => {
         const existing = prev.receiptIssuances.find(
           (r) => r.year === input.year && r.donorKey === input.donorKey
         );
-        const yearRecords = prev.receiptIssuances.filter(
-          (r) => r.year === input.year
-        );
-        const maxSeq = yearRecords.reduce((acc, r) => {
-          const m = r.serialNumber.match(/-(\d+)$/);
-          return Math.max(acc, m ? Number(m[1]) : 0);
-        }, 0);
+        // 직접 정한 번호 > 이미 받은 번호 > 발급 연도의 다음 번호
         const serialNumber =
+          requestedSerial ??
           existing?.serialNumber ??
-          `${input.year}-${String(maxSeq + 1).padStart(4, "0")}`;
+          nextSerialNumber(prev.receiptIssuances);
 
         const nextRecord: DonationReceiptIssuance = {
           id: existing?.id ?? `rcpt-${input.year}-${Date.now()}`,
@@ -6054,7 +6066,7 @@ export function ChurchStoreProvider({
           memberId: input.memberId,
           externalDonorId: input.externalDonorId,
           donorName: input.donorName,
-          serialNumber: `${input.year}-0001`,
+          serialNumber: requestedSerial ?? formatSerialNumber(currentIssueYear(), 1),
           channel: input.channel,
           issuedAt: nowIso,
           emailedTo: input.emailedTo,
@@ -6075,15 +6087,15 @@ export function ChurchStoreProvider({
       linkedDonorKey?: string;
       finalContent: ReceiptFinalContent;
       emailedTo?: string;
+      serialNumber?: string;
     }): DonationReceiptIssuance | null => {
       if (!canWriteKey("receiptIssuances")) return null;
       const prev = dataRef.current;
-      const maxSeq = prev.receiptIssuances
-        .filter((r) => r.year === input.year)
-        .reduce((acc, r) => {
-          const m = r.serialNumber.match(/-(\d+)$/);
-          return Math.max(acc, m ? Number(m[1]) : 0);
-        }, 0);
+      const requestedSerial = parseSerialNumber(input.serialNumber)
+        ? input.serialNumber!.trim()
+        : undefined;
+      const issueYear = currentIssueYear();
+      const maxSeq = maxSerialSeq(prev.receiptIssuances, issueYear);
       const id = `rcpt-${input.year}-m${Date.now()}`;
       const record: DonationReceiptIssuance = {
         id,
@@ -6094,7 +6106,7 @@ export function ChurchStoreProvider({
         externalDonorId: input.externalDonorId,
         linkedDonorKey: input.linkedDonorKey,
         donorName: input.finalContent.donorName,
-        serialNumber: `${input.year}-${String(maxSeq + 1).padStart(4, "0")}`,
+        serialNumber: requestedSerial ?? formatSerialNumber(issueYear, maxSeq + 1),
         channel: "PDF 발급 완료",
         issuedAt: new Date().toISOString(),
         emailedTo: input.emailedTo,
@@ -6106,19 +6118,12 @@ export function ChurchStoreProvider({
         },
       };
       setData((p) => {
-        // 동시 입력으로 같은 번호가 생기지 않도록 반영 시점에 한 번 더 확인
-        const seq = p.receiptIssuances
-          .filter((r) => r.year === input.year)
-          .reduce((acc, r) => {
-            const m = r.serialNumber.match(/-(\d+)$/);
-            return Math.max(acc, m ? Number(m[1]) : 0);
-          }, 0);
+        // 자동 번호는 동시 입력으로 같은 번호가 생기지 않도록 반영 시점에 한 번 더 확인
+        // (사용자가 직접 정한 번호는 그대로 둠)
+        const seq = maxSerialSeq(p.receiptIssuances, issueYear);
         const fixed =
-          seq > maxSeq
-            ? {
-                ...record,
-                serialNumber: `${input.year}-${String(seq + 1).padStart(4, "0")}`,
-              }
+          !requestedSerial && seq > maxSeq
+            ? { ...record, serialNumber: formatSerialNumber(issueYear, seq + 1) }
             : record;
         record.serialNumber = fixed.serialNumber;
         return { ...p, receiptIssuances: [fixed, ...p.receiptIssuances] };
@@ -6143,6 +6148,23 @@ export function ChurchStoreProvider({
     [canWriteKey, logAudit]
   );
 
+  const updateReceiptSerialNumber = useCallback(
+    (id: string, serialNumber: string): boolean => {
+      if (!canWriteKey("receiptIssuances")) return false;
+      const serial = serialNumber.trim();
+      if (!parseSerialNumber(serial)) return false;
+      if (!dataRef.current.receiptIssuances.some((r) => r.id === id)) return false;
+      setData((p) => ({
+        ...p,
+        receiptIssuances: p.receiptIssuances.map((r) =>
+          r.id === id ? { ...r, serialNumber: serial } : r
+        ),
+      }));
+      return true;
+    },
+    [canWriteKey]
+  );
+
   const recordReceiptIssuancesBulk = useCallback(
     (
       year: number,
@@ -6160,12 +6182,9 @@ export function ChurchStoreProvider({
       const nowIso = new Date().toISOString();
       setData((prev) => {
         const nextList = [...prev.receiptIssuances];
-        let maxSeq = nextList
-          .filter((r) => r.year === year)
-          .reduce((acc, r) => {
-            const m = r.serialNumber.match(/-(\d+)$/);
-            return Math.max(acc, m ? Number(m[1]) : 0);
-          }, 0);
+        // 새 번호는 발급 연도 기준으로 이어서 부여
+        const issueYear = currentIssueYear();
+        let maxSeq = maxSerialSeq(nextList, issueYear);
 
         entries.forEach((entry, idx) => {
           const existingIdx = nextList.findIndex(
@@ -6191,7 +6210,7 @@ export function ChurchStoreProvider({
               memberId: entry.memberId,
               externalDonorId: entry.externalDonorId,
               donorName: entry.donorName,
-              serialNumber: `${year}-${String(maxSeq).padStart(4, "0")}`,
+              serialNumber: formatSerialNumber(issueYear, maxSeq),
               channel: entry.channel,
               issuedAt: nowIso,
               totalAmountSnapshot: entry.totalAmountSnapshot,
@@ -6802,6 +6821,7 @@ export function ChurchStoreProvider({
       clearReceiptIssuance,
       createManualReceipt,
       deleteManualReceipt,
+      updateReceiptSerialNumber,
       addBankAccount,
       updateBankAccount,
       setYearlyOpeningBalance,
@@ -6916,6 +6936,7 @@ export function ChurchStoreProvider({
       clearReceiptIssuance,
       createManualReceipt,
       deleteManualReceipt,
+      updateReceiptSerialNumber,
       addBankAccount,
       updateBankAccount,
       setYearlyOpeningBalance,
