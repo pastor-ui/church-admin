@@ -224,11 +224,11 @@ export function OfficialReceiptSheet({
         <div className="relative mt-[3.5mm] h-[7mm]">
           <div
             className="absolute left-[1mm] top-0 flex h-[7mm] w-[40.6mm]"
-            style={{ border: LINE }}
+            style={{ border: SEC }}
           >
             <span
               className="flex w-[19mm] items-center justify-center text-[8.5pt]"
-              style={{ borderRight: LINE }}
+              style={{ borderRight: SEC }}
             >
               일련번호
             </span>
@@ -243,8 +243,7 @@ export function OfficialReceiptSheet({
             기 부 금<span className="inline-block w-[5mm]" />영 수 증
           </h1>
         </div>
-        <div className="mt-[4mm] flex items-end justify-between">
-          <span className="text-[8pt]">※ 뒤쪽의 작성방법을 읽고 작성하여 주시기 바랍니다.</span>
+        <div className="mt-[2.5mm] flex items-end justify-end">
           <span className="translate-y-[1.2mm] pr-[0.5mm] text-[8pt]">(앞쪽)</span>
         </div>
 
@@ -287,7 +286,7 @@ export function OfficialReceiptSheet({
         </div>
 
         {/* ❷ 기부금 단체 — 지점(분사무소) 칸은 지점이 기부받은 경우에만 "추가로 기재할 수 있는" 칸이라 생략 */}
-        <div className="mt-[3mm]" style={{ borderTop: SEC }}>
+        <div className="mt-[4mm]" style={{ borderTop: SEC }}>
           <SectionHead>❷ 기부금 단체</SectionHead>
           <div className="grid grid-cols-[58%_42%]" style={{ borderBottom: LINE }}>
             <Cell label="단 체 명" className="min-h-[10mm]" style={{ borderBottom: LINE }}>
@@ -317,7 +316,7 @@ export function OfficialReceiptSheet({
         </div>
 
         {/* ❸ 기부금 모집처 — 단체에 직접 기부한 경우 적지 않음 (작성방법 2) */}
-        <div className="mt-[3mm]" style={{ borderTop: SEC }}>
+        <div className="mt-[4mm]" style={{ borderTop: SEC }}>
           <SectionHead>❸ 기부금 모집처(언론기관 등)</SectionHead>
           <div className="grid grid-cols-[42%_58%]" style={{ borderBottom: LINE }}>
             <Cell label="단 체 명" className="min-h-[10mm]" />
@@ -327,7 +326,7 @@ export function OfficialReceiptSheet({
         </div>
 
         {/* ❹ 기부내용 */}
-        <div className="mt-[3mm]" style={{ borderTop: SEC }}>
+        <div className="mt-[4mm]" style={{ borderTop: SEC }}>
           <SectionHead>❹ 기부내용</SectionHead>
           <table className="w-full table-fixed border-collapse text-center text-[9pt]">
             <colgroup>
@@ -377,7 +376,7 @@ export function OfficialReceiptSheet({
             </thead>
             <tbody>
               <tr>
-                <td className="h-[7.5mm] text-[10.5pt]" style={{ ...td(), ...MEDIUM }}>
+                <td className="h-[8mm] text-[10.5pt]" style={{ ...td(), ...MEDIUM }}>
                   {typeCode}
                 </td>
                 <td className="text-[10pt]" style={td()}>
@@ -406,7 +405,7 @@ export function OfficialReceiptSheet({
               {Array.from({ length: 5 }).map((_, i) => (
                 <tr key={i} aria-hidden>
                   {Array.from({ length: 7 }).map((__, j) => (
-                    <td key={j} className="h-[7.5mm]" style={td(j === 6)} />
+                    <td key={j} className="h-[8mm]" style={td(j === 6)} />
                   ))}
                 </tr>
               ))}
@@ -415,15 +414,15 @@ export function OfficialReceiptSheet({
         </div>
 
         {/* 법정 증명 문구 · 서명·날인 */}
-        <div className="mt-[3mm] pt-[2.6mm]" style={{ borderTop: LINE }}>
+        <div className="mt-[4mm] pt-[3mm]" style={{ borderTop: LINE }}>
           <p className="break-keep text-justify indent-[13mm] text-[10pt] leading-[1.6]">
             「소득세법」 제34조, 「조세특례제한법」 제58조ㆍ제76조ㆍ제88조의4 및 「법인세법」
             제24조에 따른 기부금을 위와 같이 기부하였음을 증명하여 주시기 바랍니다.
           </p>
-          <div className="mt-[3.5mm]">
+          <div className="mt-[4mm]">
             <DateLine iso={dateISO} />
           </div>
-          <div className="relative mt-[5mm] h-[6mm] text-[10.5pt]">
+          <div className="relative mt-[5.5mm] h-[6mm] text-[10.5pt]">
             <span className="absolute left-[38%] top-0 whitespace-nowrap">신청인</span>
             <span
               className="absolute left-[52%] right-[16%] top-[-0.6mm] whitespace-nowrap text-center"
@@ -436,14 +435,14 @@ export function OfficialReceiptSheet({
             {SIGN_NOTE}
           </p>
 
-          <p className="mt-[3mm] break-keep indent-[13mm] text-[10pt]">
+          <p className="mt-[4.5mm] break-keep indent-[13mm] text-[10pt]">
             위와 같이 기부금을 기부받았음을 증명합니다.
           </p>
-          <div className="mt-[3.5mm]">
+          <div className="mt-[4mm]">
             <DateLine iso={dateISO} />
           </div>
           <div
-            className="mt-[4mm] flex items-end gap-[3mm] pb-[0.6mm] text-[10.5pt]"
+            className="mt-[4.5mm] flex items-end gap-[3mm] pb-[0.6mm] text-[10.5pt]"
             style={{ borderBottom: "1.6pt solid #8a8a8a" }}
           >
             <span className="mb-[3.2mm] ml-[30%] shrink-0 whitespace-nowrap">기부금 수령인</span>
