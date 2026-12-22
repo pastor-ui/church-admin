@@ -61,6 +61,25 @@
   button {
     font-variant-numeric: tabular-nums;
   }
+
+  /* Tailwind v4 기본 커서 보정 — 모든 클릭 요소 손가락 커서 일괄 복원 (유틸리티 클래스가 필요 시 덮어씀) */
+  a[href],
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  label[for],
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
 }
 
 /* 데이터 표 공통 시인성 (헤더 배경 · 굵기 · 줄 구분선 대비) */

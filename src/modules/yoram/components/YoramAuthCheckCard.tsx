@@ -1,16 +1,16 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import Link from "next/link";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
-  ArrowRight,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Pencil,
   UserCheck,
 } from "lucide-react";
-import { useChurchStore } from "@/lib/mock-store";
+import { useChurchStore, type MemberUpsertPayload } from "@/lib/mock-store";
+import { MemberFormModal } from "@/modules/members/components/MemberFormModal";
 import { getYoramVisibility, type Member } from "@/modules/members/types";
 
 const BIRTH_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -34,10 +34,34 @@ export function countIncompleteYoramAuthMembers(members: readonly Member[]): num
  * 교인 요람 인증 사전 점검 카드
  *  - 활동 성도(출석·새가족) 중 요람 공개(yoramVisible !== false) 대상에서
  *    휴대폰 번호 또는 생년월일이 비어 있어 본인 인증이 불가능한 성도를 자동 집계합니다.
+ *  - 성도를 클릭하면 페이지 이동 없이 현재 화면 위에 기존 `MemberFormModal`만 단독으로 엽니다.
  */
 export function YoramAuthCheckCard() {
-  const { members, cellGroups } = useChurchStore();
+  const {
+    members,
+    cellGroups,
+    ministryTeams,
+    updateMember,
+    deleteMember,
+    updateFamilyAddresses,
+  } = useChurchStore();
   const [expanded, setExpanded] = useState(true);
+  const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 2600);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const editingMember = useMemo(
+    () =>
+      editingMemberId
+        ? members.find((m) => m.id === editingMemberId) ?? null
+        : null,
+    [members, editingMemberId]
+  );
 
   const { totalEligible, readyCount, incompleteList } = useMemo(() => {
     const groupNameById = new Map(cellGroups.map((g) => [g.id, g.name]));
@@ -71,6 +95,23 @@ export function YoramAuthCheckCard() {
       incompleteList: incomplete,
     };
   }, [members, cellGroups]);
+
+  const handleSaveMember = (
+    payload: MemberUpsertPayload,
+    editingId?: string
+  ) => {
+    if (editingId) {
+      updateMember(editingId, payload);
+      setToast(`${payload.name} 성도님 정보가 수정되었습니다.`);
+    }
+    setEditingMemberId(null);
+  };
+
+  const handleDeleteMember = (memberId: string) => {
+    deleteMember(memberId);
+    setEditingMemberId(null);
+    setToast("성도 정보가 영구 삭제되었습니다.");
+  };
 
   return (
     <section className="bg-white rounded-2xl border border-slate-300 shadow-sm p-4 sm:p-5 space-y-4">
@@ -126,7 +167,7 @@ export function YoramAuthCheckCard() {
             <span className="text-xs sm:text-sm font-bold text-amber-950 break-keep">
               휴대폰 번호 또는 생년월일이 비어 있어 인증이 불가한 성도 {incompleteList.length}명
               <span className="font-normal text-amber-800/80 ml-1.5">
-                (이름을 누르면 바로 교적 수정으로 이동합니다)
+                (이름을 누르면 이 자리에서 바로 성도 정보 수정 창이 열립니다)
               </span>
             </span>
             {expanded ? (
@@ -137,12 +178,13 @@ export function YoramAuthCheckCard() {
           </button>
 
           {expanded && (
-            <ul className="divide-y divide-amber-200/70 border-t border-amber-200 bg-white max-h-80 overflow-y-auto">
+            <ul className="divide-y divide-amber-200/70 border-t border-amber-200 bg-white max-h-[26rem] overflow-y-auto">
               {incompleteList.map(({ member, groupName, missingPhone, missingBirth }) => (
                 <li key={member.id}>
-                  <Link
-                    href={`/members?memberId=${encodeURIComponent(member.id)}&edit=1`}
-                    className="flex items-center justify-between gap-2.5 px-4 py-2.5 hover:bg-teal-50/50 transition-colors"
+                  <button
+                    type="button"
+                    onClick={() => setEditingMemberId(member.id)}
+                    className="w-full flex items-center justify-between gap-2.5 px-4 py-2.5 text-left hover:bg-teal-50/50 transition-colors cursor-pointer"
                   >
                     <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                       <span className="text-sm font-bold text-slate-900">
@@ -169,13 +211,36 @@ export function YoramAuthCheckCard() {
                           생년월일 누락
                         </span>
                       )}
-                      <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
+                      <Pencil className="w-3.5 h-3.5 text-slate-400" />
                     </div>
-                  </Link>
+                  </button>
                 </li>
               ))}
             </ul>
           )}
+        </div>
+      )}
+
+      {/* 기존 공용 성도 정보 수정 모달만 제자리에서 단독 표시 (목회노트 미오픈 · 스크롤 유지) */}
+      <MemberFormModal
+        isOpen={Boolean(editingMember)}
+        editingMember={editingMember}
+        allMembers={members}
+        cellGroups={cellGroups}
+        ministryTeams={ministryTeams}
+        onClose={() => setEditingMemberId(null)}
+        onSave={handleSaveMember}
+        onDelete={handleDeleteMember}
+        onSyncFamilyAddress={updateFamilyAddresses}
+      />
+
+      {toast && (
+        <div
+          role="status"
+          className="no-print fixed bottom-20 lg:bottom-6 right-4 lg:right-6 z-50 rounded-xl bg-slate-900 text-white px-4 py-3 text-sm font-semibold shadow-lg flex items-center gap-2"
+        >
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          {toast}
         </div>
       )}
     </section>
