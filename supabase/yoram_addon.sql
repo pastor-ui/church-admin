@@ -24,7 +24,7 @@ begin;
 create extension if not exists pgcrypto;
 
 -- =====================================================================
--- 1. 신규 테이블 7종
+-- 1. 신규 테이블 8종
 -- =====================================================================
 
 -- 1-1. 요람 앱 설정 (단일 행: id = 1)
@@ -161,6 +161,18 @@ create table if not exists public.yoram_profile_requests (
 create index if not exists yoram_profile_requests_status_idx
   on public.yoram_profile_requests (status, created_at desc);
 
+-- 1-8. 교인 인증 실패 기록 (생년월일을 계속 바꿔 넣어 맞히는 시도를 막는 용도)
+--   · 휴대폰 번호는 그대로 남기지 않고 해시로만 보관하며, 하루가 지난 기록은 자동으로 지웁니다.
+create table if not exists public.yoram_auth_attempts (
+  id bigint generated always as identity primary key,
+  phone_hash text not null,
+  failed_at timestamptz not null default now()
+);
+create index if not exists yoram_auth_attempts_phone_idx
+  on public.yoram_auth_attempts (phone_hash, failed_at desc);
+create index if not exists yoram_auth_attempts_failed_at_idx
+  on public.yoram_auth_attempts (failed_at);
+
 -- updated_at 자동 갱신 트리거 (install.sql 의 public.touch_updated_at 재사용)
 drop trigger if exists touch_yoram_settings on public.yoram_settings;
 create trigger touch_yoram_settings
@@ -261,6 +273,7 @@ alter table public.yoram_sessions enable row level security;
 alter table public.yoram_bible_progress enable row level security;
 alter table public.yoram_prayer_requests enable row level security;
 alter table public.yoram_profile_requests enable row level security;
+alter table public.yoram_auth_attempts enable row level security;
 
 -- 4-1. yoram_settings:
 --   · anon 은 아래 GRANT 단계에서 bulletin_drive_api_key 컬럼을 제외한 SELECT 만 부여
@@ -332,7 +345,7 @@ create policy yoram_bulletins_delete_pastor on public.yoram_bulletins
   for delete to authenticated
   using ((select public.app_has_role('pastor')));
 
--- 4-4. yoram_sessions: 일반 사용자 전면 차단 (정책 없음 + REVOKE ALL, SECURITY DEFINER RPC 전용)
+-- 4-4. yoram_sessions · yoram_auth_attempts: 일반 사용자 전면 차단 (정책 없음 + REVOKE ALL, SECURITY DEFINER RPC 전용)
 
 -- 4-5. yoram_bible_progress: 담임목사 조회·정리만 허용, 교인은 RPC 전용
 drop policy if exists yoram_bible_progress_select_pastor on public.yoram_bible_progress;
@@ -482,6 +495,8 @@ $$;
 revoke execute on function public._yoram_resolve_session(text) from public, anon, authenticated;
 
 -- 5-1. 교인 간편 인증 (이름 + 휴대폰 번호 + 생년월일 6자리 YYMMDD)
+--   ※ 같은 휴대폰 번호로 15분에 5번, 하루에 15번 틀리면 잠시 막습니다.
+--     이미 인증을 마친 휴대폰의 로그인은 풀리지 않습니다.
 create or replace function public.yoram_verify_member(
   p_name text,
   p_phone text,
@@ -501,6 +516,9 @@ declare
     'ok', false,
     'message', '등록된 교인 정보와 일치하지 않습니다. 교회 사무실에 문의해 주세요.'
   );
+  v_phone_hash constant text := encode(sha256(convert_to(v_phone, 'UTF8')), 'hex');
+  v_recent_fails integer;
+  v_daily_fails integer;
   v_member record;
   v_token text;
 begin
@@ -515,6 +533,32 @@ begin
 
   if v_name = '' or length(v_phone) < 8 or length(v_birth6) <> 6 then
     return v_fail;
+  end if;
+
+  -- 같은 번호로 동시에 여러 번 보내 횟수 제한을 피하지 못하도록 한 번에 하나씩 처리
+  perform pg_advisory_xact_lock(hashtextextended('yoram_auth:' || v_phone_hash, 0));
+
+  -- 하루 지난 기록 정리. 교인 조회보다 먼저 두어, 읽기 전용으로 호출하면 결과를 알 수 없이 여기서 멈춥니다.
+  delete from public.yoram_auth_attempts where failed_at <= now() - interval '1 day';
+
+  select
+    count(*) filter (where failed_at > now() - interval '15 minutes'),
+    count(*)
+  into v_recent_fails, v_daily_fails
+  from public.yoram_auth_attempts
+  where phone_hash = v_phone_hash;
+
+  if v_daily_fails >= 15 then
+    return jsonb_build_object(
+      'ok', false,
+      'message', '오늘은 인증 시도 횟수를 모두 사용했습니다. 내일 다시 시도하시거나 교회 사무실에 문의해 주세요.'
+    );
+  end if;
+  if v_recent_fails >= 5 then
+    return jsonb_build_object(
+      'ok', false,
+      'message', '입력하신 정보가 여러 번 맞지 않아 잠시 멈췄습니다. 15분 뒤에 다시 시도하시거나 교회 사무실에 문의해 주세요.'
+    );
   end if;
 
   select
@@ -535,8 +579,11 @@ begin
   limit 1;
 
   if not found then
+    insert into public.yoram_auth_attempts (phone_hash) values (v_phone_hash);
     return v_fail;
   end if;
+
+  delete from public.yoram_auth_attempts where phone_hash = v_phone_hash;
 
   -- 만료된 오래된 세션 정리
   delete from public.yoram_sessions where expires_at <= now();
@@ -956,8 +1003,9 @@ revoke all on public.yoram_bulletins from public, anon, authenticated;
 grant select on public.yoram_bulletins to anon;
 grant select, insert, update, delete on public.yoram_bulletins to authenticated;
 
--- 세션 테이블: 직접 접근 전면 차단 (SECURITY DEFINER RPC 전용)
+-- 세션·인증 실패 기록 테이블: 직접 접근 전면 차단 (SECURITY DEFINER RPC 전용)
 revoke all on public.yoram_sessions from public, anon, authenticated;
+revoke all on public.yoram_auth_attempts from public, anon, authenticated;
 
 -- 성경읽기 기록: anon 차단, authenticated 는 RLS(pastor) 범위 내 조회·정리
 revoke all on public.yoram_bible_progress from public, anon, authenticated;
@@ -1025,10 +1073,10 @@ commit;
 -- =====================================================================
 select
   case
-    when t.cnt = 7 and p.without_rls = 0 and c.cnt >= 10 then '요람 확장팩 설치 완료'
+    when t.cnt = 8 and p.without_rls = 0 and c.cnt >= 10 then '요람 확장팩 설치 완료'
     else '확인 필요 — 이 파일 전체를 다시 실행해 주세요'
   end as "결과",
-  t.cnt as "신규 테이블 수(7개)",
+  t.cnt as "신규 테이블 수(8개)",
   p.without_rls as "보안 정책이 꺼진 테이블(0개)",
   c.cnt as "기본 카드 수(10개 이상)"
 from
@@ -1036,13 +1084,15 @@ from
     where schemaname = 'public'
       and tablename = any (array[
         'yoram_settings', 'yoram_cards', 'yoram_bulletins', 'yoram_sessions',
-        'yoram_bible_progress', 'yoram_prayer_requests', 'yoram_profile_requests'
+        'yoram_bible_progress', 'yoram_prayer_requests', 'yoram_profile_requests',
+        'yoram_auth_attempts'
       ])) t,
   (select count(*) as without_rls from pg_class cls
      join pg_namespace n on n.oid = cls.relnamespace
     where n.nspname = 'public' and not cls.relrowsecurity
       and cls.relname = any (array[
         'yoram_settings', 'yoram_cards', 'yoram_bulletins', 'yoram_sessions',
-        'yoram_bible_progress', 'yoram_prayer_requests', 'yoram_profile_requests'
+        'yoram_bible_progress', 'yoram_prayer_requests', 'yoram_profile_requests',
+        'yoram_auth_attempts'
       ])) p,
   (select count(*) as cnt from public.yoram_cards) c;
