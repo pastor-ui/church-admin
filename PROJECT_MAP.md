@@ -3,7 +3,7 @@
 ## 1. 기술 구성
 
 - Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS v4 · `lucide-react`
-- Supabase: Auth, Postgres(RLS), Realtime. 파일 저장소(Storage)는 사용하지 않습니다.
+- Supabase: Auth, Postgres(RLS), Realtime. 기본 교적·재정 기능은 파일 저장소(Storage)를 쓰지 않으며, 모바일 요람 확장팩(`yoram_addon.sql`)의 주보 직접 업로드 모드에서만 `yoram-bulletins` 버킷을 선택적으로 사용합니다.
 - PWA: `public/manifest.json`과 아이콘
 
 ## 2. 폴더
@@ -15,7 +15,8 @@ church-admin/
 ├── LICENSE                  사용 조건 (비영리 무료)
 ├── .env.example             환경변수 예시 → .env.local 로 복사
 ├── supabase/
-│   └── install.sql          통합 설치 SQL (테이블·RLS·트리거·RPC·실시간)
+│   ├── install.sql          통합 설치 SQL (테이블·RLS·트리거·RPC·실시간)
+│   └── yoram_addon.sql      모바일 요람 확장팩 SQL (테이블 7종·보안 RPC 8종·Storage 버킷)
 ├── public/                  아이콘 · 웹앱 매니페스트
 └── src/
     ├── app/                 화면 주소
@@ -42,7 +43,7 @@ church-admin/
 
 ### 업무 모듈 (`src/modules`)
 
-`auth`(로그인·권한) · `members`(교적) · `groups`(소그룹) · `attendance`(출석) · `programs`(양육 과정) · `pastoral`(심방) · `offerings`(수입) · `expenses`(지출) · `finance`(잔액·월 잠금·변경 이력) · `reports`(보고서) · `receipts`(영수증) · `settings`(교회 설정)
+`auth`(로그인·권한) · `members`(교적) · `groups`(소그룹) · `attendance`(출석) · `programs`(양육 과정) · `pastoral`(심방) · `offerings`(수입) · `expenses`(지출) · `finance`(잔액·월 잠금·변경 이력) · `reports`(보고서) · `receipts`(영수증) · `settings`(교회 설정) · `yoram`(모바일 요람 연동·기도요청·정보 수정요청)
 
 ## 3. 핵심 파일
 
@@ -84,6 +85,8 @@ church-admin/
 | `src/modules/receipts/components/OfficialReceiptSheet.tsx` | 별지 제45호의2서식(개정 2026. 1. 2.) 앞쪽 A4 1장 인쇄 양식, 화면은 축소 표시 |
 | `src/modules/receipts/components/ReceiptPreviewModal.tsx` | 영수증 미리보기 · 출력 내용 직접 수정(일련번호 포함) · 이메일 발송 준비 |
 | `src/modules/receipts/components/ManualReceiptModal.tsx` | 수기 영수증 작성 (일련번호 입력 포함) |
+| `src/modules/settings/components/YoramManagementTab.tsx` | `교회 설정 > 요람 앱 관리` 탭(담임목사 전용) — 공지·카드·유튜브·주보·성경/홈페이지/헌금계좌·인증 사전 점검 |
+| `src/modules/yoram/` | 모바일 요람 연동 API(`yoram-api.ts`) · 주보 압축/분할(`bulletin-upload.ts`) · 실시간 알림 훅(`use-yoram-notifications.ts`) · 기도요청/수정요청 모달 · 리더 기도요청 카드 |
 
 ## 4. 지켜야 할 구조
 

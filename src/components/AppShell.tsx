@@ -50,6 +50,7 @@ import {
   formatMonthLabel,
 } from "@/modules/finance/month-lock";
 import { useLabelText } from "@/modules/settings/use-church-labels";
+import { useYoramNotifications } from "@/modules/yoram";
 
 /**
  * 모바일 하단 고정 탭 — 상단 [교적]·[재정] 모드에 따라 구성이 바뀜 (우측 마지막은 전체 메뉴)
@@ -324,7 +325,16 @@ function MainShell({ children }: { children: React.ReactNode }) {
 
   const visibleNavItems = NAV_ITEMS.filter((i) => canAccessPath(roles, i.href));
   const pendingCount = access.isAdmin && !access.isPreviewing ? auth.pendingCount : 0;
-  const settingsHref = pendingCount > 0 ? "/settings?tab=users" : "/settings";
+  const { totalPastorPending } = useYoramNotifications();
+  const yoramPendingCount =
+    access.isAdmin && !access.isPreviewing ? totalPastorPending : 0;
+  const totalSettingsBadge = pendingCount + yoramPendingCount;
+  const settingsHref =
+    pendingCount > 0
+      ? "/settings?tab=users"
+      : yoramPendingCount > 0
+      ? "/settings?tab=yoram"
+      : "/settings";
   const canRegistry = visibleNavItems.some((i) => i.section === "registry");
   const canFinance = visibleNavItems.some((i) => i.section === "finance");
 
@@ -417,13 +427,19 @@ function MainShell({ children }: { children: React.ReactNode }) {
     const active = isActive(item.href);
     const zone = ZONE_STYLES[item.section];
     const isSettings = item.href === "/settings";
-    const badge = isSettings && pendingCount > 0 ? pendingCount : 0;
+    const badge = isSettings && totalSettingsBadge > 0 ? totalSettingsBadge : 0;
+    const settingsBadgeTitle = [
+      pendingCount > 0 ? `승인 대기 ${pendingCount}명` : null,
+      yoramPendingCount > 0 ? `요람 요청 ${yoramPendingCount}건` : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
     return (
       <li key={item.href}>
         <Link
           href={isSettings ? settingsHref : item.href}
           prefetch={false}
-          title={badge > 0 ? `승인 대기 ${badge}명 · 사용자 · 권한에서 권한을 지정해 주세요` : undefined}
+          title={badge > 0 ? settingsBadgeTitle : undefined}
           className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-[15px] font-medium transition-colors ${
             active ? `${zone.link} font-semibold shadow-2xs` : zone.linkIdle
           }`}
@@ -436,8 +452,10 @@ function MainShell({ children }: { children: React.ReactNode }) {
           <span className="truncate">{tx(item.label)}</span>
           {badge > 0 && (
             <span
-              aria-label={`승인 대기 ${badge}명`}
-              className="ml-auto inline-flex min-w-[22px] h-[22px] items-center justify-center rounded-full bg-rose-500 px-1.5 text-[12px] font-bold leading-none text-white tabular-nums shadow-sm"
+              aria-label={settingsBadgeTitle}
+              className={`ml-auto inline-flex min-w-[22px] h-[22px] items-center justify-center rounded-full px-1.5 text-[12px] font-bold leading-none text-white tabular-nums shadow-sm ${
+                pendingCount > 0 ? "bg-rose-500" : "bg-indigo-600"
+              }`}
             >
               {badge}
             </span>
@@ -685,10 +703,12 @@ function MainShell({ children }: { children: React.ReactNode }) {
                       : "text-slate-400"
                   }`}
                 />
-                {pendingCount > 0 && (
+                {totalSettingsBadge > 0 && (
                   <span
-                    aria-label={`승인 대기 ${pendingCount}명`}
-                    className="absolute -top-1 -right-1.5 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white"
+                    aria-label={`미처리 알림 ${totalSettingsBadge}건`}
+                    className={`absolute -top-1 -right-1.5 w-2.5 h-2.5 rounded-full ring-2 ring-white ${
+                      pendingCount > 0 ? "bg-rose-500" : "bg-indigo-600"
+                    }`}
                   />
                 )}
               </span>
@@ -848,6 +868,11 @@ function MainShell({ children }: { children: React.ReactNode }) {
                     {pendingCount > 0 && (
                       <span className="inline-flex items-center rounded-full bg-rose-500 px-2 py-0.5 text-[11.5px] font-bold text-white whitespace-nowrap">
                         승인 대기 {pendingCount}명
+                      </span>
+                    )}
+                    {yoramPendingCount > 0 && (
+                      <span className="inline-flex items-center rounded-full bg-indigo-600 px-2 py-0.5 text-[11.5px] font-bold text-white whitespace-nowrap">
+                        요람 {yoramPendingCount}건
                       </span>
                     )}
                     <ChevronRight className="w-4 h-4 text-slate-400" />

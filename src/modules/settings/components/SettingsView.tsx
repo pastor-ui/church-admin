@@ -9,6 +9,7 @@ import {
   Wallet,
   Database,
   ShieldCheck,
+  Smartphone,
 } from "lucide-react";
 import { ChurchInfoTab } from "./ChurchInfoTab";
 import { SealAndDocsTab } from "./SealAndDocsTab";
@@ -16,23 +17,34 @@ import { OrgAndProgramsTab } from "./OrgAndProgramsTab";
 import { FinanceItemsTab } from "./FinanceItemsTab";
 import { BackupDataTab } from "./BackupDataTab";
 import { UsersRolesTab } from "./UsersRolesTab";
+import { YoramManagementTab } from "./YoramManagementTab";
 import { PageTitle } from "@/components/PageTitle";
 import { useChurchStore } from "@/lib/mock-store";
 import { useAuth } from "@/modules/auth/AuthProvider";
 import { useLabelText } from "@/modules/settings/use-church-labels";
+import { useYoramNotifications } from "@/modules/yoram";
 
-type SettingsTabKey = "info" | "seal" | "org" | "finance" | "users" | "backup";
+type SettingsTabKey =
+  | "info"
+  | "seal"
+  | "org"
+  | "finance"
+  | "users"
+  | "yoram"
+  | "backup";
 
 const SETTINGS_TABS: {
   key: SettingsTabKey;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
+  pastorOnly?: boolean;
 }[] = [
   { key: "info", label: "교회 정보", icon: Building2 },
   { key: "seal", label: "직인 · 증빙 서류", icon: Stamp },
   { key: "org", label: "목장 · 직분 · 사역팀 · 과정", icon: Layers },
   { key: "finance", label: "재정 · 예산 설정", icon: Wallet },
   { key: "users", label: "사용자 · 권한", icon: ShieldCheck },
+  { key: "yoram", label: "요람 앱 관리", icon: Smartphone, pastorOnly: true },
   { key: "backup", label: "백업 · 자료", icon: Database },
 ];
 
@@ -57,23 +69,39 @@ export function SettingsView() {
 
   const { access } = useChurchStore();
   const { pendingCount: rawPending } = useAuth();
+  const { totalPastorPending } = useYoramNotifications();
   const pendingCount = access.isAdmin && !access.isPreviewing ? rawPending : 0;
+  const yoramPendingCount =
+    access.isAdmin && !access.isPreviewing ? totalPastorPending : 0;
+
+  const visibleTabs = SETTINGS_TABS.filter(
+    (tab) => !tab.pastorOnly || access.isAdmin
+  );
 
   return (
     <div className="space-y-5">
       {/* Page Header */}
       <PageTitle
         href="/settings"
-        subtitle={tx("교회 법정 정보, 직인·증빙 서류, 목장·직분·사역팀·양육 과정 및 데이터 백업을 관리합니다.")}
+        subtitle={tx("교회 법정 정보, 직인·증빙 서류, 목장·직분·사역팀·양육 과정, 요람 앱 및 데이터 백업을 관리합니다.")}
       />
 
       {/* Top Horizontal Tabs */}
       <div className="overflow-x-auto pb-1">
         <div className="inline-flex items-center gap-1 p-1 rounded-2xl bg-slate-200/70 min-w-max">
-          {SETTINGS_TABS.map((tab) => {
+          {visibleTabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.key;
-            const badge = tab.key === "users" ? pendingCount : 0;
+            const badge =
+              tab.key === "users"
+                ? pendingCount
+                : tab.key === "yoram"
+                ? yoramPendingCount
+                : 0;
+            const badgeLabel =
+              tab.key === "users"
+                ? `승인 대기 ${badge}명`
+                : `요람 미처리 요청 ${badge}건`;
             return (
               <button
                 key={tab.key}
@@ -94,8 +122,10 @@ export function SettingsView() {
                 {tx(tab.label)}
                 {badge > 0 && (
                   <span
-                    aria-label={`승인 대기 ${badge}명`}
-                    className="inline-flex min-w-[20px] h-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[11.5px] font-bold leading-none text-white tabular-nums"
+                    aria-label={badgeLabel}
+                    className={`inline-flex min-w-[20px] h-5 items-center justify-center rounded-full px-1.5 text-[11.5px] font-bold leading-none text-white tabular-nums ${
+                      tab.key === "users" ? "bg-rose-500" : "bg-indigo-600"
+                    }`}
                   >
                     {badge}
                   </span>
@@ -113,6 +143,7 @@ export function SettingsView() {
         {activeTab === "org" && <OrgAndProgramsTab />}
         {activeTab === "finance" && <FinanceItemsTab />}
         {activeTab === "users" && <UsersRolesTab />}
+        {activeTab === "yoram" && <YoramManagementTab />}
         {activeTab === "backup" && <BackupDataTab />}
       </div>
     </div>

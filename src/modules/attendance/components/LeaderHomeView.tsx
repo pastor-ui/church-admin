@@ -23,6 +23,7 @@ import { formatPhoneDisplay } from "@/lib/phone-format";
 import { isAttendanceLocked } from "../types";
 import { AttendanceDoneButton, AttendanceStateText } from "./AttendanceDoneButton";
 import { useLabelText } from "@/modules/settings/use-church-labels";
+import { LeaderYoramPrayerCard } from "@/modules/yoram";
 
 function formatMD(date: string): string {
   const [, m, d] = date.split("-");
@@ -209,6 +210,9 @@ export function LeaderHomeView() {
 
   return (
     <div className="max-w-2xl mx-auto space-y-4">
+      {/* 모바일 요람 실시간 기도요청 (목사님 + 리더 대상 · 미확인 1건 이상일 때만 표시) */}
+      <LeaderYoramPrayerCard />
+
       {/* 목장 헤더 + 주일 선택 */}
       <section
         className={`rounded-2xl border bg-white shadow-sm overflow-hidden ${style.border}`}

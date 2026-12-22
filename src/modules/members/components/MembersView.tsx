@@ -179,13 +179,23 @@ export function MembersView() {
     member: Member;
     groupLabel?: string;
   } | null>(null);
+  const autoEditHandledRef = React.useRef<string | null>(null);
 
   useEffect(() => {
     const memberIdParam = searchParams.get("memberId");
+    const editParam = searchParams.get("edit");
     const tabParam = searchParams.get("tab");
     const filterParam = searchParams.get("filter");
     if (memberIdParam) {
       setSelectedMemberId(memberIdParam);
+      if (editParam === "1" && autoEditHandledRef.current !== memberIdParam) {
+        const found = members.find((m) => m.id === memberIdParam);
+        if (found) {
+          autoEditHandledRef.current = memberIdParam;
+          setEditingMember(found);
+          setIsFormOpen(true);
+        }
+      }
     }
     if (
       tabParam === "archive" ||
@@ -202,7 +212,7 @@ export function MembersView() {
       setSelectedGroupId("");
       setSelectedTeamId("");
     }
-  }, [searchParams]);
+  }, [searchParams, members]);
 
   const selectedMember = useMemo(
     () => members.find((m) => m.id === selectedMemberId) ?? null,

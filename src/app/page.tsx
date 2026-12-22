@@ -49,6 +49,11 @@ import { canAccessPath } from "@/modules/auth/permissions";
 import { useAuth } from "@/modules/auth/AuthProvider";
 import { useLabelText, useServiceOptions } from "@/modules/settings/use-church-labels";
 import { secondaryServiceSessions } from "@/modules/attendance/types";
+import {
+  YoramPrayerModal,
+  YoramProfileRequestModal,
+  useYoramNotifications,
+} from "@/modules/yoram";
 
 /** 메인 홈 상단 요약 카드 클릭 효과 (권한이 있어 이동 가능한 카드에만 적용) */
 const KPI_CARD_CLICKABLE =
@@ -118,6 +123,17 @@ function DashboardContent() {
   // 담임목사(미리보기 아님): 승인 대기 계정 수 — 권한 지정 시 실시간 갱신(AuthProvider)
   const { pendingCount } = useAuth();
   const pendingApprovals = access.isAdmin && !access.isPreviewing ? pendingCount : 0;
+  // 담임목사(미리보기 아님): 모바일 요람 실시간 기도요청 · 정보 수정요청 알림
+  const {
+    prayers: yoramPrayers,
+    unreadPastorPrayers,
+    profileRequests: yoramProfileRequests,
+    pendingProfileRequests,
+    markPrayerRead,
+    reviewProfileRequest,
+  } = useYoramNotifications();
+  const [prayerModalOpen, setPrayerModalOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
   const canOpen = (href: string) =>
     !access.isLeaderOnly && canAccessPath(access.roles, href.split("?")[0]);
 
@@ -377,26 +393,78 @@ function DashboardContent() {
         </div>
       </div>
 
-      {/* 담임목사: 새 계정 사용 신청(승인 대기) 알림 — 0명이면 숨김 */}
-      {pendingApprovals > 0 && (
-        <div
-          role="status"
-          className="no-print flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-2xl border border-amber-300/90 bg-amber-50 px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
-        >
-          <p className="flex items-center gap-2.5 text-sm font-semibold text-amber-950 break-keep">
-            <span className="relative flex w-8 h-8 shrink-0 items-center justify-center rounded-xl bg-white text-amber-600 ring-1 ring-amber-200">
-              <BellRing className="w-4 h-4" />
-              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-amber-50" />
-            </span>
-            새 계정 사용 신청(승인 대기) {pendingApprovals}명이 있습니다
-          </p>
-          <Link
-            href="/settings?tab=users"
-            className="inline-flex items-center justify-center gap-1.5 self-start sm:self-auto px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold whitespace-nowrap transition-colors shadow-sm"
-          >
-            권한 지정하기
-            <ArrowRight className="w-4 h-4" />
-          </Link>
+      {/* 담임목사: 새 계정 사용 신청(승인 대기) · 요람 실시간 알림 — 0건이면 숨김 */}
+      {(pendingApprovals > 0 ||
+        unreadPastorPrayers.length > 0 ||
+        pendingProfileRequests.length > 0) && (
+        <div className="no-print space-y-2.5">
+          {pendingApprovals > 0 && (
+            <div
+              role="status"
+              className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-2xl border border-amber-300/90 bg-amber-50 px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+            >
+              <p className="flex items-center gap-2.5 text-sm font-semibold text-amber-950 break-keep">
+                <span className="relative flex w-8 h-8 shrink-0 items-center justify-center rounded-xl bg-white text-amber-600 ring-1 ring-amber-200">
+                  <BellRing className="w-4 h-4" />
+                  <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-amber-50" />
+                </span>
+                새 계정 사용 신청(승인 대기) {pendingApprovals}명이 있습니다
+              </p>
+              <Link
+                href="/settings?tab=users"
+                className="inline-flex items-center justify-center gap-1.5 self-start sm:self-auto px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold whitespace-nowrap transition-colors shadow-sm"
+              >
+                권한 지정하기
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+          )}
+
+          {unreadPastorPrayers.length > 0 && (
+            <div
+              role="status"
+              className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-2xl border border-indigo-200 bg-indigo-50/90 px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+            >
+              <p className="flex items-center gap-2.5 text-sm font-semibold text-indigo-950 break-keep">
+                <span className="relative flex w-8 h-8 shrink-0 items-center justify-center rounded-xl bg-white text-indigo-600 ring-1 ring-indigo-200">
+                  <HandHeart className="w-4 h-4" />
+                  <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-indigo-600 ring-2 ring-indigo-50" />
+                </span>
+                🙏 새 기도요청 {unreadPastorPrayers.length}건이 도착했습니다
+              </p>
+              <button
+                type="button"
+                onClick={() => setPrayerModalOpen(true)}
+                className="inline-flex items-center justify-center gap-1.5 self-start sm:self-auto px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold whitespace-nowrap transition-colors shadow-sm"
+              >
+                기도요청 확인하기
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {pendingProfileRequests.length > 0 && (
+            <div
+              role="status"
+              className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-2xl border border-teal-200 bg-teal-50/90 px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+            >
+              <p className="flex items-center gap-2.5 text-sm font-semibold text-teal-950 break-keep">
+                <span className="relative flex w-8 h-8 shrink-0 items-center justify-center rounded-xl bg-white text-teal-700 ring-1 ring-teal-200">
+                  <MessageSquareHeart className="w-4 h-4" />
+                  <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-teal-600 ring-2 ring-teal-50" />
+                </span>
+                ✏️ 요람 정보 수정요청 {pendingProfileRequests.length}건이 있습니다
+              </p>
+              <button
+                type="button"
+                onClick={() => setProfileModalOpen(true)}
+                className="inline-flex items-center justify-center gap-1.5 self-start sm:self-auto px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-bold whitespace-nowrap transition-colors shadow-sm"
+              >
+                비교 · 승인하기
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -1166,6 +1234,21 @@ function DashboardContent() {
         defaultMemberId={quickVisitMemberId}
         onClose={() => setQuickVisitOpen(false)}
         onSuccess={handleVisitSaved}
+      />
+
+      <YoramPrayerModal
+        open={prayerModalOpen}
+        onClose={() => setPrayerModalOpen(false)}
+        prayers={yoramPrayers}
+        onMarkRead={(id) => markPrayerRead(id, "pastor")}
+      />
+
+      <YoramProfileRequestModal
+        open={profileModalOpen}
+        onClose={() => setProfileModalOpen(false)}
+        requests={yoramProfileRequests}
+        onReview={reviewProfileRequest}
+        onApprovedToast={showToast}
       />
     </div>
   );

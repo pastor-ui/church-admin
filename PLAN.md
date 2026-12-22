@@ -75,4 +75,5 @@
 
 ## 6. 앞으로의 확장
 
-- **모바일 요람 앱 확장팩**: `yoram_addon.sql`을 별도로 실행해 연결합니다. 연결 지점과 원칙은 `install.sql` 9장에 있습니다.
+- **모바일 요람 앱 확장팩 (`supabase/yoram_addon.sql`)**: `install.sql`은 손대지 않고 별도 멱등성 스크립트 `supabase/yoram_addon.sql`을 실행해 연결합니다(연결 원칙은 `install.sql` 9장). 신규 테이블 7종(`yoram_settings` · `yoram_cards` · `yoram_bulletins` · `yoram_sessions` · `yoram_bible_progress` · `yoram_prayer_requests` · `yoram_profile_requests`), 주보 이미지 버킷(`yoram-bulletins`), 공개 설정 뷰(`yoram_public_settings`, 드라이브 API 키 제외), 교인 간편 인증·조회·제출용 `SECURITY DEFINER` RPC 8종을 제공합니다. `members` 원본·주민번호(`member_identities`)·목회노트·심방·재정·보관함·비출석 외부 가족(`externalFamily`)은 어떤 요람 RPC에서도 반환하지 않습니다.
+- **요람 관리·알림 연동 (`src/modules/yoram/`)**: 담임목사 전용 `교회 설정 > 요람 앱 관리` 탭에서 공지 띠배너·카드박스·유튜브 채널·주보(구글 드라이브 폴더 연동 / 직접 업로드 겸용)·성경읽기/듣기·홈페이지·헌금계좌를 설정하고, 활동 성도 중 전화번호·생년월일 누락자를 사전 점검해 바로 교적 수정으로 이동합니다(`yoram_addon.sql` 미적용 환경에서는 깨짐 없이 안내 배너를 표시하고, 로컬 체험 모드에서도 미리보기 동작). 담임목사 `메인 홈` 상단 알림(`🙏 새 기도요청` · `✏️ 요람 정보 수정요청`)과 `교회 설정` 메뉴 배지, 소그룹 리더 화면 상단의 `🙏 우리 목장 새 기도요청`(`pastor_and_leader`만 노출, `pastor_only`는 DB RLS와 화면에서 모두 차단)으로 실시간 수신·승인합니다.
