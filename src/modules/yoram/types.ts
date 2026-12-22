@@ -124,10 +124,14 @@ export interface YoramProfileRequest {
   created_at: string;
 }
 
+/** 공동체성경읽기(개역개정) — 휴대폰 화면에 맞고, 같은 쪽에서 본문과 드라마바이블 음성을 함께 제공 */
 export const DEFAULT_BIBLE_READING_URL_TEMPLATE =
-  "https://www.bskorea.or.kr/bible/korbibReadpage.php?version=GAE&book={book}&chap={chap}";
+  "https://prs.app/ko/bible/{book}.{chap}.nkrv";
 
-export const DEFAULT_BIBLE_AUDIO_URL = "https://www.youtube.com/@dramabible";
+export const DEFAULT_BIBLE_AUDIO_URL = "https://prs.app/ko/bible/{book}.{chap}.nkrv";
+
+/** 예전 기본값 — 없는 유튜브 주소라, 저장되어 있으면 새 기본값으로 바꿔 읽음 */
+export const LEGACY_BIBLE_AUDIO_URL = "https://www.youtube.com/@dramabible";
 
 export const BULLETIN_KEEP_WEEK_OPTIONS = [4, 5, 8, 12] as const;
 

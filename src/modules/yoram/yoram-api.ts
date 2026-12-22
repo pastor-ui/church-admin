@@ -6,6 +6,7 @@ import {
 import {
   DEFAULT_YORAM_CARDS,
   DEFAULT_YORAM_SETTINGS,
+  LEGACY_BIBLE_AUDIO_URL,
   normalizeTemplateOverlay,
   parseBulletinSplitConfig,
   serializeBulletinSplitConfig,
@@ -243,7 +244,9 @@ export function normalizeYoramSettings(
         ? row.bible_reading_url_template
         : DEFAULT_YORAM_SETTINGS.bible_reading_url_template,
     bible_audio_url:
-      typeof row.bible_audio_url === "string" && row.bible_audio_url.trim()
+      typeof row.bible_audio_url === "string" &&
+      row.bible_audio_url.trim() &&
+      row.bible_audio_url.trim() !== LEGACY_BIBLE_AUDIO_URL
         ? row.bible_audio_url
         : DEFAULT_YORAM_SETTINGS.bible_audio_url,
     bible_plan_enabled: row.bible_plan_enabled !== false,

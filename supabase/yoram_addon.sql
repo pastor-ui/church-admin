@@ -46,8 +46,8 @@ create table if not exists public.yoram_settings (
   bulletin_split_spread boolean not null default false,
   bulletin_keep_weeks integer not null default 5
     check (bulletin_keep_weeks between 1 and 52),
-  bible_reading_url_template text not null default 'https://www.bskorea.or.kr/bible/korbibReadpage.php?version=GAE&book={book}&chap={chap}',
-  bible_audio_url text not null default 'https://www.youtube.com/@dramabible',
+  bible_reading_url_template text not null default 'https://prs.app/ko/bible/{book}.{chap}.nkrv',
+  bible_audio_url text not null default 'https://prs.app/ko/bible/{book}.{chap}.nkrv',
   bible_plan_enabled boolean not null default true,
   bible_plan_year integer not null default 2027,
   homepage_url text not null default '',

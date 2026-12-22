@@ -331,7 +331,7 @@ export function YoramMediaLinksSection({
                 className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900"
               />
               <p className="text-[11px] text-slate-500 mt-1">
-                기본: 대한성서공회 개역개정 (<code>{"{book}"}</code>·
+                기본: 공동체성경읽기 개역개정 (<code>{"{book}"}</code>·
                 <code>{"{chap}"}</code> 자동 치환)
               </p>
             </div>
@@ -363,7 +363,8 @@ export function YoramMediaLinksSection({
                 className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900"
               />
               <p className="text-[11px] text-slate-500 mt-1">
-                기본: 드라마바이블 공식 유튜브 채널
+                기본: 공동체성경읽기 드라마바이블 (<code>{"{book}"}</code>·
+                <code>{"{chap}"}</code> 자동 치환)
               </p>
             </div>
           </div>
