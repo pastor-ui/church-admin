@@ -11,9 +11,24 @@ import {
   UserCheck,
 } from "lucide-react";
 import { useChurchStore } from "@/lib/mock-store";
-import { getYoramVisibility } from "@/modules/members/types";
+import { getYoramVisibility, type Member } from "@/modules/members/types";
 
 const BIRTH_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** 요람 공개 활동 성도 중 전화번호 또는 생년월일이 누락된 인원 수 계산 (서브 탭 배지 공용) */
+export function countIncompleteYoramAuthMembers(members: readonly Member[]): number {
+  let count = 0;
+  for (const m of members) {
+    if ((m.status !== "출석" && m.status !== "새가족") || !getYoramVisibility(m).visible) {
+      continue;
+    }
+    const phoneDigits = (m.phone ?? "").replace(/[^0-9]/g, "");
+    const missingPhone = phoneDigits.length < 8;
+    const missingBirth = !BIRTH_DATE_RE.test((m.birthDate ?? "").trim());
+    if (missingPhone || missingBirth) count += 1;
+  }
+  return count;
+}
 
 /**
  * 교인 요람 인증 사전 점검 카드

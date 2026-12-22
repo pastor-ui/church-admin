@@ -24,6 +24,7 @@ import { upcomingChurchSunday } from "@/lib/church-week";
 import {
   BULLETIN_KEEP_WEEK_OPTIONS,
   extractGoogleDriveFolderId,
+  isEmailLikeInput,
   type YoramBulletin,
   type YoramBulletinCoverSheet,
   type YoramBulletinSplitMode,
@@ -43,6 +44,8 @@ interface YoramBulletinSectionProps {
   bulletins: YoramBulletin[];
   disabled?: boolean;
   onChangeSettings: (patch: Partial<YoramSettings>) => void;
+  /** 구글 드라이브 폴더 입력칸에 이메일(`@`) 오입력 여부 알림 (저장 시 방어용) */
+  onDriveEmailInvalidChange?: (invalid: boolean) => void;
   onUploadBulletin: (params: {
     bulletinDate: string;
     title: string;
@@ -86,6 +89,7 @@ export function YoramBulletinSection({
   bulletins,
   disabled,
   onChangeSettings,
+  onDriveEmailInvalidChange,
   onUploadBulletin,
   onDeleteBulletin,
   onSwapBulletinPages,
@@ -94,12 +98,17 @@ export function YoramBulletinSection({
     settings.bulletin_drive_folder_id
   );
   useEffect(() => {
-    setDriveRawInput((prev) =>
-      extractGoogleDriveFolderId(prev) === settings.bulletin_drive_folder_id
+    setDriveRawInput((prev) => {
+      if (isEmailLikeInput(prev)) return prev;
+      return extractGoogleDriveFolderId(prev) === settings.bulletin_drive_folder_id
         ? prev
-        : settings.bulletin_drive_folder_id
-    );
+        : settings.bulletin_drive_folder_id;
+    });
   }, [settings.bulletin_drive_folder_id]);
+  const driveEmailError = isEmailLikeInput(driveRawInput);
+  useEffect(() => {
+    onDriveEmailInvalidChange?.(driveEmailError);
+  }, [driveEmailError, onDriveEmailInvalidChange]);
   const [showApiKey, setShowApiKey] = useState(false);
 
   const [bulletinDate, setBulletinDate] = useState(() => upcomingChurchSunday());
@@ -127,6 +136,11 @@ export function YoramBulletinSection({
 
   const handleDriveInputChange = (val: string) => {
     setDriveRawInput(val);
+    if (isEmailLikeInput(val)) {
+      // 이메일 오입력은 폴더 ID로 추출·저장하지 않음
+      onChangeSettings({ bulletin_drive_folder_id: "" });
+      return;
+    }
     const extracted = extractGoogleDriveFolderId(val);
     onChangeSettings({ bulletin_drive_folder_id: extracted });
   };
@@ -489,44 +503,84 @@ export function YoramBulletinSection({
         }
       />
 
-      {/* 구글 드라이브 모드 */}
+      {/* 구글 드라이브 모드 (크롬 비밀번호 관리자 자동완성 차단 적용) */}
       {settings.bulletin_source === "google_drive" ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+            <label
+              htmlFor="yoram-gdrive-folder-input"
+              className="block text-xs font-semibold text-slate-700 mb-1.5"
+            >
               구글 드라이브 폴더 ID 또는 공유 링크
             </label>
             <input
+              id="yoram-gdrive-folder-input"
               type="text"
+              name="yoram_gdrive_folder_nofill"
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              data-lpignore="true"
+              data-1p-ignore="true"
               disabled={disabled}
               value={driveRawInput}
               onChange={(e) => handleDriveInputChange(e.target.value)}
               placeholder="공유 링크를 그대로 붙여넣으면 폴더 ID가 자동 추출됩니다"
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+              className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 ${
+                driveEmailError
+                  ? "border-rose-400 focus:ring-rose-500/20 focus:border-rose-500"
+                  : "border-slate-300 focus:ring-teal-500/20 focus:border-teal-500"
+              }`}
             />
-            {settings.bulletin_drive_folder_id && (
-              <p className="text-[11px] text-teal-700 font-medium mt-1 break-all">
-                적용된 폴더 ID:{" "}
-                <code className="px-1.5 py-0.5 rounded bg-teal-50 border border-teal-200">
-                  {settings.bulletin_drive_folder_id}
-                </code>
+            {driveEmailError ? (
+              <p
+                role="alert"
+                className="text-xs text-rose-600 font-semibold mt-1.5 break-keep"
+              >
+                이메일 주소가 입력되었습니다. 구글 드라이브 폴더의 공유 링크나 폴더 ID를 붙여넣어 주세요.
               </p>
+            ) : (
+              settings.bulletin_drive_folder_id && (
+                <p className="text-[11px] text-teal-700 font-medium mt-1 break-all">
+                  적용된 폴더 ID:{" "}
+                  <code className="px-1.5 py-0.5 rounded bg-teal-50 border border-teal-200">
+                    {settings.bulletin_drive_folder_id}
+                  </code>
+                </p>
+              )
             )}
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+            <label
+              htmlFor="yoram-gdrive-apikey-input"
+              className="block text-xs font-semibold text-slate-700 mb-1.5"
+            >
               Google Drive API 키 (선택 · 서버 전용)
             </label>
             <div className="relative">
               <input
-                type={showApiKey ? "text" : "password"}
+                id="yoram-gdrive-apikey-input"
+                type="text"
+                name="yoram_gdrive_apikey_nofill"
+                autoComplete="off"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                data-lpignore="true"
+                data-1p-ignore="true"
                 disabled={disabled}
                 value={settings.bulletin_drive_api_key}
                 onChange={(e) =>
                   onChangeSettings({ bulletin_drive_api_key: e.target.value })
                 }
                 placeholder="비워 두어도 되며, 필요 시 서버용 API 키 입력"
+                style={
+                  showApiKey
+                    ? undefined
+                    : ({ WebkitTextSecurity: "disc" } as React.CSSProperties)
+                }
                 className="w-full rounded-xl border border-slate-300 bg-white pl-3.5 pr-10 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
               />
               <button

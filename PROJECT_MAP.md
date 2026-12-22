@@ -85,8 +85,8 @@ church-admin/
 | `src/modules/receipts/components/OfficialReceiptSheet.tsx` | 별지 제45호의2서식(개정 2026. 1. 2.) 앞쪽 A4 1장 인쇄 양식, 화면은 축소 표시 |
 | `src/modules/receipts/components/ReceiptPreviewModal.tsx` | 영수증 미리보기 · 출력 내용 직접 수정(일련번호 포함) · 이메일 발송 준비 |
 | `src/modules/receipts/components/ManualReceiptModal.tsx` | 수기 영수증 작성 (일련번호 입력 포함) |
-| `src/modules/settings/components/YoramManagementTab.tsx` | `교회 설정 > 요람 앱 관리` 탭(담임목사 전용) — 공지·카드·유튜브·주보·성경/홈페이지/헌금계좌·인증 사전 점검 |
-| `src/modules/yoram/` | 모바일 요람 연동 API(`yoram-api.ts`) · 주보 압축/분할(`bulletin-upload.ts`) · 실시간 알림 훅(`use-yoram-notifications.ts`) · 기도요청/수정요청 모달 · 리더 기도요청 카드 |
+| `src/modules/settings/components/YoramManagementTab.tsx` | `교회 설정 > 요람 앱 관리` 탭(담임목사 전용) — 4개 서브 탭(`기본 · 공지 · 메뉴` · `주보 · 바탕 합성` · `유튜브 · 링크 · 계좌` · `교인 인증 점검`) 및 미저장 변경사항 감지 |
+| `src/modules/yoram/` | 모바일 요람 연동 API(`yoram-api.ts`) · 주보 압축/3면 접지 분할/바탕 합성(`bulletin-upload.ts`) · 실시간 알림 공유 풀 훅(`use-yoram-notifications.ts`) · 서브 탭 패널(`YoramBasicNoticeSection` · `YoramCardsSection` · `YoramBulletinSection` · `YoramTemplateOverlayPanel` · `YoramMediaLinksSection` · `YoramAuthCheckCard`) · 기도요청/수정요청 모달 · 리더 기도요청 카드 |
 
 ## 4. 지켜야 할 구조
 

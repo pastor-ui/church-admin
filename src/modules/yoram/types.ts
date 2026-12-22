@@ -327,15 +327,22 @@ export const YORAM_VISIBILITY_LABELS: Record<YoramCardVisibility, string> = {
   leader: "리더 전용",
 };
 
+/** 이메일 형태(`@` 포함) 오입력 여부 판별 (크롬 자동완성 등 방어용) */
+export function isEmailLikeInput(raw: string): boolean {
+  return raw.trim().includes("@");
+}
+
 /**
  * 구글 드라이브 공유 링크 또는 폴더 ID 문자열에서 순수 폴더 ID만 추출합니다.
  *  - 예: https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOp?usp=sharing → 1AbCdEfGhIjKlMnOp
  *  - 예: https://drive.google.com/drive/u/0/folders/1AbCdEfGhIjKlMnOp → 1AbCdEfGhIjKlMnOp
  *  - 예: 1AbCdEfGhIjKlMnOp → 그대로 반환
+ *  - `@`가 포함된 이메일 형태 문자열은 폴더 ID로 추출하지 않고 빈 문자열을 반환합니다.
  */
 export function extractGoogleDriveFolderId(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return "";
+  if (isEmailLikeInput(trimmed)) return "";
   const folderMatch = trimmed.match(/\/folders\/([a-zA-Z0-9_-]{10,})/);
   if (folderMatch?.[1]) return folderMatch[1];
   const idParamMatch = trimmed.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
