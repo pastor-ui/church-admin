@@ -40,7 +40,9 @@ create table if not exists public.yoram_settings (
     check (bulletin_source in ('google_drive', 'direct_upload')),
   bulletin_drive_folder_id text not null default '',
   bulletin_drive_api_key text not null default '',
-  -- 2면 펼침 주보 좌/우 분할 호환 플래그 (상세 splitMode · coverSheet 는 yoram_cards 'bulletin' 의 link_url JSON 메타에 병행 저장)
+  -- 2면 펼침 주보 좌/우 분할 호환 플래그
+  -- 상세 설정(splitMode · coverSheet · templateOverlay{enabled,page1ImageUrl,page2ImageUrl,page1Adjust,page2Adjust})은
+  -- 공개 테이블 yoram_cards('bulletin').link_url JSON 메타에 병행 저장해 무중단 호환
   bulletin_split_spread boolean not null default false,
   bulletin_keep_weeks integer not null default 5
     check (bulletin_keep_weeks between 1 and 52),
@@ -87,7 +89,7 @@ values
   ('directory',   '교인 요람',          '성도 연락처와 소속 확인',       'users',           'primary',   'member', '', true, 20),
   ('bible_check', '성경읽기 체크',      '매일 말씀 읽기와 1독 진도',     'book-check',      'primary',   'member', '', true, 30),
   ('youtube',     '유튜브 채널',        '예배 실황과 설교 다시보기',     'youtube',         'media',     'public', '', true, 40),
-  ('bulletin',    '이번주 주보',        '주일 예배 순서와 교회 소식',    'file-text',       'media',     'public', '{"splitMode":"single","coverSheet":1}', true, 50),
+  ('bulletin',    '이번주 주보',        '주일 예배 순서와 교회 소식',    'file-text',       'media',     'public', '{"splitMode":"single","coverSheet":1,"templateOverlay":{"enabled":false,"page1ImageUrl":"","page2ImageUrl":"","page1Adjust":{"x":0,"y":0,"scaleX":100,"scaleY":100},"page2Adjust":{"x":0,"y":0,"scaleX":100,"scaleY":100}}}', true, 50),
   ('prayer',      '실시간 기도요청',    '목사님과 리더에게 기도 부탁',   'heart-handshake', 'secondary', 'member', '', true, 60),
   ('birthdays',   '이번 달 생일 성도',  '함께 축하하고 축복해요',        'cake',            'secondary', 'member', '', true, 70),
   ('group_care',  '목장 돌봄·출석체크', '리더 전용 출석·돌봄 관리',      'clipboard-check', 'secondary', 'leader', '', true, 80),

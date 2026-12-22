@@ -9,9 +9,29 @@ export type YoramBulletinSplitMode = "single" | "split2" | "fold3_booklet";
 export type YoramBulletinCoverSheet = 1 | 2;
 export type YoramCardSection = "hero" | "primary" | "media" | "secondary" | "footer";
 
+export interface YoramTemplatePageAdjust {
+  /** 가로 이동 (%) : -10.0 ~ +10.0 */
+  x: number;
+  /** 세로 이동 (%) : -10.0 ~ +10.0 */
+  y: number;
+  /** 가로 크기 (%) : 85.0 ~ 115.0 */
+  scaleX: number;
+  /** 세로 크기 (%) : 85.0 ~ 115.0 */
+  scaleY: number;
+}
+
+export interface YoramTemplateOverlay {
+  enabled: boolean;
+  page1ImageUrl: string;
+  page2ImageUrl: string;
+  page1Adjust: YoramTemplatePageAdjust;
+  page2Adjust: YoramTemplatePageAdjust;
+}
+
 export interface YoramBulletinSplitConfig {
   splitMode: YoramBulletinSplitMode;
   coverSheet: YoramBulletinCoverSheet;
+  templateOverlay: YoramTemplateOverlay;
 }
 export type YoramCardVisibility = "public" | "member" | "leader";
 export type YoramPrayerTarget = "pastor_only" | "pastor_and_leader";
@@ -43,6 +63,8 @@ export interface YoramSettings {
   bulletin_split_mode: YoramBulletinSplitMode;
   /** 3면 접지 분할(책자순) 시 표지(1면)가 있는 겉지 위치 (1: 첫째 장 우측, 2: 둘째 장 우측) */
   bulletin_cover_sheet: YoramBulletinCoverSheet;
+  /** 인쇄용지 주보 기본 바탕 이미지 자동 합성 설정 (yoram_cards 'bulletin' 메타와 동기화) */
+  bulletin_template_overlay: YoramTemplateOverlay;
   bulletin_keep_weeks: number;
   bible_reading_url_template: string;
   bible_audio_url: string;
@@ -109,6 +131,21 @@ export const DEFAULT_BIBLE_AUDIO_URL = "https://www.youtube.com/@dramabible";
 
 export const BULLETIN_KEEP_WEEK_OPTIONS = [4, 5, 8, 12] as const;
 
+export const DEFAULT_TEMPLATE_PAGE_ADJUST: YoramTemplatePageAdjust = {
+  x: 0,
+  y: 0,
+  scaleX: 100,
+  scaleY: 100,
+};
+
+export const DEFAULT_TEMPLATE_OVERLAY: YoramTemplateOverlay = {
+  enabled: false,
+  page1ImageUrl: "",
+  page2ImageUrl: "",
+  page1Adjust: { ...DEFAULT_TEMPLATE_PAGE_ADJUST },
+  page2Adjust: { ...DEFAULT_TEMPLATE_PAGE_ADJUST },
+};
+
 export const DEFAULT_YORAM_SETTINGS: YoramSettings = {
   id: 1,
   enabled: true,
@@ -122,6 +159,11 @@ export const DEFAULT_YORAM_SETTINGS: YoramSettings = {
   bulletin_split_spread: false,
   bulletin_split_mode: "single",
   bulletin_cover_sheet: 1,
+  bulletin_template_overlay: {
+    ...DEFAULT_TEMPLATE_OVERLAY,
+    page1Adjust: { ...DEFAULT_TEMPLATE_PAGE_ADJUST },
+    page2Adjust: { ...DEFAULT_TEMPLATE_PAGE_ADJUST },
+  },
   bulletin_keep_weeks: 5,
   bible_reading_url_template: DEFAULT_BIBLE_READING_URL_TEMPLATE,
   bible_audio_url: DEFAULT_BIBLE_AUDIO_URL,
@@ -313,8 +355,38 @@ export function formatYoramDateTime(iso: string | null | undefined): string {
   return `${mm}.${dd} ${hh}:${mi}`;
 }
 
+function clampNumber(val: unknown, min: number, max: number, fallback: number): number {
+  const n = typeof val === "number" ? val : Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.round(Math.min(max, Math.max(min, n)) * 10) / 10;
+}
+
+export function normalizeTemplatePageAdjust(
+  raw: unknown
+): YoramTemplatePageAdjust {
+  const obj = (raw && typeof raw === "object" ? raw : {}) as Partial<YoramTemplatePageAdjust>;
+  return {
+    x: clampNumber(obj.x, -10, 10, 0),
+    y: clampNumber(obj.y, -10, 10, 0),
+    scaleX: clampNumber(obj.scaleX, 85, 115, 100),
+    scaleY: clampNumber(obj.scaleY, 85, 115, 100),
+  };
+}
+
+export function normalizeTemplateOverlay(raw: unknown): YoramTemplateOverlay {
+  const obj = (raw && typeof raw === "object" ? raw : {}) as Partial<YoramTemplateOverlay>;
+  return {
+    enabled: obj.enabled === true,
+    page1ImageUrl: typeof obj.page1ImageUrl === "string" ? obj.page1ImageUrl.trim() : "",
+    page2ImageUrl: typeof obj.page2ImageUrl === "string" ? obj.page2ImageUrl.trim() : "",
+    page1Adjust: normalizeTemplatePageAdjust(obj.page1Adjust),
+    page2Adjust: normalizeTemplatePageAdjust(obj.page2Adjust),
+  };
+}
+
 /**
- * 주보 상세 분할 설정(splitMode · coverSheet)을 yoram_cards('bulletin') 메타(link_url JSON)에서 파싱합니다.
+ * 주보 상세 분할·바탕 합성 설정(splitMode · coverSheet · templateOverlay)을
+ * yoram_cards('bulletin') 메타(link_url JSON)에서 파싱합니다.
  *  - 기존 Supabase에 별도 SQL 마이그레이션 없이 즉시 동작하며, 값이 없으면 bulletin_split_spread 로 폴백합니다.
  */
 export function parseBulletinSplitConfig(
@@ -335,7 +407,8 @@ export function parseBulletinSplitConfig(
           : "single";
       const coverSheet: YoramBulletinCoverSheet =
         parsed.coverSheet === 2 ? 2 : 1;
-      return { splitMode, coverSheet };
+      const templateOverlay = normalizeTemplateOverlay(parsed.templateOverlay);
+      return { splitMode, coverSheet, templateOverlay };
     } catch {
       // ignore invalid json and fallback
     }
@@ -343,6 +416,7 @@ export function parseBulletinSplitConfig(
   return {
     splitMode: legacySplitSpread ? "split2" : "single",
     coverSheet: 1,
+    templateOverlay: normalizeTemplateOverlay(null),
   };
 }
 
@@ -352,5 +426,6 @@ export function serializeBulletinSplitConfig(
   return JSON.stringify({
     splitMode: config.splitMode,
     coverSheet: config.coverSheet === 2 ? 2 : 1,
+    templateOverlay: normalizeTemplateOverlay(config.templateOverlay),
   });
 }

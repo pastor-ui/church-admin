@@ -1,8 +1,12 @@
 import { getSupabaseClient, type DataMode } from "@/lib/supabase/client";
-import { processBulletinFiles } from "./bulletin-upload";
+import {
+  compressTemplateImage,
+  processBulletinFiles,
+} from "./bulletin-upload";
 import {
   DEFAULT_YORAM_CARDS,
   DEFAULT_YORAM_SETTINGS,
+  normalizeTemplateOverlay,
   parseBulletinSplitConfig,
   serializeBulletinSplitConfig,
   type YoramBulletin,
@@ -213,6 +217,9 @@ export function normalizeYoramSettings(
     row.bulletin_cover_sheet === 2 || row.bulletin_cover_sheet === 1
       ? row.bulletin_cover_sheet
       : parsedFromCard.coverSheet;
+  const templateOverlay = row.bulletin_template_overlay
+    ? normalizeTemplateOverlay(row.bulletin_template_overlay)
+    : parsedFromCard.templateOverlay;
 
   return {
     id: 1,
@@ -229,6 +236,7 @@ export function normalizeYoramSettings(
     bulletin_split_spread: splitMode === "split2",
     bulletin_split_mode: splitMode,
     bulletin_cover_sheet: coverSheet,
+    bulletin_template_overlay: templateOverlay,
     bulletin_keep_weeks: keepWeeks,
     bible_reading_url_template:
       typeof row.bible_reading_url_template === "string" && row.bible_reading_url_template.trim()
@@ -352,9 +360,11 @@ export async function saveYoramSettings(
   const splitMode: YoramBulletinSplitMode = next.bulletin_split_mode;
   const coverSheet: YoramBulletinCoverSheet =
     next.bulletin_cover_sheet === 2 ? 2 : 1;
+  const templateOverlay = normalizeTemplateOverlay(next.bulletin_template_overlay);
   const bulletinMetaLinkUrl = serializeBulletinSplitConfig({
     splitMode,
     coverSheet,
+    templateOverlay,
   });
 
   // 기존 yoram_settings 컬럼만 정확히 전송 (수동 SQL 없이 무중단 호환)
@@ -396,6 +406,7 @@ export async function saveYoramSettings(
       ...dbPayload,
       bulletin_split_mode: splitMode,
       bulletin_cover_sheet: coverSheet,
+      bulletin_template_overlay: templateOverlay,
       updated_at: new Date().toISOString(),
     };
     const nextCards = state.cards.map((c) =>
@@ -765,6 +776,68 @@ export async function swapYoramBulletinPages(
     page_urls: normalizeBulletinPageUrls(data.page_urls),
     created_at: String(data.created_at ?? ""),
   };
+}
+
+/**
+ * 주보 기본 바탕 이미지(1쪽 / 2쪽) 고해상도 업로드
+ *  - 클라우드 모드: 가로 최대 2200px JPEG 압축 후 `yoram-bulletins/templates/` 경로에 업로드하고 공개 URL 반환
+ *  - 로컬 체험 모드: 브라우저 저장 공간 보호를 위해 1100px JPEG data URL 반환
+ */
+export async function uploadYoramTemplateImage(
+  dataMode: DataMode,
+  slot: 1 | 2,
+  file: File,
+  previousUrl?: string
+): Promise<string> {
+  const compressed = await compressTemplateImage(file, {
+    maxWidth: dataMode === "cloud" ? 2200 : 1100,
+    quality: dataMode === "cloud" ? 0.88 : 0.78,
+  });
+
+  if (dataMode === "local") {
+    return compressed.dataUrl;
+  }
+
+  const client = getSupabaseClient();
+  if (!client) throw new Error("Supabase 연결을 찾을 수 없습니다.");
+
+  const path = `templates/template-p${slot}-${Date.now().toString(36)}.jpg`;
+  const { error: uploadErr } = await client.storage
+    .from("yoram-bulletins")
+    .upload(path, compressed.blob, {
+      contentType: "image/jpeg",
+      upsert: true,
+    });
+  if (uploadErr) {
+    throw new Error(`바탕 이미지 업로드에 실패했습니다: ${uploadErr.message}`);
+  }
+
+  // 기존 바탕 이미지가 같은 버킷의 templates/ 아래에 있으면 정리
+  if (previousUrl) {
+    const prevPath = extractBulletinStoragePath(previousUrl);
+    if (prevPath && prevPath.startsWith("templates/")) {
+      await client.storage.from("yoram-bulletins").remove([prevPath]);
+    }
+  }
+
+  const { data: urlData } = client.storage
+    .from("yoram-bulletins")
+    .getPublicUrl(path);
+  return urlData.publicUrl;
+}
+
+/** 주보 기본 바탕 이미지 Storage 파일 정리 (삭제 버튼용) */
+export async function deleteYoramTemplateImage(
+  dataMode: DataMode,
+  imageUrl: string
+): Promise<void> {
+  if (dataMode === "local" || !imageUrl) return;
+  const client = getSupabaseClient();
+  if (!client) return;
+  const path = extractBulletinStoragePath(imageUrl);
+  if (path && path.startsWith("templates/")) {
+    await client.storage.from("yoram-bulletins").remove([path]);
+  }
 }
 
 export interface YoramNotificationsResult {

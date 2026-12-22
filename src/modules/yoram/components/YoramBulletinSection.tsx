@@ -29,6 +29,7 @@ import {
   type YoramBulletinSplitMode,
   type YoramSettings,
 } from "../types";
+import { YoramTemplateOverlayPanel } from "./YoramTemplateOverlayPanel";
 
 interface StagedFileItem {
   id: string;
@@ -477,6 +478,16 @@ export function YoramBulletinSection({
           </select>
         </div>
       </div>
+
+      {/* 인쇄용지 주보용 기본 바탕 이미지 자동 합성 + 1회 위치 정렬 도구 */}
+      <YoramTemplateOverlayPanel
+        value={settings.bulletin_template_overlay}
+        splitMode={settings.bulletin_split_mode}
+        disabled={disabled}
+        onChange={(nextOverlay) =>
+          onChangeSettings({ bulletin_template_overlay: nextOverlay })
+        }
+      />
 
       {/* 구글 드라이브 모드 */}
       {settings.bulletin_source === "google_drive" ? (

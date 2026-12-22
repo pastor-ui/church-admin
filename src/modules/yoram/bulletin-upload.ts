@@ -339,3 +339,83 @@ export async function processBulletinFiles(
 
   return results;
 }
+
+/**
+ * 인쇄용지 주보 기본 바탕 이미지 고해상도 압축 (가로 최대 2200px, JPEG 0.88)
+ *  - 글자 선명도와 인쇄 테두리를 유지하면서 Storage 전송 용량을 최적화합니다.
+ */
+export async function compressTemplateImage(
+  file: File,
+  options?: { maxWidth?: number; quality?: number }
+): Promise<ProcessedBulletinPage> {
+  if (!file.type.startsWith("image/")) {
+    throw new Error(
+      `바탕 이미지는 JPG·PNG·WebP 이미지 파일만 등록할 수 있습니다(${file.name}).`
+    );
+  }
+  const maxWidth = options?.maxWidth ?? 2200;
+  const quality = options?.quality ?? 0.88;
+  const img = await loadImageFile(file);
+  const sheet: RawSheet = {
+    source: img,
+    width: img.naturalWidth || img.width,
+    height: img.naturalHeight || img.height,
+  };
+  return cropSheetSlice(
+    sheet,
+    { sx: 0, sy: 0, sw: sheet.width, sh: sheet.height },
+    maxWidth,
+    quality
+  );
+}
+
+/**
+ * 1회 정렬 도구용 샘플 주보 PDF(또는 이미지) 로컬 미리보기 변환
+ *  - 서버에 저장하지 않고 브라우저 메모리(data URL)로만 1~2쪽을 렌더링합니다.
+ */
+export async function renderSampleBulletinPreview(
+  files: File[],
+  maxPages = 2
+): Promise<string[]> {
+  const urls: string[] = [];
+  for (const file of files) {
+    if (urls.length >= maxPages) break;
+    if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+      let pdfjs: PdfJsModule;
+      try {
+        pdfjs = await loadPdfJs();
+      } catch {
+        pdfJsPromise = null;
+        throw new Error(
+          "PDF 미리보기 엔진을 불러오지 못했습니다. 인터넷 연결을 확인하거나 주보 이미지로 불러와 주세요."
+        );
+      }
+      const buffer = await file.arrayBuffer();
+      const doc = await pdfjs.getDocument({ data: new Uint8Array(buffer) }).promise;
+      const limit = Math.min(doc.numPages, maxPages - urls.length);
+      for (let i = 1; i <= limit; i += 1) {
+        const page = await doc.getPage(i);
+        const baseViewport = page.getViewport({ scale: 1 });
+        const scale = Math.min(2.4, Math.max(1.2, 1600 / Math.max(1, baseViewport.width)));
+        const viewport = page.getViewport({ scale });
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(viewport.width);
+        canvas.height = Math.round(viewport.height);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) continue;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        urls.push(canvas.toDataURL("image/jpeg", 0.85));
+      }
+    } else if (file.type.startsWith("image/")) {
+      const page = await compressTemplateImage(file, { maxWidth: 1600, quality: 0.85 });
+      urls.push(page.dataUrl);
+    } else {
+      throw new Error(
+        `샘플 주보는 PDF 또는 이미지 파일(JPG·PNG·WebP)을 선택해 주세요(${file.name}).`
+      );
+    }
+  }
+  return urls;
+}
