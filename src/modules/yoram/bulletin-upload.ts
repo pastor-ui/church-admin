@@ -1,7 +1,16 @@
+import type {
+  YoramBulletinCoverSheet,
+  YoramBulletinSplitMode,
+} from "./types";
+
 /**
- * 주보 직접 업로드용 브라우저 자동 압축 · 2면 펼침 좌/우 분할 유틸리티
- *  - JPG / PNG / WebP 이미지 여러 장 또는 PDF 파일을 받아 웹용 JPEG 페이지 목록으로 변환합니다.
- *  - 2면 펼침 주보 분할 옵션이 켜져 있고 가로가 세로보다 넓은 경우 좌/우 2장으로 자동 분할합니다.
+ * 주보 직접 업로드용 브라우저 자동 압축 · 분할 유틸리티
+ *  - JPG / PNG / WebP 이미지 1~4장 이상 또는 PDF 파일을 받아 웹용 JPEG 페이지 목록으로 변환합니다.
+ *  - 분할 모드:
+ *    · single: 1면 원본 유지
+ *    · split2: 가로 2면 펼침 주보를 좌/우 2쪽으로 분할
+ *    · fold3_booklet: 가로 3단 접지 주보(겉지+속지)를
+ *      `표지(겉지 우) → 속지(좌·중·우) → 겉지(좌·중)` 책자 읽기 순서 6쪽으로 자동 분할
  */
 
 export interface ProcessedBulletinPage {
@@ -11,12 +20,19 @@ export interface ProcessedBulletinPage {
   height: number;
 }
 
-interface ProcessOptions {
-  splitSpread: boolean;
+export interface ProcessBulletinOptions {
+  splitMode: YoramBulletinSplitMode;
+  coverSheet?: YoramBulletinCoverSheet;
   /** 출력 최대 가로 픽셀 (클라우드: 1280px, 로컬 체험: 760px) */
   maxWidth?: number;
   /** JPEG 압축 품질 (0.1 ~ 1.0) */
   quality?: number;
+}
+
+interface RawSheet {
+  source: HTMLImageElement | HTMLCanvasElement;
+  width: number;
+  height: number;
 }
 
 function canvasToPage(
@@ -44,46 +60,81 @@ function canvasToPage(
   });
 }
 
-async function renderSourceToPages(
-  source: HTMLImageElement | HTMLCanvasElement,
-  srcWidth: number,
-  srcHeight: number,
-  options: ProcessOptions
-): Promise<ProcessedBulletinPage[]> {
-  const maxWidth = options.maxWidth ?? 1280;
-  const quality = options.quality ?? 0.82;
-  const isSpread = options.splitSpread && srcWidth > srcHeight * 1.15;
+async function cropSheetSlice(
+  sheet: RawSheet,
+  slice: { sx: number; sy: number; sw: number; sh: number },
+  maxWidth: number,
+  quality: number
+): Promise<ProcessedBulletinPage> {
+  const scale = Math.min(1, maxWidth / Math.max(1, slice.sw));
+  const dw = Math.max(1, Math.round(slice.sw * scale));
+  const dh = Math.max(1, Math.round(slice.sh * scale));
 
+  const canvas = document.createElement("canvas");
+  canvas.width = dw;
+  canvas.height = dh;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    throw new Error("브라우저 캔버스를 초기화할 수 없습니다.");
+  }
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, dw, dh);
+  ctx.drawImage(
+    sheet.source,
+    slice.sx,
+    slice.sy,
+    slice.sw,
+    slice.sh,
+    0,
+    0,
+    dw,
+    dh
+  );
+
+  return canvasToPage(canvas, quality);
+}
+
+/** 한 장을 좌·중·우 3개 패널로 분할 */
+async function splitSheetIntoThree(
+  sheet: RawSheet,
+  maxWidth: number,
+  quality: number
+): Promise<[ProcessedBulletinPage, ProcessedBulletinPage, ProcessedBulletinPage]> {
+  const w1 = Math.floor(sheet.width / 3);
+  const w2 = Math.floor((sheet.width * 2) / 3);
+  const slices = [
+    { sx: 0, sy: 0, sw: w1, sh: sheet.height },
+    { sx: w1, sy: 0, sw: w2 - w1, sh: sheet.height },
+    { sx: w2, sy: 0, sw: sheet.width - w2, sh: sheet.height },
+  ];
+  const p0 = await cropSheetSlice(sheet, slices[0], maxWidth, quality);
+  const p1 = await cropSheetSlice(sheet, slices[1], maxWidth, quality);
+  const p2 = await cropSheetSlice(sheet, slices[2], maxWidth, quality);
+  return [p0, p1, p2];
+}
+
+async function renderSheetSimple(
+  sheet: RawSheet,
+  splitMode: "single" | "split2",
+  maxWidth: number,
+  quality: number
+): Promise<ProcessedBulletinPage[]> {
+  const isSpread = splitMode === "split2" && sheet.width > sheet.height * 1.15;
   const slices = isSpread
     ? [
-        { sx: 0, sy: 0, sw: Math.floor(srcWidth / 2), sh: srcHeight },
+        { sx: 0, sy: 0, sw: Math.floor(sheet.width / 2), sh: sheet.height },
         {
-          sx: Math.floor(srcWidth / 2),
+          sx: Math.floor(sheet.width / 2),
           sy: 0,
-          sw: srcWidth - Math.floor(srcWidth / 2),
-          sh: srcHeight,
+          sw: sheet.width - Math.floor(sheet.width / 2),
+          sh: sheet.height,
         },
       ]
-    : [{ sx: 0, sy: 0, sw: srcWidth, sh: srcHeight }];
+    : [{ sx: 0, sy: 0, sw: sheet.width, sh: sheet.height }];
 
   const pages: ProcessedBulletinPage[] = [];
   for (const slice of slices) {
-    const scale = Math.min(1, maxWidth / Math.max(1, slice.sw));
-    const dw = Math.max(1, Math.round(slice.sw * scale));
-    const dh = Math.max(1, Math.round(slice.sh * scale));
-
-    const canvas = document.createElement("canvas");
-    canvas.width = dw;
-    canvas.height = dh;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) {
-      throw new Error("브라우저 캔버스를 초기화할 수 없습니다.");
-    }
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, dw, dh);
-    ctx.drawImage(source, slice.sx, slice.sy, slice.sw, slice.sh, 0, 0, dw, dh);
-
-    pages.push(await canvasToPage(canvas, quality));
+    pages.push(await cropSheetSlice(sheet, slice, maxWidth, quality));
   }
   return pages;
 }
@@ -143,10 +194,10 @@ async function loadPdfJs(): Promise<PdfJsModule> {
   return pdfJsPromise;
 }
 
-async function processPdfFile(
+async function renderPdfToSheets(
   file: File,
-  options: ProcessOptions
-): Promise<ProcessedBulletinPage[]> {
+  options: ProcessBulletinOptions
+): Promise<RawSheet[]> {
   let pdfjs: PdfJsModule;
   try {
     pdfjs = await loadPdfJs();
@@ -160,14 +211,23 @@ async function processPdfFile(
   const buffer = await file.arrayBuffer();
   const doc = await pdfjs.getDocument({ data: new Uint8Array(buffer) }).promise;
   const maxPages = Math.min(doc.numPages, 16);
-  const allPages: ProcessedBulletinPage[] = [];
+  const multiplier =
+    options.splitMode === "fold3_booklet"
+      ? 3
+      : options.splitMode === "split2"
+      ? 2
+      : 1;
+  const sheets: RawSheet[] = [];
 
   for (let i = 1; i <= maxPages; i += 1) {
     const page = await doc.getPage(i);
     const baseViewport = page.getViewport({ scale: 1 });
     const targetScale = Math.min(
-      2.2,
-      Math.max(1.2, ((options.maxWidth ?? 1280) * (options.splitSpread ? 2 : 1)) / Math.max(1, baseViewport.width))
+      2.6,
+      Math.max(
+        1.2,
+        ((options.maxWidth ?? 1280) * multiplier) / Math.max(1, baseViewport.width)
+      )
     );
     const viewport = page.getViewport({ scale: targetScale });
     const canvas = document.createElement("canvas");
@@ -179,44 +239,103 @@ async function processPdfFile(
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     await page.render({ canvasContext: ctx, viewport }).promise;
 
-    const processed = await renderSourceToPages(
-      canvas,
-      canvas.width,
-      canvas.height,
-      options
-    );
-    allPages.push(...processed);
+    sheets.push({
+      source: canvas,
+      width: canvas.width,
+      height: canvas.height,
+    });
   }
 
-  return allPages;
+  return sheets;
 }
 
 /**
- * 선택한 PDF 또는 이미지 파일 목록을 웹용 압축 주보 페이지 배열로 변환합니다.
+ * 선택한 PDF 또는 이미지 파일 목록을 설정된 분할 모드에 따라 웹용 압축 주보 페이지 배열로 변환합니다.
  */
 export async function processBulletinFiles(
   files: File[],
-  options: ProcessOptions
+  options: ProcessBulletinOptions
 ): Promise<ProcessedBulletinPage[]> {
-  const results: ProcessedBulletinPage[] = [];
+  const maxWidth = options.maxWidth ?? 1280;
+  const quality = options.quality ?? 0.82;
+  const coverSheet: YoramBulletinCoverSheet = options.coverSheet === 2 ? 2 : 1;
+
+  // 1) 모든 입력 파일(PDF 페이지 · 이미지)을 시트 목록으로 수집
+  const sheets: RawSheet[] = [];
   for (const file of files) {
     if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
-      const pdfPages = await processPdfFile(file, options);
-      results.push(...pdfPages);
+      const pdfSheets = await renderPdfToSheets(file, options);
+      sheets.push(...pdfSheets);
     } else if (file.type.startsWith("image/")) {
       const img = await loadImageFile(file);
-      const imgPages = await renderSourceToPages(
-        img,
-        img.naturalWidth || img.width,
-        img.naturalHeight || img.height,
-        options
-      );
-      results.push(...imgPages);
+      sheets.push({
+        source: img,
+        width: img.naturalWidth || img.width,
+        height: img.naturalHeight || img.height,
+      });
     } else {
       throw new Error(
         `지원하지 않는 파일 형식입니다(${file.name}). PDF 또는 JPG·PNG·WebP 이미지를 올려 주세요.`
       );
     }
   }
+
+  if (sheets.length === 0) return [];
+
+  // 2) single / split2 모드
+  if (options.splitMode !== "fold3_booklet") {
+    const results: ProcessedBulletinPage[] = [];
+    for (const sheet of sheets) {
+      const pages = await renderSheetSimple(
+        sheet,
+        options.splitMode,
+        maxWidth,
+        quality
+      );
+      results.push(...pages);
+    }
+    return results;
+  }
+
+  // 3) 3면 접지 분할 (책자순): 2장 1세트(겉지 + 속지) 기준으로 6쪽 책자 읽기 순서 정렬
+  //    표지(겉지 우) → 속지(좌 · 중 · 우) → 겉지(좌 · 중)
+  const results: ProcessedBulletinPage[] = [];
+  for (let i = 0; i < sheets.length; i += 2) {
+    const first = sheets[i];
+    const second = sheets[i + 1];
+
+    if (second) {
+      const outer = coverSheet === 1 ? first : second;
+      const inner = coverSheet === 1 ? second : first;
+      const [outerL, outerM, outerR] = await splitSheetIntoThree(
+        outer,
+        maxWidth,
+        quality
+      );
+      const [innerL, innerM, innerR] = await splitSheetIntoThree(
+        inner,
+        maxWidth,
+        quality
+      );
+      results.push(outerR, innerL, innerM, innerR, outerL, outerM);
+    } else {
+      // 1장만 단독 업로드된 경우: 가로 3단이면 3분할 (겉지 기준 표지 우측 우선)
+      if (first.width > first.height * 1.15) {
+        const [pL, pM, pR] = await splitSheetIntoThree(first, maxWidth, quality);
+        if (coverSheet === 1) results.push(pR, pL, pM);
+        else results.push(pL, pM, pR);
+      } else {
+        results.push(
+          await cropSheetSlice(
+            first,
+            { sx: 0, sy: 0, sw: first.width, sh: first.height },
+            maxWidth,
+            quality
+          )
+        );
+      }
+    }
+  }
+
   return results;
 }

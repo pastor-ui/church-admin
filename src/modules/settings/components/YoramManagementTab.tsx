@@ -40,6 +40,7 @@ import {
   loadYoramAdminBundle,
   reorderYoramCards,
   saveYoramSettings,
+  swapYoramBulletinPages,
   updateYoramCard,
   uploadYoramBulletin,
 } from "@/modules/yoram/yoram-api";
@@ -144,8 +145,18 @@ export function YoramManagementTab() {
     setSaving(true);
     setError(null);
     try {
-      const saved = await saveYoramSettings(dataMode, settings);
+      const { settings: saved, bulletinMetaLinkUrl } = await saveYoramSettings(
+        dataMode,
+        settings
+      );
       setSettings(saved);
+      setCards((prev) =>
+        prev.map((c) =>
+          c.card_key === "bulletin"
+            ? { ...c, link_url: bulletinMetaLinkUrl }
+            : c
+        )
+      );
       setSavedToast(true);
       window.setTimeout(() => setSavedToast(false), 2400);
     } catch (err) {
@@ -412,9 +423,29 @@ export function YoramManagementTab() {
         </div>
 
         <div className="space-y-2">
-          <label className="block text-xs font-semibold text-slate-700">
-            주간 공지 띠배너 문구 (1줄 권장)
-          </label>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="block text-xs font-semibold text-slate-700">
+              주간 공지 띠배너 문구 (1줄 권장)
+            </label>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span
+                className={`text-xs font-bold tabular-nums ${
+                  settings.notice_banner_text.length > 26
+                    ? "text-amber-800"
+                    : settings.notice_banner_text.length > 0
+                    ? "text-emerald-700"
+                    : "text-slate-500"
+                }`}
+              >
+                현재 {settings.notice_banner_text.length}자
+              </span>
+              {settings.notice_banner_text.length >= 27 && (
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-[11px] font-bold text-amber-900 whitespace-nowrap">
+                  자동 흐름 적용
+                </span>
+              )}
+            </div>
+          </div>
           <input
             type="text"
             disabled={disabled}
@@ -426,6 +457,17 @@ export function YoramManagementTab() {
             placeholder="예: 이번 주일 오후 2시 제직회가 본당에서 있습니다."
             className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
           />
+          <p
+            className={`text-[11.5px] leading-snug break-keep ${
+              settings.notice_banner_text.length >= 27
+                ? "text-amber-800"
+                : settings.notice_banner_text.length > 0
+                ? "text-emerald-700"
+                : "text-slate-500"
+            }`}
+          >
+            현재 {settings.notice_banner_text.length}자 · 한눈 고정 권장 22~26자 이내 (길면 요람에서 천천히 흐르며, 터치 시 전체 내용이 펼쳐집니다)
+          </p>
           {settings.notice_banner_enabled && settings.notice_banner_text.trim() && (
             <div className="rounded-xl bg-teal-700 text-white px-3.5 py-2 text-xs font-semibold flex items-center gap-2">
               <Megaphone className="w-3.5 h-3.5 shrink-0 text-amber-200" />
@@ -623,15 +665,18 @@ export function YoramManagementTab() {
               className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
             />
           </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] text-slate-400">
-              추가·수정 후 상단 또는 하단의 [설정 저장]을 눌러 반영하세요.
-            </span>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <p className="text-[11.5px] leading-relaxed text-slate-600 break-keep">
+              채널 주소(<code>@핸들</code>) 또는 재생목록 주소(<code>playlist?list=...</code>)를 등록하면 요람 앱에 최신 영상과 썸네일이 자동 업데이트됩니다. 한 채널 안의 오전설교·특강을 나누려면 각각의 재생목록 주소를 넣어 주세요.
+              <span className="block text-[11px] text-slate-400 mt-0.5">
+                추가·수정 후 상단 또는 하단의 [설정 저장]을 눌러 반영하세요.
+              </span>
+            </p>
             <button
               type="button"
               disabled={disabled || !newYtTitle.trim() || !newYtUrl.trim()}
               onClick={handleAddYoutubeChannel}
-              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold whitespace-nowrap disabled:opacity-40"
+              className="inline-flex items-center justify-center gap-1 self-end sm:self-center px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold whitespace-nowrap shrink-0 disabled:opacity-40"
             >
               <Plus className="w-3.5 h-3.5" />
               목록에 추가
@@ -657,6 +702,12 @@ export function YoramManagementTab() {
         onDeleteBulletin={async (bulletin) => {
           await deleteYoramBulletin(dataMode, bulletin);
           setBulletins((prev) => prev.filter((b) => b.id !== bulletin.id));
+        }}
+        onSwapBulletinPages={async (bulletin) => {
+          const updated = await swapYoramBulletinPages(dataMode, bulletin);
+          setBulletins((prev) =>
+            prev.map((b) => (b.id === updated.id ? updated : b))
+          );
         }}
       />
 

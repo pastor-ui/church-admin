@@ -5,7 +5,14 @@
 
 export type YoramYoutubeLayout = "auto" | "row" | "grid2";
 export type YoramBulletinSource = "google_drive" | "direct_upload";
+export type YoramBulletinSplitMode = "single" | "split2" | "fold3_booklet";
+export type YoramBulletinCoverSheet = 1 | 2;
 export type YoramCardSection = "hero" | "primary" | "media" | "secondary" | "footer";
+
+export interface YoramBulletinSplitConfig {
+  splitMode: YoramBulletinSplitMode;
+  coverSheet: YoramBulletinCoverSheet;
+}
 export type YoramCardVisibility = "public" | "member" | "leader";
 export type YoramPrayerTarget = "pastor_only" | "pastor_and_leader";
 export type YoramProfileRequestStatus = "pending" | "approved" | "rejected";
@@ -30,7 +37,12 @@ export interface YoramSettings {
   bulletin_source: YoramBulletinSource;
   bulletin_drive_folder_id: string;
   bulletin_drive_api_key: string;
+  /** 기존 DB 호환 boolean 컬럼 (splitMode === 'split2' 여부) */
   bulletin_split_spread: boolean;
+  /** 상세 분할 방식 (yoram_cards 'bulletin' 메타와 동기화 · 무중단 호환) */
+  bulletin_split_mode: YoramBulletinSplitMode;
+  /** 3면 접지 분할(책자순) 시 표지(1면)가 있는 겉지 위치 (1: 첫째 장 우측, 2: 둘째 장 우측) */
+  bulletin_cover_sheet: YoramBulletinCoverSheet;
   bulletin_keep_weeks: number;
   bible_reading_url_template: string;
   bible_audio_url: string;
@@ -108,6 +120,8 @@ export const DEFAULT_YORAM_SETTINGS: YoramSettings = {
   bulletin_drive_folder_id: "",
   bulletin_drive_api_key: "",
   bulletin_split_spread: false,
+  bulletin_split_mode: "single",
+  bulletin_cover_sheet: 1,
   bulletin_keep_weeks: 5,
   bible_reading_url_template: DEFAULT_BIBLE_READING_URL_TEMPLATE,
   bible_audio_url: DEFAULT_BIBLE_AUDIO_URL,
@@ -191,7 +205,7 @@ export const DEFAULT_YORAM_CARDS: YoramCard[] = [
     icon: "file-text",
     section: "media",
     visibility: "public",
-    link_url: "",
+    link_url: '{"splitMode":"single","coverSheet":1}',
     enabled: true,
     sort_order: 50,
   },
@@ -297,4 +311,46 @@ export function formatYoramDateTime(iso: string | null | undefined): string {
   const hh = String(d.getHours()).padStart(2, "0");
   const mi = String(d.getMinutes()).padStart(2, "0");
   return `${mm}.${dd} ${hh}:${mi}`;
+}
+
+/**
+ * 주보 상세 분할 설정(splitMode · coverSheet)을 yoram_cards('bulletin') 메타(link_url JSON)에서 파싱합니다.
+ *  - 기존 Supabase에 별도 SQL 마이그레이션 없이 즉시 동작하며, 값이 없으면 bulletin_split_spread 로 폴백합니다.
+ */
+export function parseBulletinSplitConfig(
+  bulletinCard: Pick<YoramCard, "link_url"> | null | undefined,
+  legacySplitSpread: boolean
+): YoramBulletinSplitConfig {
+  const raw = (bulletinCard?.link_url ?? "").trim();
+  if (raw.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(raw) as Partial<YoramBulletinSplitConfig>;
+      const splitMode: YoramBulletinSplitMode =
+        parsed.splitMode === "single" ||
+        parsed.splitMode === "split2" ||
+        parsed.splitMode === "fold3_booklet"
+          ? parsed.splitMode
+          : legacySplitSpread
+          ? "split2"
+          : "single";
+      const coverSheet: YoramBulletinCoverSheet =
+        parsed.coverSheet === 2 ? 2 : 1;
+      return { splitMode, coverSheet };
+    } catch {
+      // ignore invalid json and fallback
+    }
+  }
+  return {
+    splitMode: legacySplitSpread ? "split2" : "single",
+    coverSheet: 1,
+  };
+}
+
+export function serializeBulletinSplitConfig(
+  config: YoramBulletinSplitConfig
+): string {
+  return JSON.stringify({
+    splitMode: config.splitMode,
+    coverSheet: config.coverSheet === 2 ? 2 : 1,
+  });
 }

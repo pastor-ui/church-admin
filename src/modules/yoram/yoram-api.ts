@@ -3,7 +3,11 @@ import { processBulletinFiles } from "./bulletin-upload";
 import {
   DEFAULT_YORAM_CARDS,
   DEFAULT_YORAM_SETTINGS,
+  parseBulletinSplitConfig,
+  serializeBulletinSplitConfig,
   type YoramBulletin,
+  type YoramBulletinCoverSheet,
+  type YoramBulletinSplitMode,
   type YoramCard,
   type YoramPrayerRequest,
   type YoramProfileRequest,
@@ -88,12 +92,14 @@ function readLocalYoram(): LocalYoramState {
       return seed;
     }
     const parsed = JSON.parse(raw) as Partial<LocalYoramState>;
+    const cards =
+      Array.isArray(parsed.cards) && parsed.cards.length > 0
+        ? parsed.cards
+        : DEFAULT_YORAM_CARDS.map((c) => ({ ...c }));
+    const bulletinCard = cards.find((c) => c.card_key === "bulletin");
     return {
-      settings: normalizeYoramSettings(parsed.settings),
-      cards:
-        Array.isArray(parsed.cards) && parsed.cards.length > 0
-          ? parsed.cards
-          : DEFAULT_YORAM_CARDS.map((c) => ({ ...c })),
+      settings: normalizeYoramSettings(parsed.settings, bulletinCard),
+      cards,
       bulletins: Array.isArray(parsed.bulletins) ? parsed.bulletins : [],
       prayers: Array.isArray(parsed.prayers) ? parsed.prayers : [],
       profileRequests: Array.isArray(parsed.profileRequests)
@@ -148,7 +154,35 @@ function normalizeYoutubeChannels(raw: unknown): YoramYoutubeChannel[] {
     .sort((a, b) => a.sort_order - b.sort_order);
 }
 
-export function normalizeYoramSettings(raw: unknown): YoramSettings {
+/** page_urls 컬럼 정규화 (배열 · 단일 URL 문자열 · JSON 문자열 모두 호환) */
+function normalizeBulletinPageUrls(raw: unknown): string[] {
+  if (Array.isArray(raw)) {
+    return raw.filter((u: unknown): u is string => typeof u === "string" && u.trim() !== "");
+  }
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          return parsed.filter(
+            (u: unknown): u is string => typeof u === "string" && u.trim() !== ""
+          );
+        }
+      } catch {
+        // fall through
+      }
+    }
+    return [trimmed];
+  }
+  return [];
+}
+
+export function normalizeYoramSettings(
+  raw: unknown,
+  bulletinCard?: Pick<YoramCard, "link_url"> | null
+): YoramSettings {
   const row = (raw && typeof raw === "object" ? raw : {}) as Partial<YoramSettings>;
   const layout =
     row.youtube_layout === "row" ||
@@ -167,6 +201,19 @@ export function normalizeYoramSettings(raw: unknown): YoramSettings {
       ? row.bulletin_keep_weeks
       : DEFAULT_YORAM_SETTINGS.bulletin_keep_weeks;
 
+  const legacySplitSpread = row.bulletin_split_spread === true;
+  const parsedFromCard = parseBulletinSplitConfig(bulletinCard, legacySplitSpread);
+  const splitMode: YoramBulletinSplitMode =
+    row.bulletin_split_mode === "single" ||
+    row.bulletin_split_mode === "split2" ||
+    row.bulletin_split_mode === "fold3_booklet"
+      ? row.bulletin_split_mode
+      : parsedFromCard.splitMode;
+  const coverSheet: YoramBulletinCoverSheet =
+    row.bulletin_cover_sheet === 2 || row.bulletin_cover_sheet === 1
+      ? row.bulletin_cover_sheet
+      : parsedFromCard.coverSheet;
+
   return {
     id: 1,
     enabled: row.enabled !== false,
@@ -179,7 +226,9 @@ export function normalizeYoramSettings(raw: unknown): YoramSettings {
       typeof row.bulletin_drive_folder_id === "string" ? row.bulletin_drive_folder_id : "",
     bulletin_drive_api_key:
       typeof row.bulletin_drive_api_key === "string" ? row.bulletin_drive_api_key : "",
-    bulletin_split_spread: row.bulletin_split_spread === true,
+    bulletin_split_spread: splitMode === "split2",
+    bulletin_split_mode: splitMode,
+    bulletin_cover_sheet: coverSheet,
     bulletin_keep_weeks: keepWeeks,
     bible_reading_url_template:
       typeof row.bible_reading_url_template === "string" && row.bible_reading_url_template.trim()
@@ -281,16 +330,17 @@ export async function loadYoramAdminBundle(
     id: String(row.id),
     bulletin_date: String(row.bulletin_date),
     title: String(row.title ?? ""),
-    page_urls: Array.isArray(row.page_urls)
-      ? row.page_urls.filter((u: unknown): u is string => typeof u === "string")
-      : [],
+    page_urls: normalizeBulletinPageUrls(row.page_urls),
     created_at: String(row.created_at ?? ""),
   }));
 
+  const loadedCards = (cardsRes.data ?? []) as YoramCard[];
+  const bulletinCard = loadedCards.find((c) => c.card_key === "bulletin");
+
   return {
     ready: true,
-    settings: normalizeYoramSettings(settingsRes.data),
-    cards: (cardsRes.data ?? []) as YoramCard[],
+    settings: normalizeYoramSettings(settingsRes.data, bulletinCard),
+    cards: loadedCards,
     bulletins,
   };
 }
@@ -298,8 +348,17 @@ export async function loadYoramAdminBundle(
 export async function saveYoramSettings(
   dataMode: DataMode,
   next: YoramSettings
-): Promise<YoramSettings> {
-  const payload = {
+): Promise<{ settings: YoramSettings; bulletinMetaLinkUrl: string }> {
+  const splitMode: YoramBulletinSplitMode = next.bulletin_split_mode;
+  const coverSheet: YoramBulletinCoverSheet =
+    next.bulletin_cover_sheet === 2 ? 2 : 1;
+  const bulletinMetaLinkUrl = serializeBulletinSplitConfig({
+    splitMode,
+    coverSheet,
+  });
+
+  // 기존 yoram_settings 컬럼만 정확히 전송 (수동 SQL 없이 무중단 호환)
+  const dbPayload = {
     id: 1,
     enabled: next.enabled,
     notice_banner_enabled: next.notice_banner_enabled,
@@ -315,7 +374,7 @@ export async function saveYoramSettings(
     bulletin_source: next.bulletin_source,
     bulletin_drive_folder_id: next.bulletin_drive_folder_id.trim(),
     bulletin_drive_api_key: next.bulletin_drive_api_key.trim(),
-    bulletin_split_spread: next.bulletin_split_spread,
+    bulletin_split_spread: splitMode === "split2",
     bulletin_keep_weeks: next.bulletin_keep_weeks,
     bible_reading_url_template:
       next.bible_reading_url_template.trim() ||
@@ -334,11 +393,16 @@ export async function saveYoramSettings(
   if (dataMode === "local") {
     const state = readLocalYoram();
     const saved: YoramSettings = {
-      ...payload,
+      ...dbPayload,
+      bulletin_split_mode: splitMode,
+      bulletin_cover_sheet: coverSheet,
       updated_at: new Date().toISOString(),
     };
-    writeLocalYoram({ ...state, settings: saved });
-    return saved;
+    const nextCards = state.cards.map((c) =>
+      c.card_key === "bulletin" ? { ...c, link_url: bulletinMetaLinkUrl } : c
+    );
+    writeLocalYoram({ ...state, settings: saved, cards: nextCards });
+    return { settings: saved, bulletinMetaLinkUrl };
   }
 
   const client = getSupabaseClient();
@@ -346,12 +410,25 @@ export async function saveYoramSettings(
 
   const { data, error } = await client
     .from("yoram_settings")
-    .upsert(payload, { onConflict: "id" })
+    .upsert(dbPayload, { onConflict: "id" })
     .select("*")
     .single();
   if (error) throw new Error(error.message);
+
+  // 상세 분할 설정(splitMode · coverSheet)을 공개 테이블 yoram_cards('bulletin').link_url 에 무중단 병행 저장
+  const { error: cardErr } = await client
+    .from("yoram_cards")
+    .update({ link_url: bulletinMetaLinkUrl })
+    .eq("card_key", "bulletin");
+  if (cardErr) {
+    console.warn("[yoram] 주보 카드 분할 메타 저장 중 경고:", cardErr.message);
+  }
+
   emitYoramDataChanged();
-  return normalizeYoramSettings(data);
+  return {
+    settings: normalizeYoramSettings(data, { link_url: bulletinMetaLinkUrl }),
+    bulletinMetaLinkUrl,
+  };
 }
 
 export async function updateYoramCard(
@@ -498,12 +575,14 @@ export async function uploadYoramBulletin(
     bulletinDate: string;
     title: string;
     files: File[];
-    splitSpread: boolean;
+    splitMode: YoramBulletinSplitMode;
+    coverSheet: YoramBulletinCoverSheet;
     keepWeeks: number;
   }
 ): Promise<{ created: YoramBulletin; all: YoramBulletin[]; prunedCount: number }> {
   const pages = await processBulletinFiles(params.files, {
-    splitSpread: params.splitSpread,
+    splitMode: params.splitMode,
+    coverSheet: params.coverSheet,
     maxWidth: dataMode === "cloud" ? 1280 : 760,
     quality: dataMode === "cloud" ? 0.82 : 0.72,
   });
@@ -580,9 +659,7 @@ export async function uploadYoramBulletin(
     id: String(row.id),
     bulletin_date: String(row.bulletin_date),
     title: String(row.title ?? ""),
-    page_urls: Array.isArray(row.page_urls)
-      ? row.page_urls.filter((u: unknown): u is string => typeof u === "string")
-      : [],
+    page_urls: normalizeBulletinPageUrls(row.page_urls),
     created_at: String(row.created_at ?? ""),
   }));
 
@@ -646,6 +723,48 @@ export async function deleteYoramBulletin(
     .delete()
     .eq("id", bulletin.id);
   if (error) throw new Error(error.message);
+}
+
+/** 등록된 2장 주보의 1장째·2장째 순서를 바꿈 (겉지 ↔ 속지 보정) */
+export async function swapYoramBulletinPages(
+  dataMode: DataMode,
+  bulletin: YoramBulletin
+): Promise<YoramBulletin> {
+  if (bulletin.page_urls.length < 2) return bulletin;
+  const nextUrls = [
+    bulletin.page_urls[1],
+    bulletin.page_urls[0],
+    ...bulletin.page_urls.slice(2),
+  ];
+
+  if (dataMode === "local") {
+    const state = readLocalYoram();
+    const updated: YoramBulletin = { ...bulletin, page_urls: nextUrls };
+    writeLocalYoram({
+      ...state,
+      bulletins: state.bulletins.map((b) => (b.id === bulletin.id ? updated : b)),
+    });
+    return updated;
+  }
+
+  const client = getSupabaseClient();
+  if (!client) throw new Error("Supabase 연결을 찾을 수 없습니다.");
+
+  const { data, error } = await client
+    .from("yoram_bulletins")
+    .update({ page_urls: nextUrls })
+    .eq("id", bulletin.id)
+    .select("*")
+    .single();
+  if (error) throw new Error(error.message);
+
+  return {
+    id: String(data.id),
+    bulletin_date: String(data.bulletin_date),
+    title: String(data.title ?? ""),
+    page_urls: normalizeBulletinPageUrls(data.page_urls),
+    created_at: String(data.created_at ?? ""),
+  };
 }
 
 export interface YoramNotificationsResult {
