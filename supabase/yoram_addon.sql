@@ -517,7 +517,7 @@ begin
   select
     m.id,
     m.name,
-    coalesce(m.data ->> 'role', '') as position,
+    coalesce(m.data ->> 'role', '') as member_position,
     coalesce(m.cell_group_id, '') as group_id,
     coalesce(cg.data ->> 'name', '') as group_name
   into v_member
@@ -548,7 +548,7 @@ begin
     'member', jsonb_build_object(
       'id', v_member.id,
       'name', v_member.name,
-      'position', v_member.position,
+      'position', v_member.member_position,
       'group_id', v_member.group_id,
       'group_name', v_member.group_name
     )
@@ -575,7 +575,7 @@ begin
   select
     m.id,
     m.name,
-    coalesce(m.data ->> 'role', '') as position,
+    coalesce(m.data ->> 'role', '') as member_position,
     coalesce(m.cell_group_id, '') as group_id,
     coalesce(cg.data ->> 'name', '') as group_name
   into v_member
@@ -592,7 +592,7 @@ begin
     'member', jsonb_build_object(
       'id', v_member.id,
       'name', v_member.name,
-      'position', v_member.position,
+      'position', v_member.member_position,
       'group_id', v_member.group_id,
       'group_name', v_member.group_name
     )
@@ -606,7 +606,7 @@ create or replace function public.yoram_get_directory(p_token text)
 returns table (
   id text,
   name text,
-  position text,
+  "position" text,
   group_id text,
   group_name text,
   team_names text[],
@@ -620,6 +620,7 @@ language plpgsql
 security definer
 set search_path = public, extensions
 as $$
+#variable_conflict use_column
 declare
   v_member_id text;
 begin
@@ -638,14 +639,20 @@ begin
   select
     vm.id,
     vm.name,
-    coalesce(vm.data ->> 'role', '') as position,
+    coalesce(vm.data ->> 'role', '') as "position",
     coalesce(vm.cell_group_id, '') as group_id,
     coalesce(cg.data ->> 'name', '') as group_name,
     coalesce(
       (
         select array_agg(mt.data ->> 'name' order by mt.data ->> 'name')
-          from jsonb_array_elements_text(coalesce(vm.data -> 'ministryTeamIds', '[]'::jsonb)) as tid
-          join public.ministry_teams mt on mt.id = tid
+          from jsonb_array_elements_text(
+            case
+              when jsonb_typeof(vm.data -> 'ministryTeamIds') = 'array'
+                then vm.data -> 'ministryTeamIds'
+              else '[]'::jsonb
+            end
+          ) as t(tid)
+          join public.ministry_teams mt on mt.id = t.tid
          where nullif(btrim(mt.data ->> 'name'), '') is not null
       ),
       '{}'::text[]
@@ -659,9 +666,15 @@ begin
     coalesce(vm.data ->> 'household', '') as household_name,
     coalesce(
       (
-        select array_agg(distinct (fl ->> 'memberId'))
-          from jsonb_array_elements(coalesce(vm.data -> 'familyLinks', '[]'::jsonb)) as fl
-          join visible_members fm on fm.id = (fl ->> 'memberId')
+        select array_agg(distinct (f.fl ->> 'memberId'))
+          from jsonb_array_elements(
+            case
+              when jsonb_typeof(vm.data -> 'familyLinks') = 'array'
+                then vm.data -> 'familyLinks'
+              else '[]'::jsonb
+            end
+          ) as f(fl)
+          join visible_members fm on fm.id = (f.fl ->> 'memberId')
       ),
       '{}'::text[]
     ) as family_member_ids,
@@ -681,7 +694,7 @@ create or replace function public.yoram_get_birthdays(p_token text, p_month inte
 returns table (
   id text,
   name text,
-  position text,
+  "position" text,
   group_name text,
   birth_day integer
 )
@@ -689,6 +702,7 @@ language plpgsql
 security definer
 set search_path = public, extensions
 as $$
+#variable_conflict use_column
 declare
   v_member_id text;
 begin
@@ -701,7 +715,7 @@ begin
   select
     m.id,
     m.name,
-    coalesce(m.data ->> 'role', '') as position,
+    coalesce(m.data ->> 'role', '') as "position",
     coalesce(cg.data ->> 'name', '') as group_name,
     cast(substring(m.data ->> 'birthDate' from 9 for 2) as integer) as birth_day
   from public.members m
@@ -711,7 +725,7 @@ begin
     and coalesce(m.data ->> 'birthCalendar', '양력') <> '음력'
     and coalesce(m.data ->> 'birthDate', '') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
     and cast(substring(m.data ->> 'birthDate' from 6 for 2) as integer) = p_month
-  order by birth_day asc, m.name asc;
+  order by cast(substring(m.data ->> 'birthDate' from 9 for 2) as integer) asc, m.name asc;
 end;
 $$;
 
@@ -725,6 +739,7 @@ language plpgsql
 security definer
 set search_path = public, extensions
 as $$
+#variable_conflict use_column
 declare
   v_member_id text;
 begin
@@ -763,17 +778,17 @@ begin
   end if;
 
   v_keys := array(
-    select distinct btrim(k)
-      from unnest(coalesce(p_chapter_keys, '{}'::text[])) as k
-     where btrim(k) <> '' and length(btrim(k)) <= 20
+    select distinct btrim(u.k)
+      from unnest(coalesce(p_chapter_keys, '{}'::text[])) as u(k)
+     where btrim(u.k) <> '' and length(btrim(u.k)) <= 20
      limit 200
   );
 
   if cardinality(v_keys) > 0 then
     if coalesce(p_checked, true) then
       insert into public.yoram_bible_progress (member_id, chapter_key, checked_at)
-      select v_member_id, k, now()
-        from unnest(v_keys) as k
+      select v_member_id, u.k, now()
+        from unnest(v_keys) as u(k)
       on conflict (member_id, chapter_key) do nothing;
     else
       delete from public.yoram_bible_progress
@@ -782,7 +797,7 @@ begin
     end if;
   end if;
 
-  select count(*) into v_total
+  select count(*)::integer into v_total
     from public.yoram_bible_progress
    where member_id = v_member_id;
 
