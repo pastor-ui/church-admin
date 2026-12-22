@@ -10,6 +10,7 @@ import {
   type ExternalFamilyRelation,
 } from "../types";
 import { ageFromBirthYear } from "../age";
+import { useCloseOnBack } from "@/lib/use-close-on-back";
 
 export interface ParentOption {
   value: string;
@@ -76,6 +77,7 @@ export function ExternalFamilyDialog({
   onClose,
   preset,
 }: ExternalFamilyDialogProps) {
+  useCloseOnBack(open, onClose);
   const [name, setName] = useState("");
   const [relation, setRelation] = useState<ExternalFamilyRelation>("손자");
   const [faith, setFaith] = useState<ExternalFaithStatus>("미등록");

@@ -54,6 +54,11 @@ import {
   useChurchStore,
 } from "@/lib/mock-store";
 import { resizeMemberPhotoToDataUrl } from "@/lib/image-utils";
+import {
+  getHistoryBaseState,
+  isPopHandledByOverlay,
+  queueHistoryBack,
+} from "@/lib/use-close-on-back";
 import { MemberAvatar } from "./MemberAvatar";
 import { MemberPhotoLightbox } from "./MemberPhotoLightbox";
 import { MemberCardPrintModal } from "./MemberCardPrintModal";
@@ -175,11 +180,12 @@ export function MemberDetailDrawer({
   //  - 열 때 1단계, 가계도·가족 카드로 다른 성도로 이동할 때마다 1단계씩 쌓음
   //  - 뒤로가기: 직전 성도 + 당시 보던 탭 복원, 첫 단계에서 뒤로가기 → 모달만 닫힘
   //  - ×·배경 클릭으로 닫으면 쌓인 단계만큼 되돌려 이후 페이지 이동이 꼬이지 않게 정리
+  //  - 위에 뜬 수정·사진·인쇄 창이 뒤로 가기로 닫힌 경우에는 이 패널은 그대로 둠
   const memberId = member?.id ?? null;
   const drawerTabRef = useRef<DrawerTab>(drawerTab);
   drawerTabRef.current = drawerTab;
   const pendingTabRef = useRef<DrawerTab | null>(null);
-  const navRef = useRef({ depth: 0, restoring: false, closing: false });
+  const navRef = useRef({ depth: 0, restoring: false });
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const onSelectRef = useRef(onSelectMember);
@@ -195,8 +201,7 @@ export function MemberDetailDrawer({
       mode: "push" | "replace",
       entry: DrawerHistoryEntry
     ) => {
-      const base = (window.history.state ?? {}) as Record<string, unknown>;
-      const next = { ...base, [DRAWER_HISTORY_KEY]: entry };
+      const next = { ...getHistoryBaseState(), [DRAWER_HISTORY_KEY]: entry };
       if (mode === "push") window.history.pushState(next, "", window.location.href);
       else window.history.replaceState(next, "", window.location.href);
     };
@@ -206,8 +211,7 @@ export function MemberDetailDrawer({
       if (nav.depth > 0) {
         const steps = nav.depth;
         nav.depth = 0;
-        nav.closing = true;
-        window.history.go(-steps);
+        queueHistoryBack(steps);
       }
       setPrevMemberId(null);
       return;
@@ -238,10 +242,7 @@ export function MemberDetailDrawer({
   useEffect(() => {
     const nav = navRef.current;
     const onPop = (e: PopStateEvent) => {
-      if (nav.closing) {
-        nav.closing = false;
-        return;
-      }
+      if (isPopHandledByOverlay(e)) return;
       const entry = readDrawerEntry(e.state);
       if (!memberIdRef.current) {
         // 닫힌 상태에서 앞으로 가기 등으로 목회노트 단계에 도착 → 그 성도 다시 열기

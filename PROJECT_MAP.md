@@ -59,6 +59,7 @@ church-admin/
 | `src/components/ChurchLogo.tsx` | 기본 로고 「모퉁잇돌」 (`public/icon.svg` · PNG 아이콘과 같은 도형) |
 | `src/components/AppShell.tsx` | PC 사이드바 · 모바일 메뉴 · 화면 틀 |
 | `src/components/ProgramInfoModal.tsx` | `프로그램 정보` 버튼과 창 (반석위 이름 · 제작자 · 저장소 · 사용 원칙 · 인사 안내) |
+| `src/lib/use-close-on-back.ts` | 뒤로 가기로 맨 위 창만 닫기 (`useCloseOnBack`) |
 | `src/lib/auto-backup.ts` | 기기 안 자동 시점 백업 |
 | `src/modules/auth/AuthProvider.tsx` | 로그인 · 가입 · 권한 · 미리보기 |
 | `src/modules/auth/components/LoginScreen.tsx` | 로그인 · 사용 신청 · 승인 대기 화면 (카드 아래 프로그램 이름 한 줄) |

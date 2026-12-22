@@ -48,6 +48,7 @@ import {
 } from "../roles";
 import { resizeMemberPhotoToDataUrl } from "@/lib/image-utils";
 import { matchKoreanSearch } from "@/lib/korean-search";
+import { useCloseOnBack } from "@/lib/use-close-on-back";
 import { MemberAvatar } from "./MemberAvatar";
 import { PhoneInput } from "@/components/PhoneInput";
 import type { ExternalFamilyMember } from "../types";
@@ -89,6 +90,7 @@ export function MemberFormModal({
   onDelete,
   onSyncFamilyAddress,
 }: MemberFormModalProps) {
+  useCloseOnBack(isOpen, onClose);
   const tx = useLabelText();
   const { settings } = useChurchStore();
   const newcomerTeamName = cellGroups.find((g) => isNewcomerTeamGroup(g))?.name;

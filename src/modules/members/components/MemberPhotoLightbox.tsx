@@ -2,6 +2,7 @@
 
 import React, { useEffect } from "react";
 import { X } from "lucide-react";
+import { useCloseOnBack } from "@/lib/use-close-on-back";
 import type { Member } from "../types";
 
 interface MemberPhotoLightboxProps {
@@ -15,6 +16,7 @@ export function MemberPhotoLightbox({
   groupLabel,
   onClose,
 }: MemberPhotoLightboxProps) {
+  useCloseOnBack(Boolean(member?.photoDataUrl), onClose);
   useEffect(() => {
     if (!member) return;
     const handleKeyDown = (e: KeyboardEvent) => {

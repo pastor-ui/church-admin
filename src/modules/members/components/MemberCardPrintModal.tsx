@@ -12,6 +12,7 @@ import {
   getTodayISO,
   useChurchStore,
 } from "@/lib/mock-store";
+import { useCloseOnBack } from "@/lib/use-close-on-back";
 import { isNewcomerTeamGroup } from "@/modules/groups";
 import { getMemberStatusLabel, type Member } from "../types";
 import { getRegistryName } from "@/modules/settings/types";
@@ -29,6 +30,7 @@ export function MemberCardPrintModal({
   member,
   onClose,
 }: MemberCardPrintModalProps) {
+  useCloseOnBack(isOpen && member !== null, onClose);
   const tx = useLabelText();
   const { secondaryOn, separate } = useServiceOptions();
   const {
