@@ -197,7 +197,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [booted, setBooted] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [profileLoaded, setProfileLoaded] = useState(false);
+  /** 프로필 조회가 끝난 사용자 id — 지금 로그인한 사용자와 같을 때만 권한을 판단 */
+  const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
+  /** 마지막 프로필 조회가 오류(네트워크 등)로 실패했는지 — 실제 승인 대기와 구분 */
+  const [profileLoadFailed, setProfileLoadFailed] = useState(false);
   const [preview, setPreviewState] = useState<PreviewState | null>(null);
   const [multiRoleReady, setMultiRoleReady] = useState(true);
   const [pendingCount, setPendingCount] = useState(0);
@@ -234,13 +237,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   //  4-2.35: 겸직 컬럼이 없다는 것을 한 번 확인하면 이후에는 바로 기존 컬럼으로 1회만 조회,
   //  같은 요청이 겹치면 진행 중인 조회를 재사용, 내용이 같으면 프로필 객체를 바꾸지 않음
   const userId = session?.user.id ?? null;
+  const userIdRef = useRef(userId);
+  userIdRef.current = userId;
   const legacyColumnsRef = useRef(false);
   const inflightRef = useRef<{ userId: string; promise: Promise<void> } | null>(null);
   const lastProfileLoadRef = useRef(0);
   const loadProfile = useCallback(async () => {
     if (!supabase || !userId) {
       setProfile(null);
-      setProfileLoaded(true);
+      setLoadedUserId(null);
       return;
     }
     if (inflightRef.current?.userId === userId) return inflightRef.current.promise;
@@ -257,6 +262,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } else if (!error && !legacyColumnsRef.current) {
         setMultiRoleReady(true);
       }
+      // 조회하는 동안 로그아웃하거나 다른 계정으로 바뀌었으면 이전 계정의 결과는 버림
+      if (userIdRef.current !== userId) return;
       if (error || !data) {
         setProfile(null);
       } else {
@@ -266,7 +273,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         );
       }
       lastProfileLoadRef.current = Date.now();
-      setProfileLoaded(true);
+      setProfileLoadFailed(Boolean(error));
+      setLoadedUserId(userId);
     };
     const promise = run().finally(() => {
       if (inflightRef.current?.promise === promise) inflightRef.current = null;
@@ -277,7 +285,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (mode !== "cloud") return;
-    setProfileLoaded(false);
     void loadProfile();
   }, [mode, loadProfile]);
 
@@ -318,17 +325,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     ? "ready"
     : !session
     ? "signedOut"
-    : !profileLoaded
+    : loadedUserId !== session.user.id
     ? "loading"
     : !profile || profile.role === "pending"
     ? "pending"
     : "ready";
 
   // 로그아웃·세션 만료·승인 대기 상태에서는 교회 데이터 캐시(IndexedDB)를 즉시 삭제
+  //  (프로필 조회가 오류로 실패한 경우는 승인 대기가 확인된 것이 아니므로 지우지 않음)
   useEffect(() => {
     if (mode !== "cloud") return;
-    if (status === "signedOut" || status === "pending") void clearAllSnapshots();
-  }, [mode, status]);
+    if (status === "signedOut" || (status === "pending" && !profileLoadFailed)) {
+      void clearAllSnapshots();
+    }
+  }, [mode, status, profileLoadFailed]);
 
   const user: AuthUser | null = useMemo(() => {
     if (mode === "local") return LOCAL_USER;
