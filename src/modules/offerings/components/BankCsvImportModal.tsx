@@ -20,6 +20,7 @@ import {
   inferOfferingInputMode,
   pickSeasonalForDate,
 } from "@/modules/settings/account-structure";
+import { decodeCsvBuffer, parseCsv, parseCsvDate } from "@/modules/members/member-csv";
 
 interface ParsedCsvRow {
   rowId: string;
@@ -118,10 +119,10 @@ export function BankCsvImportModal({
 
   const parseCsvText = (csvText: string) => {
     setErrorMsg(null);
-    const lines = csvText
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
+    // 따옴표 안의 쉼표("550,000")가 칸을 나누지 않도록 공용 CSV 분리 사용
+    const lines = parseCsv(csvText)
+      .map((cols) => cols.map((c) => c.trim()))
+      .filter((cols) => cols.some(Boolean));
 
     if (lines.length === 0) {
       setErrorMsg("읽을 수 있는 CSV 데이터가 없습니다.");
@@ -130,7 +131,8 @@ export function BankCsvImportModal({
 
     const parsed: ParsedCsvRow[] = [];
 
-    lines.forEach((line, idx) => {
+    lines.forEach((cols, idx) => {
+      const line = cols.join(",");
       // Skip header line
       if (
         idx === 0 &&
@@ -142,12 +144,11 @@ export function BankCsvImportModal({
         return;
       }
 
-      const cols = line.split(",").map((c) => c.replace(/^"|"$/g, "").trim());
       if (cols.length < 3) return;
 
-      const rawDate = cols[0].replaceAll(".", "-").replaceAll("/", "-");
-      const dateMatch = rawDate.match(/\d{4}-\d{1,2}-\d{1,2}/);
-      const date = dateMatch ? dateMatch[0] : getTodayISO();
+      // 시각이 붙은 거래일시(2026.12.13 09:10)도 날짜만 읽기
+      const rawDate = cols[0].match(/\d{4}[-./]\d{1,2}[-./]\d{1,2}|^\d{8}/)?.[0] ?? "";
+      const date = parseCsvDate(rawDate) ?? getTodayISO();
       const desc = cols[1] || "";
       const amount = Number(cols[2].replace(/[^0-9]/g, "")) || 0;
       if (amount <= 0) return;
@@ -252,9 +253,9 @@ export function BankCsvImportModal({
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      parseCsvText(String(reader.result));
+      parseCsvText(decodeCsvBuffer(reader.result as ArrayBuffer));
     };
-    reader.readAsText(file, "utf-8");
+    reader.readAsArrayBuffer(file);
     e.target.value = "";
   };
 
