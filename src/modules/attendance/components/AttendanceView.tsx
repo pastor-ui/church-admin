@@ -18,6 +18,7 @@ import {
   X,
   ArrowUpDown,
   Plane,
+  UserPlus,
 } from "lucide-react";
 import {
   useChurchStore,
@@ -111,12 +112,45 @@ function AbsenteeTag() {
   );
 }
 
-/** 출석 인원 옆 `방문 N명 포함` — 휴대폰에서는 숫자가 밀리지 않게 다음 줄로 */
-function VisitorIncludedNote({ count }: { count: number }) {
+/** 출석 인원 아래 한 줄 — 좁은 화면에서는 쉼표 뒤에서 줄이 바뀜 */
+function AttendanceBasisText({ active, visitors }: { active: number; visitors: number }) {
   return (
-    <span className="max-sm:block">
-      <span className="max-sm:hidden"> · </span>방문 {count}명 포함
-    </span>
+    <>
+      <span className="whitespace-nowrap">
+        활동성도 {active}명{visitors > 0 && ","}
+      </span>{" "}
+      {visitors > 0 && <span className="whitespace-nowrap">방문자 {visitors}명</span>}
+    </>
+  );
+}
+
+/** 출석 완료 옆 단추 — 방문자 칸을 열고 닫음. 고칠 수 없을 때는 적힌 방문자가 있어야 `방문자 보기`로 나옴 */
+function VisitorToggleButton({
+  open,
+  count,
+  editable,
+  onToggle,
+}: {
+  open: boolean;
+  count: number;
+  editable: boolean;
+  onToggle: () => void;
+}) {
+  if (!editable && count === 0) return null;
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      className={`${UI_TOOLBAR_BTN} border ${
+        open
+          ? "bg-indigo-50 text-indigo-900 border-indigo-400 ring-1 ring-indigo-400/25"
+          : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+      }`}
+    >
+      <UserPlus className={`${UI_TOOLBAR_ICON} text-indigo-600`} />
+      {editable ? "방문자 추가" : "방문자 보기"}
+    </button>
   );
 }
 
@@ -354,6 +388,14 @@ export function AttendanceView() {
     /** count 가운데 방문자 */
     visitors: number;
   } | null>(null);
+
+  /** 방문자 칸은 접어 두고 `방문자 추가`를 눌렀을 때만 엶. 탭·날짜를 바꾸거나 출석 완료를 누르면 다시 접음 */
+  const [visitorPanelOpen, setVisitorPanelOpen] = useState(false);
+  useEffect(() => {
+    setVisitorPanelOpen(false);
+  }, [activeTab, morningDate, afternoonDate, morningLocked, afternoonLocked]);
+  const morningVisitorEditable = access.isAdmin && !morningLocked;
+  const afternoonVisitorEditable = access.isAdmin && !afternoonLocked;
 
   const renderDoneButton = (service: AttendanceService) => {
     if (!access.isAdmin) return null;
@@ -1407,8 +1449,16 @@ export function AttendanceView() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between lg:justify-end gap-3">
-              {renderDoneButton("morning")}
-              <div className="flex flex-1 lg:flex-none items-center gap-4 bg-teal-50/70 border border-teal-200/80 rounded-2xl px-4 py-2.5 shrink-0 justify-between lg:justify-end">
+              <div className="flex items-center gap-2 empty:hidden">
+                <VisitorToggleButton
+                  open={visitorPanelOpen}
+                  count={morningVisitorCount}
+                  editable={morningVisitorEditable}
+                  onToggle={() => setVisitorPanelOpen((cur) => !cur)}
+                />
+                {renderDoneButton("morning")}
+              </div>
+              <div className="flex flex-1 lg:flex-none items-center gap-2 sm:gap-4 bg-teal-50/70 border border-teal-200/80 rounded-2xl px-3 sm:px-4 py-2.5 sm:shrink-0 justify-between lg:justify-end">
                 <div>
                   <p className="text-[13px] font-semibold text-teal-700 whitespace-nowrap">
                     <AttendanceStateText
@@ -1417,11 +1467,11 @@ export function AttendanceView() {
                       after="주일 오전 출석 완료"
                     />
                   </p>
-                  <p className="text-xs text-slate-500 mt-0.5 tabular-nums whitespace-nowrap">
-                    활동 성도 {activeTotalCount}명 기준
-                    {morningVisitorCount > 0 && (
-                      <VisitorIncludedNote count={morningVisitorCount} />
-                    )}
+                  <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                    <AttendanceBasisText
+                      active={activeTotalCount}
+                      visitors={morningVisitorCount}
+                    />
                   </p>
                 </div>
                 <div className="text-right whitespace-nowrap">
@@ -1436,13 +1486,16 @@ export function AttendanceView() {
             </div>
           </div>
 
-          <VisitorSection
-            key={morningDate}
-            date={morningDate}
-            service="morning"
-            serviceLabel={`${formatShortDate(morningDate)} 주일 오전예배`}
-            editable={access.isAdmin && !morningLocked}
-          />
+          {visitorPanelOpen && (
+            <VisitorSection
+              key={morningDate}
+              date={morningDate}
+              service="morning"
+              serviceLabel={`${formatShortDate(morningDate)} 주일 오전예배`}
+              editable={morningVisitorEditable}
+              onClose={() => setVisitorPanelOpen(false)}
+            />
+          )}
 
           {/* 목장별 출석 카드 (2열 그리드: 새가족팀 · 목회자 / 1목장 · 2목장 / … / 미배정) */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
@@ -1934,8 +1987,18 @@ export function AttendanceView() {
 
                   {/* Soft Pastel Counter Box */}
                   <div className="flex flex-wrap items-center justify-between lg:justify-end gap-3">
-                    {renderDoneButton(lockService)}
-                    <div className="flex flex-1 lg:flex-none items-center gap-4 bg-sky-50/70 border border-sky-200/90 rounded-2xl px-4 py-2.5 shrink-0 justify-between lg:justify-end">
+                    <div className="flex items-center gap-2 empty:hidden">
+                      {track !== "program" && !afternoonOff && (
+                        <VisitorToggleButton
+                          open={visitorPanelOpen}
+                          count={afternoonVisitorCount}
+                          editable={afternoonVisitorEditable}
+                          onToggle={() => setVisitorPanelOpen((cur) => !cur)}
+                        />
+                      )}
+                      {renderDoneButton(lockService)}
+                    </div>
+                    <div className="flex flex-1 lg:flex-none items-center gap-2 sm:gap-4 bg-sky-50/70 border border-sky-200/90 rounded-2xl px-3 sm:px-4 py-2.5 sm:shrink-0 justify-between lg:justify-end">
                       <div>
                         <p className="text-[13px] font-semibold text-sky-800 whitespace-nowrap">
                           <AttendanceStateText
@@ -1944,10 +2007,14 @@ export function AttendanceView() {
                             after={`${afternoonTitle} 완료`}
                           />
                         </p>
-                        <p className="text-xs text-slate-500 mt-0.5 tabular-nums whitespace-nowrap">
-                          {formatDotDate(afternoonDate)} 기준
-                          {!afternoonOff && afternoonVisitorCount > 0 && (
-                            <VisitorIncludedNote count={afternoonVisitorCount} />
+                        <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                          {track === "program" || afternoonOff ? (
+                            `${formatDotDate(afternoonDate)} 기준`
+                          ) : (
+                            <AttendanceBasisText
+                              active={activeTotalCount}
+                              visitors={afternoonVisitorCount}
+                            />
                           )}
                         </p>
                       </div>
@@ -2084,13 +2151,14 @@ export function AttendanceView() {
                 />
               ) : (
               <>
-              {track !== "program" && (
+              {track !== "program" && visitorPanelOpen && (
                 <VisitorSection
                   key={afternoonDate}
                   date={afternoonDate}
                   service="afternoon"
                   serviceLabel={`${formatShortDate(afternoonDate)} ${tx("오후예배")}`}
-                  editable={access.isAdmin && !afternoonLocked}
+                  editable={afternoonVisitorEditable}
+                  onClose={() => setVisitorPanelOpen(false)}
                 />
               )}
 

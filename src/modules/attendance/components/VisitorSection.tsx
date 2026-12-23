@@ -24,12 +24,14 @@ export function VisitorSection({
   service,
   serviceLabel,
   editable,
+  onClose,
 }: {
   date: string;
   service: VisitorService;
   /** 화면 낭독용 예배 이름 */
   serviceLabel: string;
   editable: boolean;
+  onClose: () => void;
 }) {
   const {
     members,
@@ -88,10 +90,18 @@ export function VisitorSection({
   return (
     <section
       aria-label={`${serviceLabel} 방문자`}
-      className="bg-white rounded-2xl border border-slate-300 shadow-sm p-4 sm:px-5 space-y-3"
+      className="relative bg-white rounded-2xl border border-slate-300 shadow-sm p-4 sm:px-5 space-y-3"
     >
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="min-w-0">
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="방문자 칸 닫기"
+        className="absolute right-2.5 top-2.5 lg:top-4 w-[44px] h-[44px] rounded-xl inline-flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+      >
+        <X className="w-5 h-5" />
+      </button>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:pr-10">
+        <div className="min-w-0 max-lg:pr-10">
           <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
             방문자
             <span
@@ -103,7 +113,7 @@ export function VisitorSection({
             </span>
           </h2>
           <p className="text-[13px] text-slate-500 mt-0.5 break-keep">
-            교적에는 등록되지 않고 출석 인원에만 더해집니다
+            교적에는 넣지 않고 출석 인원에만 더합니다
           </p>
         </div>
 
@@ -122,6 +132,10 @@ export function VisitorSection({
                 onChange={(e) => {
                   setText(e.target.value);
                   setNotice(null);
+                }}
+                // 추가를 누르지 않고 칸을 닫거나 출석 완료를 눌러도 적은 이름이 남게 저장 (다른 창으로 옮겨 간 것은 제외)
+                onBlur={() => {
+                  if (document.hasFocus()) submitNames();
                 }}
                 placeholder="이름 (여러 명은 쉼표로)"
                 aria-label="방문자 이름"
