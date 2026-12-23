@@ -5,6 +5,7 @@ import { formatShortDate } from "@/lib/mock-store";
 import { tallyMember } from "@/modules/attendance/attendance-days";
 import { useLabelText } from "@/modules/settings/use-church-labels";
 import {
+  hasSundayVisitors,
   sumSundayDays,
   type SundayBlock,
   type SundayRow,
@@ -193,6 +194,19 @@ export const SundayPrintSheet = memo(function SundayPrintSheet({
                       </tr>
                     );
                   })}
+                  {wholeChurch && hasSundayVisitors(days, service) && (
+                    <tr>
+                      <td colSpan={3} className="l" style={{ fontWeight: 700 }}>
+                        방문자
+                      </td>
+                      {days.map((d) => (
+                        <td key={d.date} style={dayStyle}>
+                          {pair(d.visitors.morning || "-", d.visitors.afternoon || "-")}
+                        </td>
+                      ))}
+                      <td colSpan={withYear ? 4 : 2}>출석률 미포함</td>
+                    </tr>
+                  )}
                   <tr className="sum">
                     <td colSpan={3} className="l">
                       총 출석 인원

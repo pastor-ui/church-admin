@@ -26,6 +26,7 @@ import {
 } from "@/lib/mock-store";
 import { DateBadgePicker } from "@/components/DateBadgePicker";
 import { fixJosa } from "@/modules/settings/church-labels";
+import { countVisitors, describeVisitors, visitorsOn } from "@/modules/attendance/visitors";
 import { getSafeCellGroupStyle, isNewcomerTeamGroup } from "@/modules/groups";
 import { useLabelText, useServiceOptions } from "@/modules/settings/use-church-labels";
 
@@ -74,6 +75,7 @@ export const WeeklyAttendanceReportSheet = forwardRef<
     visitations,
     sundayMorningAttendance,
     afternoonSessions,
+    attendanceVisitors,
     settings,
   } = useChurchStore();
 
@@ -104,15 +106,19 @@ export const WeeklyAttendanceReportSheet = forwardRef<
     const presentSet = new Set(
       (currentRec?.memberIds ?? []).filter((id) => eligibleIds.has(id))
     );
-    const prevCount = (prevRec?.memberIds ?? []).filter((id) =>
-      eligibleIds.has(id)
-    ).length;
+    // 출석 인원 = 성도 + 방문자, 출석률은 성도만으로 계산
+    const prevCount = prevRec
+      ? prevRec.memberIds.filter((id) => eligibleIds.has(id)).length +
+        countVisitors(attendanceVisitors, prevRec.date, "morning")
+      : 0;
+    const visitors = visitorsOn(attendanceVisitors, sundayDate, "morning");
+    const visitorCount = countVisitors(attendanceVisitors, sundayDate, "morning");
 
-    const morningCount = presentSet.size;
+    const morningCount = presentSet.size + visitorCount;
     const morningDiff = morningCount - prevCount;
     const morningRate =
       activeMembers.length > 0
-        ? Math.round((morningCount / activeMembers.length) * 100)
+        ? Math.round((presentSet.size / activeMembers.length) * 100)
         : 0;
 
     const afternoonSummary = getAfternoonDateSummary(
@@ -120,7 +126,8 @@ export const WeeklyAttendanceReportSheet = forwardRef<
       afternoonSessions,
       programs,
       eligibleIds,
-      tx
+      tx,
+      countVisitors(attendanceVisitors, sundayDate, "afternoon")
     );
 
     const activeNewcomers = members.filter(
@@ -187,6 +194,11 @@ export const WeeklyAttendanceReportSheet = forwardRef<
       morningCount,
       morningDiff,
       morningRate,
+      visitorCount,
+      visitorText: describeVisitors(visitors),
+      afternoonVisitorText: describeVisitors(
+        visitorsOn(attendanceVisitors, sundayDate, "afternoon")
+      ),
       afternoonSummary,
       activeNewcomers,
       presentNewcomers,
@@ -202,6 +214,7 @@ export const WeeklyAttendanceReportSheet = forwardRef<
     visitations,
     sundayMorningAttendance,
     afternoonSessions,
+    attendanceVisitors,
     sundayDate,
     weekRange.startISO,
     weekRange.endISO,
@@ -218,7 +231,22 @@ export const WeeklyAttendanceReportSheet = forwardRef<
     : `${data.afternoonSummary.count}명`;
   const afternoonNote = afternoonOff
     ? data.afternoonSummary.label
-    : data.afternoonSummary.shortLabel;
+    : `${
+        data.afternoonSummary.visitorCount > 0
+          ? `방문 ${data.afternoonSummary.visitorCount}명 포함 · `
+          : ""
+      }${data.afternoonSummary.shortLabel}`;
+  /** 방문자 줄: 오전 명단 + (있으면) 오후 명단 */
+  const showVisitors =
+    data.visitorCount > 0 || (secondaryOn && data.afternoonSummary.visitorCount > 0);
+  const visitorLine = [
+    `오전 ${data.visitorCount}명${data.visitorText ? ` (${data.visitorText})` : ""}`,
+    ...(secondaryOn && data.afternoonSummary.visitorCount > 0
+      ? [
+          `${tx("오후")} ${data.afternoonSummary.visitorCount}명 (${data.afternoonVisitorText})`,
+        ]
+      : []),
+  ].join(" · ");
 
   const handleExportCsv = () => {
     const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
@@ -266,6 +294,11 @@ export const WeeklyAttendanceReportSheet = forwardRef<
         ]
           .map(esc)
           .join(",")
+      );
+    }
+    if (showVisitors) {
+      lines.push(
+        ["방문자", "-", "-", data.visitorCount, "-", "-", visitorLine, "-"].map(esc).join(",")
       );
     }
 
@@ -376,7 +409,8 @@ export const WeeklyAttendanceReportSheet = forwardRef<
               </span>
             </p>
             <p className="text-xs text-slate-500 tabular-nums">
-              활동 재적 {data.activeCount}명 · 전주 대비{" "}
+              {data.visitorCount > 0 && `방문 ${data.visitorCount}명 포함 · `}활동 재적{" "}
+              {data.activeCount}명 · 전주 대비{" "}
               <strong
                 className={
                   data.morningDiff > 0
@@ -603,6 +637,12 @@ export const WeeklyAttendanceReportSheet = forwardRef<
               </tbody>
             </table>
           </div>
+          {showVisitors && (
+            <p className="px-4 py-3 border-t border-slate-300 bg-indigo-50/50 text-xs leading-relaxed text-slate-800 break-keep tabular-nums">
+              <strong className="text-indigo-800">방문자:</strong> {visitorLine}
+              <span className="text-slate-500"> · 출석 인원에는 포함, 출석률에는 미포함</span>
+            </p>
+          )}
         </section>
 
         {/* 3. 하단 2열 돌봄 요약 카드 */}
@@ -787,7 +827,8 @@ export const WeeklyAttendanceReportSheet = forwardRef<
               {data.morningCount}명 ({data.morningRate}%)
             </p>
             <p className="text-[10px] text-slate-600 tabular-nums">
-              재적 {data.activeCount}명 · 전주 대비{" "}
+              {data.visitorCount > 0 && `방문 ${data.visitorCount}명 포함 · `}재적{" "}
+              {data.activeCount}명 · 전주 대비{" "}
               {data.morningDiff > 0
                 ? `+${data.morningDiff}`
                 : data.morningDiff === 0
@@ -897,6 +938,16 @@ export const WeeklyAttendanceReportSheet = forwardRef<
                   </td>
                 </tr>
               ))}
+              {showVisitors && (
+                <tr>
+                  <td className="border border-slate-300 py-1 px-2 font-bold whitespace-nowrap">
+                    방문자
+                  </td>
+                  <td colSpan={6} className="border border-slate-300 py-1 px-2 text-[10px] leading-snug tabular-nums">
+                    {visitorLine} · 출석 인원에는 포함, 출석률에는 미포함
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

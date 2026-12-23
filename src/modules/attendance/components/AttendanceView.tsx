@@ -70,9 +70,11 @@ import {
   type AttendanceService,
 } from "../types";
 import { projectTrackSessions, trackLockService, type AttendanceTrack } from "../session-tracks";
+import { countVisitors } from "../visitors";
 import { AfternoonOffCard } from "./AfternoonOffCard";
 import { AttendanceDoneButton, AttendanceStateText } from "./AttendanceDoneButton";
 import { LeaderReportsPanel } from "./LeaderReportsPanel";
+import { VisitorSection } from "./VisitorSection";
 import { useLabelText, useServiceOptions } from "@/modules/settings/use-church-labels";
 
 type AttendanceTab = "morning" | "afternoon" | "program";
@@ -105,6 +107,15 @@ function AbsenteeTag() {
   return (
     <span className="shrink-0 text-[10px] font-extrabold px-1 py-px rounded border bg-amber-50 text-amber-800 border-amber-200 leading-tight">
       장결
+    </span>
+  );
+}
+
+/** 출석 인원 옆 `방문 N명 포함` — 휴대폰에서는 숫자가 밀리지 않게 다음 줄로 */
+function VisitorIncludedNote({ count }: { count: number }) {
+  return (
+    <span className="max-sm:block">
+      <span className="max-sm:hidden"> · </span>방문 {count}명 포함
     </span>
   );
 }
@@ -152,6 +163,7 @@ export function AttendanceView() {
     programs,
     sundayMorningAttendance,
     afternoonSessions,
+    attendanceVisitors,
     toggleSundayMorningAttendance,
     toggleAfternoonAttendance,
     switchAfternoonDateMode,
@@ -336,7 +348,12 @@ export function AttendanceView() {
   );
   const afternoonOff = afternoonOffReason !== undefined;
   /** 이미 체크된 오후예배 출석이 있을 때 띄우는 해제 확인창 */
-  const [offConfirm, setOffConfirm] = useState<{ date: string; count: number } | null>(null);
+  const [offConfirm, setOffConfirm] = useState<{
+    date: string;
+    count: number;
+    /** count 가운데 방문자 */
+    visitors: number;
+  } | null>(null);
 
   const renderDoneButton = (service: AttendanceService) => {
     if (!access.isAdmin) return null;
@@ -502,7 +519,10 @@ export function AttendanceView() {
     const checked = new Set(
       trackSessions.filter((s) => s.date === afternoonDate).flatMap((s) => s.memberIds)
     );
-    if (checked.size > 0) setOffConfirm({ date: afternoonDate, count: checked.size });
+    const count = checked.size + afternoonVisitorCount;
+    if (count > 0) {
+      setOffConfirm({ date: afternoonDate, count, visitors: afternoonVisitorCount });
+    }
     else markAfternoonOff(afternoonDate);
   };
   const handleRevertAfternoonOff = () => {
@@ -769,10 +789,12 @@ export function AttendanceView() {
     return new Set((rec?.memberIds ?? []).filter((id) => eligibleIds.has(id)));
   }, [sundayMorningAttendance, morningDate, eligibleIds]);
 
-  const morningCount = morningPresentSet.size;
+  // 인원에는 방문자를 더하고, 출석률은 성도만으로 계산
+  const morningVisitorCount = countVisitors(attendanceVisitors, morningDate, "morning");
+  const morningCount = morningPresentSet.size + morningVisitorCount;
   const morningRate =
     activeTotalCount > 0
-      ? Math.round((morningCount / activeTotalCount) * 100)
+      ? Math.round((morningPresentSet.size / activeTotalCount) * 100)
       : 0;
 
   // 오후예배 선택 날짜(afternoonDate)의 당일 오전 출석자 집합 (오후예배 카드 표시 및 일괄 체크용)
@@ -780,6 +802,10 @@ export function AttendanceView() {
     const rec = sundayMorningAttendance.find((r) => r.date === afternoonDate);
     return new Set((rec?.memberIds ?? []).filter((id) => eligibleIds.has(id)));
   }, [sundayMorningAttendance, afternoonDate, eligibleIds]);
+
+  /** 방문자는 보조 예배에만 기록 (따로 기록하는 양육 과정에는 없음) */
+  const afternoonVisitorCount =
+    track === "program" ? 0 : countVisitors(attendanceVisitors, afternoonDate, "afternoon");
 
   // 선택한 날짜의 오후예배·양육과정 통합 기록 상태 (성도 ID 중복 제거 기준)
   const afternoonDateSummary = useMemo(
@@ -792,9 +818,10 @@ export function AttendanceView() {
           : trackSessions,
         programs,
         eligibleIds,
-        tx
+        tx,
+        afternoonVisitorCount
       ),
-    [afternoonDate, trackSessions, track, programs, eligibleIds, tx]
+    [afternoonDate, trackSessions, track, programs, eligibleIds, tx, afternoonVisitorCount]
   );
 
   const afternoonPresentSet = useMemo(
@@ -802,7 +829,7 @@ export function AttendanceView() {
     [afternoonDateSummary]
   );
 
-  const afternoonCount = afternoonPresentSet.size;
+  const afternoonCount = afternoonDateSummary.count;
 
   const selectedLessonObj = targetProgram?.lessons.find(
     (l) => l.number === selectedLesson
@@ -1392,6 +1419,9 @@ export function AttendanceView() {
                   </p>
                   <p className="text-xs text-slate-500 mt-0.5 tabular-nums whitespace-nowrap">
                     활동 성도 {activeTotalCount}명 기준
+                    {morningVisitorCount > 0 && (
+                      <VisitorIncludedNote count={morningVisitorCount} />
+                    )}
                   </p>
                 </div>
                 <div className="text-right whitespace-nowrap">
@@ -1405,6 +1435,14 @@ export function AttendanceView() {
               </div>
             </div>
           </div>
+
+          <VisitorSection
+            key={morningDate}
+            date={morningDate}
+            service="morning"
+            serviceLabel={`${formatShortDate(morningDate)} 주일 오전예배`}
+            editable={access.isAdmin && !morningLocked}
+          />
 
           {/* 목장별 출석 카드 (2열 그리드: 새가족팀 · 목회자 / 1목장 · 2목장 / … / 미배정) */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
@@ -1908,6 +1946,9 @@ export function AttendanceView() {
                         </p>
                         <p className="text-xs text-slate-500 mt-0.5 tabular-nums whitespace-nowrap">
                           {formatDotDate(afternoonDate)} 기준
+                          {!afternoonOff && afternoonVisitorCount > 0 && (
+                            <VisitorIncludedNote count={afternoonVisitorCount} />
+                          )}
                         </p>
                       </div>
                       <div className="text-right whitespace-nowrap">
@@ -2043,6 +2084,16 @@ export function AttendanceView() {
                 />
               ) : (
               <>
+              {track !== "program" && (
+                <VisitorSection
+                  key={afternoonDate}
+                  date={afternoonDate}
+                  service="afternoon"
+                  serviceLabel={`${formatShortDate(afternoonDate)} ${tx("오후예배")}`}
+                  editable={access.isAdmin && !afternoonLocked}
+                />
+              )}
+
               {/* 오후예배 통합 명단 (가나다순 / 직분순 정렬 전환 + 오전 출석자 일괄 체크) */}
               <section
                 className={`bg-white rounded-2xl border border-slate-300 shadow-sm ${
@@ -2328,7 +2379,7 @@ export function AttendanceView() {
           {hasRecordHere && (
             <p>
               지금 체크된 {afternoonMode === "program" ? `${selectedLesson}강` : tx("일반 오후예배")} 명단{" "}
-              <strong>{afternoonDateSummary.count}명</strong>은 그대로 두고, 강의 번호만{" "}
+              <strong>{afternoonPresentSet.size}명</strong>은 그대로 두고, 강의 번호만{" "}
               <strong>{lessonMove.lesson}강</strong>으로 바꿉니다.
             </p>
           )}
@@ -2353,7 +2404,8 @@ export function AttendanceView() {
             setOffConfirm(null);
           }}
         >
-          {tx("이 주일에 이미 체크된 오후예배 출석 ")}<strong>{offConfirm.count}명</strong>이 해제됩니다.
+          {tx("이 주일에 이미 체크된 오후예배 출석 ")}<strong>{offConfirm.count}명</strong>
+          {offConfirm.visitors > 0 && `(방문자 ${offConfirm.visitors}명 포함)`}이 해제됩니다.
           오전예배 출석과 다른 주일 기록은 유지됩니다. 진행할까요?
         </ConfirmDialog>
       )}

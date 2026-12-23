@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ChurchStoreData } from "@/lib/mock-store";
+import { isVisitorRow, normalizeAttendanceVisitors, toVisitorRow } from "@/modules/attendance/visitors";
 import type { UserRole } from "@/modules/auth/types";
 import type { Member } from "@/modules/members/types";
 import type { ExternalDonor } from "@/modules/offerings/types";
@@ -209,9 +210,22 @@ export const SYNC_TABLES: TableDef[] = [
         .map(([date, memberIds]) => ({ date, memberIds }));
     },
   },
-  jsonCollection("afternoon_sessions", "afternoonSessions", ALL_READERS, [
-    "pastor",
-  ]),
+  // 오후예배·양육 과정 출석 + 방문자 출석(kind "visitor") — 권한이 같아 한 테이블에 저장
+  {
+    table: "afternoon_sessions",
+    read: ALL_READERS,
+    write: ["pastor"],
+    extract: (d) =>
+      [...d.afternoonSessions, ...d.attendanceVisitors.map(toVisitorRow)].map((r) => ({
+        id: r.id,
+        data: r,
+      })),
+    apply: (draft, rows) => {
+      const data = rows.map((r) => r.data);
+      draft.afternoonSessions = data.filter((r) => !isVisitorRow(r));
+      draft.attendanceVisitors = normalizeAttendanceVisitors(data);
+    },
+  },
   // 목장 리더 보고 + 출석 완료 기록(kind "lock") — 둘 다 목장(group_id)별 권한이라 한 테이블에 저장
   {
     table: "leader_reports",
@@ -582,6 +596,7 @@ export async function pullCloudData(
     programs: [],
     sundayMorningAttendance: [],
     afternoonSessions: [],
+    attendanceVisitors: [],
     leaderReports: [],
     attendanceLocks: [],
     externalDonors: [],
@@ -999,7 +1014,7 @@ export const TABLE_LABELS: Record<string, string> = {
   visitations: "심방 기록",
   programs: "양육 과정",
   sunday_attendance: "주일 오전 출석",
-  afternoon_sessions: "오후예배·양육 출석",
+  afternoon_sessions: "오후예배·양육·방문자 출석",
   leader_reports: "목장 리더 보고·출석 완료",
   external_donors: "외부 헌금자",
   offerings: "헌금",

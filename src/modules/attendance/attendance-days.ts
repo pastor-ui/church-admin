@@ -4,6 +4,7 @@ import {
   type AfternoonAttendanceSession,
   type SundayMorningAttendance,
 } from "./types";
+import type { AttendanceVisitor } from "./visitors";
 
 /**
  * 기록된 주일 한 칸 — 출석 통계·주일 출석 현황·개인 연간 출석표가 함께 쓰는 집계 단위
@@ -17,12 +18,21 @@ export interface AttendanceDay {
   afternoon: ReadonlySet<string>;
   /** 보조 예배 없음(휴회)이면 사유(빈 문자열 가능), 열린 주일이면 null */
   afternoonOff: string | null;
+  /** 교적에 없는 방문자 인원 — 총 출석 인원에만 더함 (출석률·성도별 집계 제외) */
+  visitors: { morning: number; afternoon: number };
 }
 
 export function buildAttendanceDays(
   morningRecords: SundayMorningAttendance[],
   sessions: AfternoonAttendanceSession[],
-  options: { year: number; startMonth?: number; endMonth?: number; secondaryOn: boolean }
+  options: {
+    year: number;
+    startMonth?: number;
+    endMonth?: number;
+    secondaryOn: boolean;
+    /** 총 출석 인원을 보여 주는 화면에서만 넘김 */
+    visitors?: AttendanceVisitor[];
+  }
 ): AttendanceDay[] {
   const { year, startMonth = 1, endMonth = 12, secondaryOn } = options;
   const prefix = `${year}-`;
@@ -35,6 +45,11 @@ export function buildAttendanceDays(
     afternoonByDate.set(s.date, bucket);
   }
   const offMap = getAfternoonOffMap(service);
+  const visitorCount = new Map<string, number>();
+  for (const v of options.visitors ?? []) {
+    const key = `${v.service}|${v.date}`;
+    visitorCount.set(key, (visitorCount.get(key) ?? 0) + v.count);
+  }
   return morningRecords
     .filter((r) => r.date.startsWith(prefix) && r.memberIds.length > 0)
     .map((r) => ({
@@ -43,6 +58,11 @@ export function buildAttendanceDays(
       morning: new Set(r.memberIds),
       afternoon: afternoonByDate.get(r.date) ?? new Set<string>(),
       afternoonOff: offMap.get(r.date) ?? null,
+      visitors: {
+        morning: visitorCount.get(`morning|${r.date}`) ?? 0,
+        afternoon:
+          secondaryOn && !offMap.has(r.date) ? visitorCount.get(`afternoon|${r.date}`) ?? 0 : 0,
+      },
     }))
     .filter((d) => d.month >= startMonth && d.month <= endMonth)
     .sort((a, b) => a.date.localeCompare(b.date));

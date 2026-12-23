@@ -5,7 +5,12 @@ import { formatShortDate } from "@/lib/mock-store";
 import { getSafeCellGroupStyle } from "@/modules/groups";
 import { tallyMember, type AttendanceDay } from "@/modules/attendance/attendance-days";
 import { useLabelText } from "@/modules/settings/use-church-labels";
-import { sumSundayDays, type SundayRow, type SundayService } from "../../sunday-attendance";
+import {
+  hasSundayVisitors,
+  sumSundayDays,
+  type SundayRow,
+  type SundayService,
+} from "../../sunday-attendance";
 
 const WHITE = { backgroundColor: "#ffffff" };
 const HEAD = { backgroundColor: "#e9eef4" };
@@ -207,6 +212,33 @@ export const SundayStampTable = memo(function SundayStampTable({
               </tr>
             );
           })}
+          {wholeChurch && hasSundayVisitors(days, service) && (
+            <tr className="font-semibold text-indigo-800">
+              <td
+                style={WHITE}
+                className={`sticky left-0 z-10 py-2 pl-3 pr-2 text-[13px] whitespace-nowrap border-r border-slate-300 ${border}`}
+              >
+                방문자
+              </td>
+              {days.map((d) => (
+                <td
+                  key={d.date}
+                  className={`py-2 px-0.5 text-center text-[13px] leading-tight whitespace-nowrap ${border} ${
+                    d.date === highlightDate ? "bg-teal-50" : ""
+                  }`}
+                >
+                  {am && <span className="block">{d.visitors.morning || "-"}</span>}
+                  {pm && <span className="block">{d.visitors.afternoon || "-"}</span>}
+                </td>
+              ))}
+              <td
+                colSpan={2}
+                className={`py-2 px-2 text-center text-xs font-medium text-slate-500 whitespace-nowrap border-l border-l-slate-300 ${border}`}
+              >
+                출석률에는 미포함
+              </td>
+            </tr>
+          )}
           <tr className="font-extrabold text-slate-900">
             <td
               style={HEAD}

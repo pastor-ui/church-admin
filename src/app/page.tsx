@@ -49,6 +49,7 @@ import { canAccessPath } from "@/modules/auth/permissions";
 import { useAuth } from "@/modules/auth/AuthProvider";
 import { useLabelText, useServiceOptions } from "@/modules/settings/use-church-labels";
 import { secondaryServiceSessions } from "@/modules/attendance/types";
+import { countVisitors } from "@/modules/attendance/visitors";
 import {
   YoramPrayerModal,
   YoramProfileRequestModal,
@@ -109,6 +110,7 @@ function DashboardContent() {
     programs,
     sundayMorningAttendance,
     afternoonSessions,
+    attendanceVisitors,
     settings,
     access,
   } = useChurchStore();
@@ -193,16 +195,22 @@ function DashboardContent() {
   const latestMorning = sortedMorning[0];
   const prevMorning = sortedMorning[1];
 
-  const morningCount = (latestMorning?.memberIds ?? []).filter((id) =>
+  // 출석 인원 = 성도 + 방문자, 출석률은 성도만으로 계산
+  const morningMemberCount = (latestMorning?.memberIds ?? []).filter((id) =>
     eligibleIds.has(id)
   ).length;
-  const prevMorningCount = (prevMorning?.memberIds ?? []).filter((id) =>
-    eligibleIds.has(id)
-  ).length;
+  const morningVisitorCount = latestMorning
+    ? countVisitors(attendanceVisitors, latestMorning.date, "morning")
+    : 0;
+  const morningCount = morningMemberCount + morningVisitorCount;
+  const prevMorningCount = prevMorning
+    ? prevMorning.memberIds.filter((id) => eligibleIds.has(id)).length +
+      countVisitors(attendanceVisitors, prevMorning.date, "morning")
+    : 0;
   const morningDiff = morningCount - prevMorningCount;
   const morningRate =
     activeMembers.length > 0
-      ? Math.round((morningCount / activeMembers.length) * 100)
+      ? Math.round((morningMemberCount / activeMembers.length) * 100)
       : 0;
 
   // 성도 ID 중복 제거 기준 오후예배·양육과정 통합 집계 (최근 주일 출석 추이 그래프와 100% 일치)
@@ -222,16 +230,18 @@ function DashboardContent() {
             afternoonSessions,
             programs,
             eligibleIds,
-            tx
+            tx,
+            countVisitors(attendanceVisitors, latestAfternoonTargetDate, "afternoon")
           )
         : {
             count: 0,
+            visitorCount: 0,
             memberIds: [],
             mode: "none" as const,
             label: "기록 없음",
             shortLabel: "기록 없음",
           },
-    [latestAfternoonTargetDate, afternoonSessions, programs, eligibleIds, tx]
+    [latestAfternoonTargetDate, afternoonSessions, attendanceVisitors, programs, eligibleIds, tx]
   );
 
   const afternoonCount = latestAfternoonSummary.count;
@@ -497,7 +507,8 @@ function DashboardContent() {
               {morningCount}명
             </span>
             <span className="text-[11px] sm:text-xs font-medium text-teal-900/75 tabular-nums">
-              / 활동 {activeMembers.length}명 ({morningRate}%)
+              {morningVisitorCount > 0 && `방문 ${morningVisitorCount}명 포함 `}/ 활동{" "}
+              {activeMembers.length}명 ({morningRate}%)
             </span>
           </div>
           <div className="mt-auto space-y-1.5">
@@ -554,7 +565,11 @@ function DashboardContent() {
                   <span className="text-2xl sm:text-3xl font-bold leading-tight text-slate-900 tabular-nums whitespace-nowrap">
                     {afternoonCount}명
                   </span>
-                  <span className="text-[11px] sm:text-xs font-medium text-sky-900/75">참여</span>
+                  <span className="text-[11px] sm:text-xs font-medium text-sky-900/75">
+                    참여
+                    {latestAfternoonSummary.visitorCount > 0 &&
+                      ` (방문 ${latestAfternoonSummary.visitorCount}명 포함)`}
+                  </span>
                 </>
               )}
             </div>

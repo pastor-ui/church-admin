@@ -197,7 +197,7 @@ export interface SundayDayTotal {
 
 /**
  * 날짜별 총 출석 인원
- *  - 전체 성도를 볼 때는 그날 기록 전체(통계 화면의 출석 인원과 같은 수), 걸러 볼 때는 표시된 성도만
+ *  - 전체 성도를 볼 때는 그날 기록 전체 + 방문자(통계 화면의 출석 인원과 같은 수), 걸러 볼 때는 표시된 성도만
  *  - outside: 전체 합계에는 들어가지만 명단에는 없는 출석(장결자·해외 성도 등) 건수
  */
 export function sumSundayDays(
@@ -217,9 +217,21 @@ export function sumSundayDays(
     if (!wholeChurch) return { morning, afternoon };
     if (service !== "afternoon") outside += d.morning.size - morning;
     if (service !== "morning") outside += d.afternoon.size - afternoon;
-    return { morning: d.morning.size, afternoon: d.afternoon.size };
+    return {
+      morning: d.morning.size + d.visitors.morning,
+      afternoon: d.afternoon.size + d.visitors.afternoon,
+    };
   });
   return { totals, outside };
+}
+
+/** 고른 예배에 방문자 기록이 하나라도 있는지 (방문자 줄을 보여 줄지) */
+export function hasSundayVisitors(days: AttendanceDay[], service: SundayService): boolean {
+  return days.some(
+    (d) =>
+      (service !== "afternoon" && d.visitors.morning > 0) ||
+      (service !== "morning" && d.visitors.afternoon > 0)
+  );
 }
 
 export function sundayServiceLabel(service: SundayService, tx: LabelText): string {
@@ -235,10 +247,12 @@ export function buildSundayCsv(params: {
   days: AttendanceDay[];
   rows: SundayRow[];
   totals: SundayDayTotal[];
+  /** 전체 성도를 볼 때만 방문자 줄을 넣음 (걸러 볼 때는 총 출석 인원에도 없음) */
+  wholeChurch: boolean;
   service: SundayService;
   tx: LabelText;
 }): string {
-  const { title, meta, days, rows, totals, service, tx } = params;
+  const { title, meta, days, rows, totals, wholeChurch, service, tx } = params;
   const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
   const am = service !== "afternoon";
   const pm = service !== "morning";
@@ -283,6 +297,16 @@ export function buildSundayCsv(params: {
       ...(am ? [r.tally.morning, r.tally.morningTotal, `${r.tally.morningRate}%`] : []),
       ...(pm ? [r.tally.afternoon, r.tally.afternoonTotal, `${r.tally.afternoonRate}%`] : []),
     ]),
+    ...(wholeChurch && hasSundayVisitors(days, service)
+      ? [
+          [
+            "방문자",
+            "",
+            "",
+            ...days.flatMap((d) => perDay(d, d.visitors.morning, d.visitors.afternoon)),
+          ],
+        ]
+      : []),
     [
       "총 출석 인원",
       "",

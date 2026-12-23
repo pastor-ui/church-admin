@@ -20,6 +20,7 @@ import {
   isInChurchWeek,
   recentChurchSundays,
 } from "@/lib/church-week";
+import { countVisitors } from "@/modules/attendance/visitors";
 import { getSafeCellGroupStyle, isNewcomerTeamGroup } from "@/modules/groups";
 import { getYearBudget } from "@/modules/settings/year-budgets";
 import { useLabelText, useServiceOptions } from "@/modules/settings/use-church-labels";
@@ -27,10 +28,14 @@ import { useLabelText, useServiceOptions } from "@/modules/settings/use-church-l
 interface WeeklyPoint {
   date: string;
   shortLabel: string;
+  /** 성도 + 방문자 (오후도 같음) */
   morningCount: number;
   /** null = 오후예배 없음(휴회) → 꺾은선 점·평균에서 제외 */
   afternoonCount: number | null;
   afternoonTitle: string;
+  /** 오전·오후 인원에 들어간 방문자 */
+  morningVisitors: number;
+  afternoonVisitors: number;
 }
 
 interface WeeklyOfferingPoint {
@@ -66,6 +71,7 @@ export function DashboardCharts() {
     programs,
     sundayMorningAttendance,
     afternoonSessions,
+    attendanceVisitors,
     offerings,
     expenses,
     settings,
@@ -103,9 +109,9 @@ export function DashboardCharts() {
     const sliced = sortedMorning.slice(-8);
 
     return sliced.map((rec) => {
-      const morningCount = rec.memberIds.filter((id) =>
-        eligibleIds.has(id)
-      ).length;
+      const morningVisitors = countVisitors(attendanceVisitors, rec.date, "morning");
+      const morningCount =
+        rec.memberIds.filter((id) => eligibleIds.has(id)).length + morningVisitors;
 
       // 성도 ID 중복 제거 기준 오후예배·양육과정 통합 집계 (대시보드 KPI와 100% 일치)
       const afternoonSummary = getAfternoonDateSummary(
@@ -113,7 +119,8 @@ export function DashboardCharts() {
         afternoonSessions,
         programs,
         eligibleIds,
-        tx
+        tx,
+        countVisitors(attendanceVisitors, rec.date, "afternoon")
       );
 
       return {
@@ -127,9 +134,19 @@ export function DashboardCharts() {
           afternoonSummary.mode === "off"
             ? `${tx("오후예배: 없음")}${afternoonSummary.offReason ? ` (${afternoonSummary.offReason})` : ""}`
             : afternoonSummary.label,
+        morningVisitors,
+        afternoonVisitors: secondaryOn ? afternoonSummary.visitorCount : 0,
       };
     });
-  }, [sundayMorningAttendance, afternoonSessions, programs, eligibleIds, tx, secondaryOn]);
+  }, [
+    sundayMorningAttendance,
+    afternoonSessions,
+    attendanceVisitors,
+    programs,
+    eligibleIds,
+    tx,
+    secondaryOn,
+  ]);
 
   const latestPoint = weeklyPoints[weeklyPoints.length - 1] ?? null;
 
@@ -494,6 +511,14 @@ export function DashboardCharts() {
                               </span>
                             )}
                           </div>
+                          {pt.morningVisitors + pt.afternoonVisitors > 0 && (
+                            <p className="text-[12px] text-slate-500">
+                              방문자 포함: 오전 {pt.morningVisitors}명
+                              {secondaryOn &&
+                                pt.afternoonCount !== null &&
+                                ` · ${tx("오후")} ${pt.afternoonVisitors}명`}
+                            </p>
+                          )}
                           {secondaryOn && (
                             <p className="text-[12px] text-slate-500 truncate pt-0.5 border-t border-slate-200">
                               {pt.afternoonTitle}

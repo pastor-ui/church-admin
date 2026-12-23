@@ -57,8 +57,14 @@ const PERIODS: { id: SundayPeriod; label: string }[] = [
 export function SundayAttendanceTab({ view, onChangeView }: SundayAttendanceTabProps) {
   const tx = useLabelText();
   const { secondaryOn } = useServiceOptions();
-  const { members, cellGroups, sundayMorningAttendance, afternoonSessions, settings } =
-    useChurchStore();
+  const {
+    members,
+    cellGroups,
+    sundayMorningAttendance,
+    afternoonSessions,
+    attendanceVisitors,
+    settings,
+  } = useChurchStore();
   const [pickedMemberId, setPickedMemberId] = useState<string | null>(null);
   const pickMember = useCallback((id: string) => setPickedMemberId(id), []);
 
@@ -82,8 +88,17 @@ export function SundayAttendanceTab({ view, onChangeView }: SundayAttendanceTabP
         startMonth,
         endMonth,
         secondaryOn,
+        visitors: attendanceVisitors,
       }),
-    [sundayMorningAttendance, afternoonSessions, year, startMonth, endMonth, secondaryOn]
+    [
+      sundayMorningAttendance,
+      afternoonSessions,
+      attendanceVisitors,
+      year,
+      startMonth,
+      endMonth,
+      secondaryOn,
+    ]
   );
   const blocks = useMemo(() => splitSundayBlocks(days, period, label), [days, period, label]);
   const rows = useMemo(
@@ -135,6 +150,7 @@ export function SundayAttendanceTab({ view, onChangeView }: SundayAttendanceTabP
       days,
       rows,
       totals,
+      wholeChurch,
       service,
       tx,
     });

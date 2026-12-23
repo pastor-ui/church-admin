@@ -113,6 +113,7 @@ function financeView(data: ChurchStoreData): ChurchStoreData {
     programs: [],
     sundayMorningAttendance: [],
     afternoonSessions: [],
+    attendanceVisitors: [],
     leaderReports: [],
     attendanceLocks: [],
   };
@@ -189,6 +190,7 @@ export function applyAccessView(
       memberIds: r.memberIds.filter((id) => ids.has(id)),
     })),
     afternoonSessions: [],
+    attendanceVisitors: [],
     externalDonors: [],
     offerings: [],
     deletedOfferings: [],

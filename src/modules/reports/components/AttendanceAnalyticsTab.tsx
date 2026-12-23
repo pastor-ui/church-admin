@@ -41,6 +41,7 @@ import { getAfternoonOffMap } from "@/modules/attendance/types";
 import { useLabelText, useServiceOptions } from "@/modules/settings/use-church-labels";
 import { secondaryServiceSessions } from "@/modules/attendance/types";
 import { buildAttendanceDays } from "@/modules/attendance/attendance-days";
+import { countVisitors } from "@/modules/attendance/visitors";
 import { getMemberRoleOptions } from "@/modules/members/roles";
 import {
   buildRoleComparison,
@@ -68,6 +69,9 @@ function summarizeAfternoon(
     date: string;
     morningCount: number;
     afternoonCount: number;
+    /** 인원에 들어간 방문자 — 참석률은 성도만으로 계산 */
+    morningVisitors: number;
+    afternoonVisitors: number;
     afternoonOff: string | null;
   }[]
 ): {
@@ -82,12 +86,13 @@ function summarizeAfternoon(
   );
   if (held.length === 0) return { heldCount: 0, offSundays, avg: null, ratio: null };
   const aSum = held.reduce((s, r) => s + r.afternoonCount, 0);
-  const mSum = held.reduce((s, r) => s + r.morningCount, 0);
+  const aMembers = held.reduce((s, r) => s + r.afternoonCount - r.afternoonVisitors, 0);
+  const mMembers = held.reduce((s, r) => s + r.morningCount - r.morningVisitors, 0);
   return {
     heldCount: held.length,
     offSundays,
     avg: Math.round((aSum / held.length) * 10) / 10,
-    ratio: mSum > 0 ? aSum / mSum : 0,
+    ratio: mMembers > 0 ? aMembers / mMembers : 0,
   };
 }
 
@@ -103,6 +108,7 @@ export function AttendanceAnalyticsTab({ onOpenSundayTab }: AttendanceAnalyticsT
     cellGroups,
     sundayMorningAttendance: allMorningRecords,
     afternoonSessions: allSessions,
+    attendanceVisitors,
     settings,
   } = useChurchStore();
   const { secondaryOn } = useServiceOptions();
@@ -296,13 +302,20 @@ export function AttendanceAnalyticsTab({ onOpenSundayTab }: AttendanceAnalyticsT
     const offMap = getAfternoonOffMap(afternoonSessions);
     return morningInYear.map((rec) => {
       const aftSet = afternoonByDate.get(rec.date) ?? new Set<string>();
+      const morningVisitors = countVisitors(attendanceVisitors, rec.date, "morning");
+      const afternoonVisitors =
+        secondaryOn && !offMap.has(rec.date)
+          ? countVisitors(attendanceVisitors, rec.date, "afternoon")
+          : 0;
       return {
         date: rec.date,
         month: Number(rec.date.slice(5, 7)),
         morningIds: rec.memberIds,
-        morningCount: rec.memberIds.length,
+        morningCount: rec.memberIds.length + morningVisitors,
+        morningVisitors,
         afternoonIds: Array.from(aftSet),
-        afternoonCount: aftSet.size,
+        afternoonCount: aftSet.size + afternoonVisitors,
+        afternoonVisitors,
         /** 오후예배 없음이면 사유, 열린 주일(기록 누락 포함)이면 null */
         afternoonOff: offMap.get(rec.date) ?? null,
       };
@@ -313,6 +326,8 @@ export function AttendanceAnalyticsTab({ onOpenSundayTab }: AttendanceAnalyticsT
     periodMeta.endMonth,
     sundayMorningAttendance,
     afternoonSessions,
+    attendanceVisitors,
+    secondaryOn,
   ]);
 
   // 1. Annual KPI summary
@@ -322,6 +337,7 @@ export function AttendanceAnalyticsTab({ onOpenSundayTab }: AttendanceAnalyticsT
       return {
         totalSundays: 0,
         avgMorning: 0,
+        visitorTotal: 0,
         morningRosterRate: 0,
         afternoonSundays: 0,
         offSundays: [] as AfternoonOffSunday[],
@@ -335,9 +351,12 @@ export function AttendanceAnalyticsTab({ onOpenSundayTab }: AttendanceAnalyticsT
     const sumMorning = yearSundays.reduce((s, r) => s + r.morningCount, 0);
     const avgMorning = Math.round((sumMorning / totalSundays) * 10) / 10;
     const afternoon = summarizeAfternoon(yearSundays);
+    // 방문자는 평균 인원에만 넣고, 재적 대비 출석률은 성도만으로 계산
+    const visitorTotal = yearSundays.reduce((s, r) => s + r.morningVisitors, 0);
+    const avgMembers = Math.round(((sumMorning - visitorTotal) / totalSundays) * 10) / 10;
     const morningRosterRate =
       activeMembers.length > 0
-        ? Math.round((avgMorning / activeMembers.length) * 1000) / 10
+        ? Math.round((avgMembers / activeMembers.length) * 1000) / 10
         : 0;
 
     let highest = yearSundays[0];
@@ -350,6 +369,7 @@ export function AttendanceAnalyticsTab({ onOpenSundayTab }: AttendanceAnalyticsT
     return {
       totalSundays,
       avgMorning,
+      visitorTotal,
       morningRosterRate,
       afternoonSundays: afternoon.heldCount,
       offSundays: afternoon.offSundays,
@@ -374,6 +394,8 @@ export function AttendanceAnalyticsTab({ onOpenSundayTab }: AttendanceAnalyticsT
       afternoonRatio: number | null;
       offSundays: AfternoonOffSunday[];
       momDelta: number | null;
+      /** 오전 인원에 들어간 방문자 합계 */
+      visitorTotal: number;
     }[] = [];
 
     if (periodMode === "monthly") {
@@ -394,6 +416,7 @@ export function AttendanceAnalyticsTab({ onOpenSundayTab }: AttendanceAnalyticsT
             afternoon.ratio === null ? null : Math.round(afternoon.ratio * 100),
           offSundays: afternoon.offSundays,
           momDelta,
+          visitorTotal: r.morningVisitors,
         });
       }
       return rows;
@@ -414,6 +437,7 @@ export function AttendanceAnalyticsTab({ onOpenSundayTab }: AttendanceAnalyticsT
           afternoonRatio: 0,
           offSundays: [],
           momDelta: null,
+          visitorTotal: 0,
         });
         continue;
       }
@@ -437,6 +461,7 @@ export function AttendanceAnalyticsTab({ onOpenSundayTab }: AttendanceAnalyticsT
           afternoon.ratio === null ? null : Math.round(afternoon.ratio * 100),
         offSundays: afternoon.offSundays,
         momDelta,
+        visitorTotal: bucket.reduce((s, r) => s + r.morningVisitors, 0),
       });
     }
     return rows;
@@ -675,6 +700,7 @@ export function AttendanceAnalyticsTab({ onOpenSundayTab }: AttendanceAnalyticsT
         "월평균 오전(명)",
         ...(secondaryOn ? [tx("월평균 오후(명)"), tx("오후 참석비율(%)")] : []),
         "전월 대비(명)",
+        ...(annualKpi.visitorTotal > 0 ? ["오전 방문자 합계(명 · 평균에 포함)"] : []),
         ...(secondaryOn ? [tx("오후예배 없음(휴회)")] : []),
       ]
         .map(esc)
@@ -697,6 +723,7 @@ export function AttendanceAnalyticsTab({ onOpenSundayTab }: AttendanceAnalyticsT
             : m.momDelta > 0
             ? `+${m.momDelta}`
             : String(m.momDelta),
+          ...(annualKpi.visitorTotal > 0 ? [m.visitorTotal] : []),
           ...(secondaryOn ? [m.offSundays.map(offSundayLabel).join(" · ")] : []),
         ]
           .map(esc)
@@ -1041,6 +1068,7 @@ export function AttendanceAnalyticsTab({ onOpenSundayTab }: AttendanceAnalyticsT
             <strong className="text-blue-700 font-bold">
               {annualKpi.morningRosterRate}%
             </strong>
+            {annualKpi.visitorTotal > 0 && ` · 방문자 포함(총 ${annualKpi.visitorTotal}명)`}
           </p>
         </div>
 

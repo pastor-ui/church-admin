@@ -64,6 +64,15 @@ import {
   trackLockService,
   type AttendanceTrack,
 } from "@/modules/attendance/session-tracks";
+import {
+  buildAnonymousVisitor,
+  buildNamedVisitors,
+  clampVisitorCount,
+  isVisitorRow,
+  normalizeAttendanceVisitors,
+  type AttendanceVisitor,
+  type VisitorService,
+} from "@/modules/attendance/visitors";
 import { createLabelText, type LabelText } from "@/modules/settings/church-labels";
 import { useAuth } from "@/modules/auth/AuthProvider";
 import {
@@ -239,6 +248,8 @@ export interface ChurchStoreData {
   programs: Program[];
   sundayMorningAttendance: SundayMorningAttendance[];
   afternoonSessions: AfternoonAttendanceSession[];
+  /** 방문자 출석 (교적에 없는 사람 — 이름 또는 무명 인원수) */
+  attendanceVisitors: AttendanceVisitor[];
   // 3-1 & 3-1.5단계 통합 재정 + 삭제 보관함(휴지통)
   externalDonors: ExternalDonor[];
   offerings: OfferingRecord[];
@@ -1282,6 +1293,7 @@ export function createInitialData(): ChurchStoreData {
     programs: INITIAL_PROGRAMS,
     sundayMorningAttendance: INITIAL_SUNDAY_MORNING,
     afternoonSessions: INITIAL_AFTERNOON_SESSIONS,
+    attendanceVisitors: [],
     externalDonors: INITIAL_EXTERNAL_DONORS,
     offerings: INITIAL_OFFERINGS,
     deletedOfferings: [],
@@ -1910,8 +1922,10 @@ export function normalizeStoreData(raw: unknown): ChurchStoreData {
       ? (obj.sundayMorningAttendance as SundayMorningAttendance[])
       : fallback.sundayMorningAttendance,
     afternoonSessions: Array.isArray(obj.afternoonSessions)
-      ? (obj.afternoonSessions as AfternoonAttendanceSession[])
+      ? (obj.afternoonSessions as AfternoonAttendanceSession[]).filter((s) => !isVisitorRow(s))
       : fallback.afternoonSessions,
+    // 이전 버전 화면이 만든 백업·기기 보관본에는 방문자가 오후 출석 목록에 섞여 있을 수 있어 함께 골라냄
+    attendanceVisitors: normalizeAttendanceVisitors(obj.afternoonSessions, obj.attendanceVisitors),
     externalDonors: (Array.isArray(obj.externalDonors)
       ? (obj.externalDonors as ExternalDonor[])
       : fallback.externalDonors
@@ -2199,7 +2213,10 @@ export interface MemberLessonStamp {
 }
 
 export interface AfternoonDateSummary {
+  /** 성도 + 방문자 인원 */
   count: number;
+  /** 그중 방문자 */
+  visitorCount: number;
   memberIds: string[];
   /** none = 기록 없음(누락) · off = 오후예배 없음(휴회) */
   mode: "program" | "general" | "none" | "off";
@@ -2220,7 +2237,9 @@ export function getAfternoonDateSummary(
   programs: Program[],
   eligibleIds?: Set<string>,
   /** 화면 호칭 치환 (보조 예배 이름) — 과정 이름에는 적용하지 않음 */
-  tx: LabelText = (text) => text
+  tx: LabelText = (text) => text,
+  /** 그날 보조 예배 방문자 수 (`countVisitors`) — 휴회한 날에는 더하지 않음 */
+  visitorCount = 0
 ): AfternoonDateSummary {
   const sameDay = secondaryServiceSessions(afternoonSessions).filter(
     (s) => s.date === date && s.memberIds.length > 0
@@ -2238,6 +2257,7 @@ export function getAfternoonDateSummary(
   if (offReason !== undefined) {
     return {
       count: 0,
+      visitorCount: 0,
       memberIds: [],
       mode: "off",
       label: offReason ? afternoonOffNote(offReason) : tx(afternoonOffNote("")),
@@ -2245,9 +2265,10 @@ export function getAfternoonDateSummary(
       offReason,
     };
   }
-  if (sameDay.length === 0 || memberIds.length === 0) {
+  if (visitorCount === 0 && (sameDay.length === 0 || memberIds.length === 0)) {
     return {
       count: 0,
+      visitorCount: 0,
       memberIds: [],
       mode: "none",
       label: "기록 없음",
@@ -2265,7 +2286,8 @@ export function getAfternoonDateSummary(
       progSession.lessonNumber ?? ""
     }강`.trim();
     return {
-      count: memberIds.length,
+      count: memberIds.length + visitorCount,
+      visitorCount,
       memberIds,
       mode: "program",
       label: lessonObj ? `${baseTitle} · ${lessonObj.title}` : baseTitle,
@@ -2278,7 +2300,8 @@ export function getAfternoonDateSummary(
   const genSession = sameDay.find((s) => s.type === "general");
   const genTitle = tx(genSession?.title || "일반 오후예배");
   return {
-    count: memberIds.length,
+    count: memberIds.length + visitorCount,
+    visitorCount,
     memberIds,
     mode: "general",
     label: genTitle,
@@ -2763,6 +2786,19 @@ export interface ChurchStoreContextValue extends ChurchStoreData {
     reason?: string;
     track?: Exclude<AttendanceTrack, "program">;
   }) => void;
+  /** 이름을 적은 방문자 추가 (교적에는 등록하지 않음). 출석 완료·휴회 날짜에는 무시 */
+  addAttendanceVisitors: (params: {
+    date: string;
+    service: VisitorService;
+    names: string[];
+  }) => void;
+  /** 이름을 모르는 방문자 인원수 (0이면 기록을 지움) */
+  setAnonymousVisitors: (params: {
+    date: string;
+    service: VisitorService;
+    count: number;
+  }) => void;
+  removeAttendanceVisitor: (id: string) => void;
   /** 출석 완료(잠금)·해제. groupId 를 주면 그 목장의 주일 오전 출석만 (목장 리더) */
   setAttendanceLock: (params: {
     date: string;
@@ -4115,10 +4151,68 @@ export function ChurchStoreProvider({
             ...takeTrackDay(prev.afternoonSessions, date, track).rest,
             buildAfternoonOff(date, reason),
           ],
+          attendanceVisitors: prev.attendanceVisitors.some(
+            (v) => v.date === date && v.service === "afternoon"
+          )
+            ? prev.attendanceVisitors.filter(
+                (v) => !(v.date === date && v.service === "afternoon")
+              )
+            : prev.attendanceVisitors,
         };
       });
     },
     [setData]
+  );
+
+  /** 방문자 기록을 고칠 수 있는 날짜인지 — 출석 완료된 예배와 휴회한 오후예배는 제외 (목장 리더는 대상 아님) */
+  const updateVisitors = useCallback(
+    (
+      date: string,
+      service: VisitorService,
+      update: (list: AttendanceVisitor[]) => AttendanceVisitor[]
+    ) => {
+      setData((prev) => {
+        if (leaderScopeRef.current !== null) return prev;
+        if (isAttendanceLocked(prev.attendanceLocks, date, service)) return prev;
+        if (service === "afternoon" && getAfternoonOffMap(prev.afternoonSessions).has(date))
+          return prev;
+        const next = update(prev.attendanceVisitors);
+        return next === prev.attendanceVisitors ? prev : { ...prev, attendanceVisitors: next };
+      });
+    },
+    [setData]
+  );
+
+  const addAttendanceVisitors = useCallback(
+    (params: { date: string; service: VisitorService; names: string[] }) => {
+      if (params.names.length === 0) return;
+      const added = buildNamedVisitors(params);
+      updateVisitors(params.date, params.service, (list) => [...list, ...added]);
+    },
+    [updateVisitors]
+  );
+
+  const setAnonymousVisitors = useCallback(
+    (params: { date: string; service: VisitorService; count: number }) => {
+      const { date, service } = params;
+      const record = buildAnonymousVisitor(date, service, clampVisitorCount(params.count));
+      updateVisitors(date, service, (list) => {
+        const current = list.find((v) => v.id === record.id)?.count ?? 0;
+        if (current === record.count) return list;
+        const rest = list.filter((v) => v.id !== record.id);
+        return record.count > 0 ? [...rest, record] : rest;
+      });
+    },
+    [updateVisitors]
+  );
+
+  const removeAttendanceVisitor = useCallback(
+    (id: string) => {
+      const target = dataRef.current.attendanceVisitors.find((v) => v.id === id);
+      if (!target) return;
+      updateVisitors(target.date, target.service, (list) => list.filter((v) => v.id !== id));
+    },
+    [updateVisitors]
   );
 
   const setAttendanceLock = useCallback(
@@ -6814,6 +6908,9 @@ export function ChurchStoreProvider({
       toggleAfternoonAttendance,
       switchAfternoonDateMode,
       setAfternoonOff,
+      addAttendanceVisitors,
+      setAnonymousVisitors,
+      removeAttendanceVisitor,
       setAttendanceLock,
       addCellGroup,
       reorderCellGroups,
@@ -6929,6 +7026,9 @@ export function ChurchStoreProvider({
       toggleAfternoonAttendance,
       switchAfternoonDateMode,
       setAfternoonOff,
+      addAttendanceVisitors,
+      setAnonymousVisitors,
+      removeAttendanceVisitor,
       setAttendanceLock,
       addCellGroup,
       reorderCellGroups,
