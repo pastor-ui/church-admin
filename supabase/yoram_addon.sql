@@ -128,13 +128,37 @@ update public.yoram_sessions
  where expires_at > now()
    and expires_at < last_used_at + interval '1 year';
 
--- 1-5. 개인별 66권 1,189장 성경읽기 기록
+-- 1-5. 개인별 66권 1,189장 성경읽기 기록 (해마다 따로 저장 · 지난해 기록은 그대로 남음)
 create table if not exists public.yoram_bible_progress (
   member_id text not null references public.members (id) on delete cascade,
+  plan_year integer not null,
   chapter_key text not null,
   checked_at timestamptz not null default now(),
-  primary key (member_id, chapter_key)
+  primary key (member_id, plan_year, chapter_key)
 );
+-- 연도 칸이 없던 때 만든 표는 칸을 더하고, 이미 읽은 장은 그때 화면에 보이던 해의 기록으로 둠
+--   ※ 연도 칸이 없을 때 한 번만 실행되며, 기록을 지우지 않습니다.
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.columns
+     where table_schema = 'public'
+       and table_name = 'yoram_bible_progress'
+       and column_name = 'plan_year'
+  ) then
+    alter table public.yoram_bible_progress add column plan_year integer;
+    update public.yoram_bible_progress
+       set plan_year = greatest(
+             (select bible_plan_year from public.yoram_settings where id = 1),
+             extract(year from checked_at at time zone 'Asia/Seoul')::integer
+           );
+    alter table public.yoram_bible_progress
+      alter column plan_year set not null,
+      drop constraint yoram_bible_progress_pkey,
+      add constraint yoram_bible_progress_pkey primary key (member_id, plan_year, chapter_key);
+  end if;
+end;
+$$;
 
 -- 1-6. 실시간 기도요청
 create table if not exists public.yoram_prayer_requests (
@@ -1017,8 +1041,28 @@ begin
 end;
 $$;
 
--- 5-5. 개인별 성경읽기 기록 조회
-create or replace function public.yoram_get_bible_progress(p_token text)
+-- 5-5. 개인별 성경읽기 기록 조회 (한 해의 기록만)
+--   ※ 요람 앱이 화면에 보이는 해(p_year)를 함께 보냅니다. 연도를 보내지 않는 예전 앱은 지금 읽는 해로 봅니다.
+--   지금 읽는 해: 교적 앱에서 정한 시작 연도가 되기 전에는 시작 연도, 그 뒤로는 올해
+create or replace function public._yoram_bible_year()
+returns integer
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select greatest(
+    (select bible_plan_year from public.yoram_settings where id = 1),
+    extract(year from now() at time zone 'Asia/Seoul')::integer
+  );
+$$;
+revoke execute on function public._yoram_bible_year() from public, anon, authenticated;
+
+drop function if exists public.yoram_get_bible_progress(text);
+create or replace function public.yoram_get_bible_progress(
+  p_token text,
+  p_year integer default null
+)
 returns table (
   chapter_key text,
   checked_at timestamptz
@@ -1040,15 +1084,18 @@ begin
   select bp.chapter_key, bp.checked_at
     from public.yoram_bible_progress bp
    where bp.member_id = v_member_id
+     and bp.plan_year = coalesce(p_year, public._yoram_bible_year())
    order by bp.chapter_key asc;
 end;
 $$;
 
 -- 5-6. 개인별 성경읽기 장 단위 다중 토글 (오늘 읽기 3~4장 일괄 체크 지원)
+drop function if exists public.yoram_toggle_bible_chapters(text, text[], boolean);
 create or replace function public.yoram_toggle_bible_chapters(
   p_token text,
   p_chapter_keys text[],
-  p_checked boolean
+  p_checked boolean,
+  p_year integer default null
 )
 returns jsonb
 language plpgsql
@@ -1057,12 +1104,18 @@ set search_path = public, extensions
 as $$
 declare
   v_member_id text;
+  v_year integer := coalesce(p_year, public._yoram_bible_year());
   v_keys text[];
   v_total integer;
 begin
   v_member_id := public._yoram_resolve_session(p_token);
   if v_member_id is null then
     return jsonb_build_object('ok', false, 'message', '인증 세션이 만료되었습니다.');
+  end if;
+
+  -- 해가 바뀌는 때와 해외에 있는 성도를 위해 한 해 차이까지 받음
+  if abs(v_year - public._yoram_bible_year()) > 1 then
+    return jsonb_build_object('ok', false, 'message', '휴대폰의 날짜가 맞는지 확인해 주세요.');
   end if;
 
   v_keys := array(
@@ -1074,20 +1127,22 @@ begin
 
   if cardinality(v_keys) > 0 then
     if coalesce(p_checked, true) then
-      insert into public.yoram_bible_progress (member_id, chapter_key, checked_at)
-      select v_member_id, u.k, now()
+      insert into public.yoram_bible_progress (member_id, plan_year, chapter_key, checked_at)
+      select v_member_id, v_year, u.k, now()
         from unnest(v_keys) as u(k)
-      on conflict (member_id, chapter_key) do nothing;
+      on conflict (member_id, plan_year, chapter_key) do nothing;
     else
       delete from public.yoram_bible_progress
        where member_id = v_member_id
+         and plan_year = v_year
          and chapter_key = any (v_keys);
     end if;
   end if;
 
   select count(*)::integer into v_total
     from public.yoram_bible_progress
-   where member_id = v_member_id;
+   where member_id = v_member_id
+     and plan_year = v_year;
 
   return jsonb_build_object('ok', true, 'total_checked', v_total);
 end;
@@ -1269,8 +1324,8 @@ begin
     'yoram_get_photos(text, text[])',
     'yoram_get_birthdays(text, integer)',
     'yoram_get_lunar_birthdays(text)',
-    'yoram_get_bible_progress(text)',
-    'yoram_toggle_bible_chapters(text, text[], boolean)',
+    'yoram_get_bible_progress(text, integer)',
+    'yoram_toggle_bible_chapters(text, text[], boolean, integer)',
     'yoram_submit_prayer(text, text, text)',
     'yoram_submit_profile_request(text, text, text, text)'
   ]

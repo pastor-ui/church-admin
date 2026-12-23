@@ -384,7 +384,7 @@ export function YoramMediaLinksSection({
             </label>
             <div className="flex items-center gap-2">
               <label className="text-xs font-semibold text-slate-600">
-                적용 연도
+                시작 연도
               </label>
               <input
                 type="number"
@@ -400,6 +400,9 @@ export function YoramMediaLinksSection({
                 className="w-24 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold tabular-nums text-slate-900 disabled:bg-slate-100"
               />
             </div>
+            <p className="w-full text-[11px] text-slate-500">
+              새해가 되면 그해 읽기표로 저절로 바뀌고 체크도 새로 시작하므로, 해마다 고치지 않아도 됩니다. 지난해 기록은 지우지 않고 남겨 둡니다.
+            </p>
           </div>
         </div>
 
