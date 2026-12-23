@@ -502,8 +502,13 @@ function MainShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen flex flex-col lg:flex-row bg-slate-100/80">
       {/* Desktop Left Sidebar */}
       <aside className="no-print hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:left-0 bg-white border-r border-slate-300 z-40 pointer-events-auto">
-        {/* Brand Header */}
-        <div className="flex items-center gap-3 px-5 h-[72px] border-b border-slate-300 shrink-0">
+        {/* Brand Header — 누르면 메인 홈 (메인 홈이 없는 권한은 그 계정의 첫 화면) */}
+        <Link
+          href={homePath}
+          prefetch={false}
+          title={homePath === "/" ? "메인 홈으로" : undefined}
+          className="flex items-center gap-3 px-5 h-[72px] border-b border-slate-300 shrink-0 hover:bg-slate-50 transition-colors"
+        >
           <ChurchLogo className="w-10 h-10 rounded-xl shadow-sm" />
           <div className="min-w-0">
             <p className="text-xl leading-tight font-bold text-slate-900 tracking-tight truncate">
@@ -513,7 +518,7 @@ function MainShell({ children }: { children: React.ReactNode }) {
               교적 · 목회 · 재정 관리
             </p>
           </div>
-        </div>
+        </Link>
 
         {/* Navigation Links */}
         <nav className="flex-1 px-3 py-4 flex flex-col justify-between overflow-y-auto">
