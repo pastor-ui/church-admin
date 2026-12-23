@@ -2047,6 +2047,10 @@ export function getConsecutiveAbsences(
       continue;
     }
 
+    // 등록하기 전 주일은 결석으로 세지 않음 (등록일이 없거나 날짜 형식이 아니면 전체 기록 기준)
+    const registeredDate = /^\d{4}-\d{2}-\d{2}$/.test(member.registeredDate ?? "")
+      ? member.registeredDate
+      : "";
     let streak = 0;
     let lastAttendedDate: string | null = null;
 
@@ -2055,7 +2059,7 @@ export function getConsecutiveAbsences(
         lastAttendedDate = rec.date;
         break;
       }
-      streak += 1;
+      if (rec.date >= registeredDate) streak += 1;
     }
 
     if (streak >= minWeeks) {

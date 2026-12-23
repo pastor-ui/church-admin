@@ -818,6 +818,48 @@ begin
 end;
 $$;
 
+-- 5-4b. 음력 생일 성도 목록 (음력 월 · 일)
+--   ※ 올해 양력 며칠인지는 해마다 달라지므로 요람 앱이 휴대폰에서 계산합니다.
+create or replace function public.yoram_get_lunar_birthdays(p_token text)
+returns table (
+  id text,
+  name text,
+  "position" text,
+  group_name text,
+  birth_month integer,
+  birth_day integer
+)
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+#variable_conflict use_column
+declare
+  v_member_id text;
+begin
+  v_member_id := public._yoram_resolve_session(p_token);
+  if v_member_id is null then
+    return;
+  end if;
+
+  return query
+  select
+    m.id,
+    m.name,
+    coalesce(m.data ->> 'role', '') as "position",
+    coalesce(cg.data ->> 'name', '') as group_name,
+    cast(substring(m.data ->> 'birthDate' from 6 for 2) as integer) as birth_month,
+    cast(substring(m.data ->> 'birthDate' from 9 for 2) as integer) as birth_day
+  from public.members m
+  left join public.cell_groups cg
+    on cg.id = public._yoram_group_id(m.status, m.cell_group_id, m.data)
+  where public._yoram_is_member(m.status, m.data)
+    and m.data ->> 'birthCalendar' = '음력'
+    and coalesce(m.data ->> 'birthDate', '') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+  order by m.name asc;
+end;
+$$;
+
 -- 5-5. 개인별 성경읽기 기록 조회
 create or replace function public.yoram_get_bible_progress(p_token text)
 returns table (
@@ -1057,7 +1099,7 @@ grant select, update, delete on public.yoram_prayer_requests to authenticated;
 revoke all on public.yoram_profile_requests from public, anon, authenticated;
 grant select, update, delete on public.yoram_profile_requests to authenticated;
 
--- 요람 보안 RPC 8종 실행 권한 (anon · authenticated 허용)
+-- 요람 보안 RPC 9종 실행 권한 (anon · authenticated 허용)
 do $$
 declare
   f text;
@@ -1067,6 +1109,7 @@ begin
     'yoram_validate_session(text)',
     'yoram_get_directory(text)',
     'yoram_get_birthdays(text, integer)',
+    'yoram_get_lunar_birthdays(text)',
     'yoram_get_bible_progress(text)',
     'yoram_toggle_bible_chapters(text, text[], boolean)',
     'yoram_submit_prayer(text, text, text)',

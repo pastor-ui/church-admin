@@ -16,7 +16,7 @@ church-admin/
 ├── .env.example             환경변수 예시 → .env.local 로 복사
 ├── supabase/
 │   ├── install.sql          통합 설치 SQL (테이블·RLS·트리거·RPC·실시간)
-│   └── yoram_addon.sql      모바일 요람 확장팩 SQL (테이블 8종·보안 RPC 8종·Storage 버킷)
+│   └── yoram_addon.sql      모바일 요람 확장팩 SQL (테이블 8종·보안 RPC 9종·Storage 버킷)
 ├── public/                  아이콘 · 웹앱 매니페스트
 └── src/
     ├── app/                 화면 주소

@@ -785,7 +785,7 @@ export function DonationReceiptTab() {
             </select>
           </div>
 
-          <div className="flex flex-wrap items-center lg:justify-end gap-2 min-w-0 max-w-full md:shrink-0">
+          <div className="flex flex-wrap items-center lg:justify-end gap-2 min-w-0 max-w-full">
             {canManage && (
               <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer">
                 <input

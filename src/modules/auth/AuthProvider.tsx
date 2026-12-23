@@ -32,7 +32,8 @@ const PREVIEW_STORAGE_KEY = "church-admin-auth-preview-v1";
 /** 비밀번호 최소 길이 (사용 신청·비밀번호 변경 공통) */
 export const PASSWORD_MIN_LENGTH = 8;
 
-export type AuthStatus = "loading" | "signedOut" | "pending" | "ready";
+/** unreachable: 로그인은 되어 있으나 네트워크 오류로 권한을 아직 한 번도 확인하지 못함 (승인 대기와 다름) */
+export type AuthStatus = "loading" | "signedOut" | "pending" | "unreachable" | "ready";
 
 export interface AuthActionResult {
   ok: boolean;
@@ -264,7 +265,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       // 조회하는 동안 로그아웃하거나 다른 계정으로 바뀌었으면 이전 계정의 결과는 버림
       if (userIdRef.current !== userId) return;
-      if (error || !data) {
+      if (error) {
+        // 조회 실패(네트워크 등)는 권한이 바뀐 것이 아님 → 이미 확인한 본인 권한은 유지해 쓰던 화면을 닫지 않음
+        setProfile((prev) => (prev && prev.id === userId ? prev : null));
+      } else if (!data) {
         setProfile(null);
       } else {
         const next = toProfile(data as unknown as ProfileRow);
@@ -327,18 +331,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     ? "signedOut"
     : loadedUserId !== session.user.id
     ? "loading"
+    : !profile && profileLoadFailed
+    ? "unreachable"
     : !profile || profile.role === "pending"
     ? "pending"
     : "ready";
 
+  // 권한을 확인하지 못한 상태: 네트워크 복구 즉시, 그리고 10초마다 자동으로 다시 조회
+  useEffect(() => {
+    if (status !== "unreachable") return;
+    const retry = () => void loadProfile();
+    const timer = window.setInterval(retry, 10_000);
+    window.addEventListener("online", retry);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("online", retry);
+    };
+  }, [status, loadProfile]);
+
   // 로그아웃·세션 만료·승인 대기 상태에서는 교회 데이터 캐시(IndexedDB)를 즉시 삭제
-  //  (프로필 조회가 오류로 실패한 경우는 승인 대기가 확인된 것이 아니므로 지우지 않음)
+  //  (권한을 확인하지 못한 unreachable 은 승인 대기가 확인된 것이 아니므로 지우지 않음)
   useEffect(() => {
     if (mode !== "cloud") return;
-    if (status === "signedOut" || (status === "pending" && !profileLoadFailed)) {
+    if (status === "signedOut" || status === "pending") {
       void clearAllSnapshots();
     }
-  }, [mode, status, profileLoadFailed]);
+  }, [mode, status]);
 
   const user: AuthUser | null = useMemo(() => {
     if (mode === "local") return LOCAL_USER;

@@ -270,6 +270,38 @@ function LeaderShell() {
   );
 }
 
+/** 로그인은 되어 있으나 인터넷 문제로 권한을 확인하지 못한 화면 — 연결되면 자동으로 넘어감 */
+function ConnectionError({ onRetry }: { onRetry: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-slate-100/80 px-4">
+      <div className="max-w-md w-full bg-white rounded-3xl border border-slate-300 shadow-sm p-6 space-y-4 text-center">
+        <div className="mx-auto w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center">
+          <TriangleAlert className="w-6 h-6" />
+        </div>
+        <h1 className="text-lg font-bold text-slate-900">인터넷 연결을 확인해 주세요</h1>
+        <p className="text-sm text-slate-600 leading-relaxed break-keep">
+          서버에 연결하지 못했습니다. 저장된 자료는 그대로 있으며, 연결되면 자동으로
+          열립니다.
+        </p>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            await onRetry();
+            setBusy(false);
+          }}
+          className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-70 text-sm font-bold text-white"
+        >
+          <RefreshCw className={`w-4 h-4 ${busy ? "animate-spin" : ""}`} />
+          다시 연결
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** 권한·로그인·클라우드 로딩 게이트 */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -286,6 +318,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [tabTitle, pathname]);
 
   if (auth.status === "loading") return <Splash text="불러오는 중…" />;
+  if (auth.status === "unreachable") return <ConnectionError onRetry={auth.refreshProfile} />;
   if (auth.status === "signedOut" || auth.status === "pending") {
     return <LoginScreen />;
   }
