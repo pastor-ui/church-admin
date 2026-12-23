@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowRight, Clock, Loader2, RefreshCw } from "lucide-react";
+import { ArrowRight, Clock, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
 import type { SetupStatus } from "@/lib/managed-install";
 import { useAuth } from "../AuthProvider";
 import { PASSWORD_MIN_LENGTH } from "../types";
@@ -184,6 +184,14 @@ export function FirstSetup({
         {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <ArrowRight className="w-5 h-5" />}
         {busy ? "준비하는 중…" : "시작하기"}
       </button>
+
+      <p className="flex items-start gap-2 text-xs text-slate-500 leading-relaxed break-keep">
+        <ShieldCheck className="w-4 h-4 shrink-0 text-teal-700" />
+        <span>
+          적으신 내용은 <strong className="text-slate-700">우리 교회 계정의 저장소에만</strong> 저장되고, 이
+          앱을 만든 사람에게는 전달되지 않습니다. 비밀번호는 아무도 읽을 수 없게 암호화되어 저장됩니다.
+        </span>
+      </p>
     </form>
   );
 }
