@@ -69,6 +69,11 @@ export function canAccessPath(input: RoleInput, pathname: string): boolean {
   });
 }
 
+/** `교회 설정` 화면을 열 수 있는 계정인지 (재정 담당자·목장 리더 단독 계정은 불가) */
+export function canOpenSettings(input: RoleInput): boolean {
+  return !isLeaderOnly(input) && canAccessPath(input, "/settings");
+}
+
 /**
  * 현재 화면에서 입력·수정·삭제 버튼을 쓸 수 있는지 (화면 단위 열람 전용 판별)
  *  - 단일 권한: 열람 전용만 전부 잠금 (기존 동작)

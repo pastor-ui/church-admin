@@ -44,7 +44,7 @@ export function ProgramInfoButton({
 }
 
 /**
- * 프로그램 정보 (프로그램 이름 · 제작자 · 소망 문구 · 사용 원칙)
+ * 프로그램 정보 (프로그램 이름 · 버전 · 제작자 · 소망 문구 · 사용 원칙)
  *  제작자 이름과 메일은 앱 안에서 이 창에만 둠 (홈 · 로그인 · 인쇄물에는 넣지 않음)
  */
 export function ProgramInfoModal({ onClose }: { onClose: () => void }) {
@@ -90,7 +90,12 @@ export function ProgramInfoModal({ onClose }: { onClose: () => void }) {
             >
               {PROGRAM_NAME}
             </h2>
-            <p className="text-[13px] font-medium text-slate-500 break-keep">{PROGRAM_SUBTITLE}</p>
+            <p className="text-[13px] font-medium text-slate-500 break-keep">
+              {PROGRAM_SUBTITLE}
+              <span className="ml-2 text-[11px] font-normal text-slate-400 whitespace-nowrap">
+                버전 {process.env.NEXT_PUBLIC_APP_VERSION}
+              </span>
+            </p>
           </div>
           <button
             ref={closeRef}

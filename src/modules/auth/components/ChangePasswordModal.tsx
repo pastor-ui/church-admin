@@ -24,7 +24,7 @@ function SuccessToast({ text, onDone }: { text: string; onDone: () => void }) {
 }
 
 /**
- * 로그인한 본인 계정 비밀번호 변경 모달 (PC 사이드바·모바일 전체 메뉴·승인 대기 화면 공통)
+ * 로그인한 본인 계정 비밀번호 변경 모달 (교회 설정 · 설정 화면이 없는 계정의 계정 칸 · 승인 대기 화면 공통)
  *  - supabase.auth.updateUser({ password }) — 관리자 도움 없이 즉시 변경
  *  - body 로 포털 렌더링 → 사이드바·하단 시트의 쌓임 맥락과 무관하게 화면 중앙에 표시
  */

@@ -26,7 +26,7 @@ import {
   formatRoleCombo,
   type UserRole,
 } from "../types";
-import { getHomePath } from "../permissions";
+import { canOpenSettings, getHomePath } from "../permissions";
 import { ChangePasswordModal } from "./ChangePasswordModal";
 import { useLabelText } from "@/modules/settings/use-church-labels";
 
@@ -101,6 +101,8 @@ export function AccountFooter({
   const { cellGroups, access, dataMode } = useChurchStore();
   const [open, setOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const passwordHere =
+    dataMode === "cloud" && !auth.isPreviewing && !canOpenSettings(auth.actualRoles);
   const leaderGroups = cellGroups.filter((g) => !isNewcomerTeamGroup(g));
   // 목장 리더를 누르면 바로 아래에 목장 칩 목록이 펼쳐짐 (한 번 터치로 해당 목장 리더 화면)
   const [leaderOpen, setLeaderOpen] = useState(false);
@@ -205,8 +207,8 @@ export function AccountFooter({
         </div>
       </div>
 
-      {/* 본인 계정 비밀번호 변경 (클라우드 모드 · 로컬 샘플 모드는 계정이 없어 숨김) */}
-      {dataMode === "cloud" && !auth.isPreviewing && (
+      {/* 비밀번호 변경은 교회 설정 > 사용자 · 권한(MyPasswordCard)에 있음. 설정 화면이 없는 계정만 여기서 변경 */}
+      {passwordHere && (
         <button
           type="button"
           onClick={() => setPasswordOpen(true)}
@@ -323,7 +325,7 @@ export function AccountFooter({
         </div>
       )}
 
-      {dataMode === "cloud" && (
+      {passwordHere && (
         <ChangePasswordModal open={passwordOpen} onClose={() => setPasswordOpen(false)} />
       )}
     </div>

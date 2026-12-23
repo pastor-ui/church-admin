@@ -23,6 +23,7 @@ import { YoramManagementTab } from "./YoramManagementTab";
 import { PageTitle } from "@/components/PageTitle";
 import { useChurchStore } from "@/lib/mock-store";
 import { useAuth } from "@/modules/auth/AuthProvider";
+import { MyPasswordCard } from "@/modules/auth/components/MyPasswordCard";
 import { useLabelText } from "@/modules/settings/use-church-labels";
 import { useYoramNotifications } from "@/modules/yoram";
 
@@ -146,7 +147,12 @@ export function SettingsView() {
         {activeTab === "seal" && <SealAndDocsTab />}
         {activeTab === "org" && <OrgAndProgramsTab />}
         {activeTab === "finance" && <FinanceItemsTab />}
-        {activeTab === "users" && <UsersRolesTab />}
+        {activeTab === "users" && (
+          <>
+            <UsersRolesTab />
+            <MyPasswordCard />
+          </>
+        )}
         {activeTab === "yoram" && <YoramManagementTab />}
         {activeTab === "backup" && <BackupDataTab />}
       </div>
