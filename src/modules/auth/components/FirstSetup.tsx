@@ -46,7 +46,15 @@ function Field({
 }
 
 /** 설치하고 처음 연 화면: 교회 이름과 담임목사 계정을 한 번에 만들고 바로 시작 */
-export function FirstSetup({ open, onReload }: { open: boolean; onReload: () => void }) {
+export function FirstSetup({
+  open,
+  outsideSeoul,
+  onReload,
+}: {
+  open: boolean;
+  outsideSeoul: boolean;
+  onReload: () => void;
+}) {
   const { signUp } = useAuth();
   const [churchName, setChurchName] = useState("");
   const [name, setName] = useState("");
@@ -108,6 +116,14 @@ export function FirstSetup({ open, onReload }: { open: boolean; onReload: () => 
           교회 이름과 담임목사님 계정만 만들면 됩니다.
         </p>
       </div>
+
+      {outsideSeoul && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 leading-relaxed break-keep">
+          <strong className="block">저장소가 서울이 아닌 곳에 만들어졌습니다.</strong>
+          한국에서 쓰시면 화면이 느릴 수 있고, 지역은 나중에 바꿀 수 없습니다. 자료를 넣기 전인 지금 지우고{" "}
+          <strong>Seoul</strong>로 다시 설치하시기를 권합니다. 해외에 계시면 그대로 쓰셔도 됩니다.
+        </div>
+      )}
 
       <Field
         label="교회 이름"

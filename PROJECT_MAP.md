@@ -14,6 +14,7 @@ church-admin/
 ├── PLAN.md                  설계 규칙
 ├── LICENSE                  사용 조건 (비영리 무료)
 ├── .env.example             환경변수 예시 → .env.local 로 복사
+├── docs/install/            안내서(README)에 쓰는 설치 화면 그림
 ├── .github/workflows/       새 버전 받기 (설치 단추로 만든 교회에서만 동작)
 ├── scripts/
 │   ├── setup-database.mjs   배포할 때 자료 저장소 자동 준비 (npm run build 가 먼저 실행)

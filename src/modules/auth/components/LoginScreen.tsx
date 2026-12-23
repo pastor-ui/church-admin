@@ -562,7 +562,7 @@ function ManagedLogin() {
   if (setup === "error" || setup.claimed) return <CloudLogin />;
   return (
     <Frame>
-      <FirstSetup open={setup.open} onReload={reload} />
+      <FirstSetup open={setup.open} outsideSeoul={setup.outsideSeoul} onReload={reload} />
     </Frame>
   );
 }

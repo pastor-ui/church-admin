@@ -10,6 +10,8 @@ export interface SetupStatus {
   claimed: boolean;
   /** 첫 담임목사 계정을 지금 만들 수 있는지 (설치 후 3일) */
   open: boolean;
+  /** 저장소가 서울이 아닌 곳에 만들어졌는지 (첫 계정을 만들기 전에만 알려 줌) */
+  outsideSeoul: boolean;
 }
 
 export interface SignupRequest {

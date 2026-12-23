@@ -48,10 +48,27 @@
 
 1. 이 안내서 맨 위의 **Deploy** 단추를 누르고 **Continue with GitHub**로 들어갑니다. Vercel에 따로 가입하지 않아도 이때 함께 가입됩니다. 요금제를 물으면 무료인 **Hobby**를 고릅니다.
 2. 저장소 이름은 그대로 두고 만듭니다. **Private(비공개)** 도 그대로 둡니다.
-3. **Supabase**를 추가하라는 칸이 나오면 추가합니다.
-   - **Region(지역)**: **Seoul**을 고릅니다. 나중에 바꿀 수 없습니다.
-   - **요금제**: **Free**를 고릅니다.
-4. 배포가 시작되면 3~5분 기다립니다. 교회 장부 틀도 이때 자동으로 만들어집니다.
+3. **Supabase** 옆의 **Add**를 누르고, 이어서 **Accept and Create**(약관 동의)를 누릅니다.
+
+   <img src="docs/install/1-add-supabase.png" width="420" alt="Supabase 옆의 Add 단추"> <img src="docs/install/2-accept.png" width="420" alt="Accept and Create 단추">
+
+4. ⚠️ **여기가 가장 중요합니다. 지역을 꼭 서울로 바꿔 주세요.**
+   맨 위 **Primary Region** 칸을 눌러 `Seoul`을 치고 **Seoul, South Korea (Northeast)** 를 고릅니다. 눈에 잘 띄지 않아 지나치기 쉬운데, **나중에 바꿀 수 없습니다.** 요금제는 **Supabase Free Plan($0)** 그대로 두고 **Continue**를 누릅니다.
+
+   <img src="docs/install/3-region-seoul.png" width="480" alt="Primary Region 칸에서 Seoul, 요금제에서 Free Plan을 고른 화면">
+
+5. 확인 화면에서 **Primary Region이 Seoul인지 한 번 더** 봅니다. 다르면 **Back**을 눌러 고칩니다. 맞으면 **Create**를 누릅니다.
+
+   <img src="docs/install/4-confirm.png" width="480" alt="Primary Region이 Seoul인지 보고 Create를 누르는 화면">
+
+6. 배포가 시작되면 3~5분 기다립니다. 교회 장부 틀도 이때 자동으로 만들어집니다.
+
+<details>
+<summary><b>빨간 글씨로 "You are already a member of an organization named …"가 나올 때</b></summary>
+
+이미 쓰시던 Supabase 계정에 같은 이름의 조직이 있다는 뜻입니다. 새 탭에서 [Supabase 조직 설정](https://supabase.com/dashboard/org/_/general)을 열어 **Organization name**을 다른 이름으로 바꾸고 저장한 뒤, 원래 창에서 **Accept and Create**를 다시 누르세요. 이름만 바뀌고 저장된 자료는 그대로입니다. 같은 페이지에 있는 **삭제(Delete)** 단추는 누르지 마세요.
+
+</details>
 
 ### ③ 교회 이름과 계정 만들기
 
