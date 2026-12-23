@@ -100,7 +100,7 @@
 
 ### ⑤ 성도용 요람 앱도 쓰기 (선택)
 
-**교회 설정 > 요람 앱 관리**에서 **요람 앱 만들기**를 누릅니다. Supabase를 고르는 칸에서는 새로 만들지 말고 **교적 앱을 설치할 때 만든 저장소**를 고릅니다.
+**교회 설정 > 요람 앱 관리**에서 **요람 앱 만들기**를 누릅니다. **Create**를 누르고, Supabase 옆의 **Add**를 누른 뒤, **Existing Database**라고 적힌 줄의 **Connect**와 **Acknowledge and Continue**를 차례로 누르면 됩니다. 화면 그림은 [요람 안내서](https://github.com/pastor-ui/church-yoram#readme)에 있습니다.
 
 <details>
 <summary><b>설치 단추를 쓰지 않고 직접 설치하기 (이미 Supabase를 쓰고 계신 분)</b></summary>
