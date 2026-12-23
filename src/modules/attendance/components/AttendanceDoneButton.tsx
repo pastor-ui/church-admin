@@ -52,7 +52,7 @@ export function AttendanceStateText({
   after: string;
 }) {
   return (
-    <span className="inline-grid whitespace-nowrap">
+    <span className="inline-grid sm:whitespace-nowrap break-keep">
       <span className={`col-start-1 row-start-1 ${done ? "invisible" : ""}`}>{before}</span>
       <span className={`col-start-1 row-start-1 ${done ? "" : "invisible"}`}>{after}</span>
     </span>

@@ -112,14 +112,14 @@ function AbsenteeTag() {
   );
 }
 
-/** 출석 인원 아래 한 줄 — 좁은 화면에서는 쉼표 뒤에서 줄이 바뀜 */
+/** 출석 인원 옆 한 줄 — 짧게 `활동 N명, 방문 N명`만. 좁으면 쉼표 뒤에서 줄이 바뀜 */
 function AttendanceBasisText({ active, visitors }: { active: number; visitors: number }) {
   return (
     <>
       <span className="whitespace-nowrap">
-        활동성도 {active}명{visitors > 0 && ","}
+        활동 {active}명{visitors > 0 && ","}
       </span>{" "}
-      {visitors > 0 && <span className="whitespace-nowrap">방문자 {visitors}명</span>}
+      {visitors > 0 && <span className="whitespace-nowrap">방문 {visitors}명</span>}
     </>
   );
 }
@@ -142,7 +142,7 @@ function VisitorToggleButton({
       type="button"
       onClick={onToggle}
       aria-expanded={open}
-      className={`${UI_TOOLBAR_BTN} border ${
+      className={`${UI_TOOLBAR_BTN} max-sm:px-2.5 border ${
         open
           ? "bg-indigo-50 text-indigo-900 border-indigo-400 ring-1 ring-indigo-400/25"
           : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
@@ -1418,7 +1418,7 @@ export function AttendanceView() {
       {activeTab === "morning" && (
         <div className="w-full space-y-5">
           {/* Control & Live Summary Bar (공통 44px 규격 · 오후예배 상단 1줄과 100% 동일) */}
-          <div className="bg-white rounded-2xl border border-slate-300 shadow-sm p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="bg-white rounded-2xl border border-slate-300 shadow-sm p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-3 xl:gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <DateBadgePicker
                 value={morningDate}
@@ -1448,8 +1448,8 @@ export function AttendanceView() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between lg:justify-end gap-3">
-              <div className="flex items-center gap-2 empty:hidden">
+            <div className="flex items-stretch sm:items-center xl:justify-end gap-2">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 shrink-0 empty:hidden">
                 <VisitorToggleButton
                   open={visitorPanelOpen}
                   count={morningVisitorCount}
@@ -1458,12 +1458,12 @@ export function AttendanceView() {
                 />
                 {renderDoneButton("morning")}
               </div>
-              <div className="flex flex-1 lg:flex-none items-center gap-2 sm:gap-4 bg-teal-50/70 border border-teal-200/80 rounded-2xl px-3 sm:px-4 py-2.5 sm:shrink-0 justify-between lg:justify-end">
+              <div className="flex flex-wrap sm:flex-nowrap flex-1 xl:flex-none min-w-0 xl:shrink-0 items-center content-center justify-between gap-x-2.5 bg-teal-50/70 border border-teal-200/80 rounded-2xl px-2.5 sm:px-3.5 py-2 sm:py-2.5">
                 <div>
-                  <p className="text-[13px] font-semibold text-teal-700 whitespace-nowrap">
+                  <p className="text-[13px] font-semibold text-teal-700">
                     <AttendanceStateText
                       done={morningLocked}
-                      before="주일 오전 실시간 출석"
+                      before="주일 오전 출석"
                       after="주일 오전 출석 완료"
                     />
                   </p>
@@ -1947,7 +1947,7 @@ export function AttendanceView() {
               {/* Session Selector & Counter Card — 상단 첫 줄은 주일 오전예배와 100% 동일 양식 */}
               <div className="bg-white rounded-2xl border border-slate-300 shadow-sm p-4 sm:p-5 space-y-3.5">
                 {/* 공통 1줄: 날짜 선택 + 최근 주일 단축 버튼(44px) | 우측 실시간 출석 인원 카드 */}
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 xl:gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <DateBadgePicker
                       value={afternoonDate}
@@ -1986,8 +1986,8 @@ export function AttendanceView() {
                   </div>
 
                   {/* Soft Pastel Counter Box */}
-                  <div className="flex flex-wrap items-center justify-between lg:justify-end gap-3">
-                    <div className="flex items-center gap-2 empty:hidden">
+                  <div className="flex items-stretch sm:items-center xl:justify-end gap-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 shrink-0 empty:hidden">
                       {track !== "program" && !afternoonOff && (
                         <VisitorToggleButton
                           open={visitorPanelOpen}
@@ -1998,9 +1998,9 @@ export function AttendanceView() {
                       )}
                       {renderDoneButton(lockService)}
                     </div>
-                    <div className="flex flex-1 lg:flex-none items-center gap-2 sm:gap-4 bg-sky-50/70 border border-sky-200/90 rounded-2xl px-3 sm:px-4 py-2.5 sm:shrink-0 justify-between lg:justify-end">
+                    <div className="flex flex-wrap sm:flex-nowrap flex-1 xl:flex-none min-w-0 xl:shrink-0 items-center content-center justify-between gap-x-2.5 bg-sky-50/70 border border-sky-200/90 rounded-2xl px-2.5 sm:px-3.5 py-2 sm:py-2.5">
                       <div>
-                        <p className="text-[13px] font-semibold text-sky-800 whitespace-nowrap">
+                        <p className="text-[13px] font-semibold text-sky-800">
                           <AttendanceStateText
                             done={afternoonLocked}
                             before={afternoonTitle}
