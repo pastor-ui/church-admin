@@ -4,7 +4,7 @@ import { version } from "./package.json";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   env: {
-    // 프로그램 정보 창에 보이는 버전 (배포 날짜. main 에 올릴 때마다 package.json 에서 바꿉니다)
+    // 프로그램·버전 정보 창에 보이는 버전 (배포 날짜. main 에 올릴 때마다 package.json 에서 바꿉니다)
     NEXT_PUBLIC_APP_VERSION: version,
     // 설치 단추로 연결한 저장소가 있을 때만 1. 직접 설치한 교회는 빈 값으로 굳어 기존 방식 그대로 동작합니다.
     NEXT_PUBLIC_MANAGED_INSTALL:

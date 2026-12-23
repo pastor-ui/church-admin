@@ -23,7 +23,7 @@ const PRINCIPLES: { title: string; text: string }[] = [
   },
 ];
 
-/** PC 사이드바 · 모바일 전체 메뉴 맨 아래의 작은 [프로그램 정보] 버튼 */
+/** PC 사이드바 · 모바일 전체 메뉴 맨 아래의 작은 [프로그램·버전 정보] 버튼 */
 export function ProgramInfoButton({
   onClick,
   className = "",
@@ -38,13 +38,13 @@ export function ProgramInfoButton({
       className={`w-full inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 ${className}`}
     >
       <Info className="w-3.5 h-3.5 shrink-0" />
-      프로그램 정보
+      프로그램·버전 정보
     </button>
   );
 }
 
 /**
- * 프로그램 정보 (프로그램 이름 · 버전 · 제작자 · 소망 문구 · 사용 원칙)
+ * 프로그램·버전 정보 (프로그램 이름 · 버전 · 제작자 · 소망 문구 · 사용 원칙)
  *  제작자 이름과 메일은 앱 안에서 이 창에만 둠 (홈 · 로그인 · 인쇄물에는 넣지 않음)
  */
 export function ProgramInfoModal({ onClose }: { onClose: () => void }) {
@@ -83,7 +83,7 @@ export function ProgramInfoModal({ onClose }: { onClose: () => void }) {
       >
         <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 shrink-0">
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-slate-500">프로그램 정보</p>
+            <p className="text-xs font-semibold text-slate-500">프로그램·버전 정보</p>
             <h2
               id="program-info-title"
               className="text-lg font-extrabold text-slate-900 break-keep leading-snug"
@@ -92,9 +92,9 @@ export function ProgramInfoModal({ onClose }: { onClose: () => void }) {
             </h2>
             <p className="text-[13px] font-medium text-slate-500 break-keep">
               {PROGRAM_SUBTITLE}
-              <span className="ml-2 text-[11px] font-normal text-slate-400 whitespace-nowrap">
-                버전 {process.env.NEXT_PUBLIC_APP_VERSION}
-              </span>
+            </p>
+            <p className="mt-2 inline-flex items-center rounded-lg border border-teal-300 bg-teal-50 px-2.5 py-1 text-sm font-bold text-teal-900 whitespace-nowrap tabular-nums">
+              버전 {process.env.NEXT_PUBLIC_APP_VERSION}
             </p>
           </div>
           <button
