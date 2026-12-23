@@ -40,7 +40,7 @@ export function YoramInstallCard() {
             <li>
               Supabase 옆의 <strong>Add</strong>를 누르면 목록이 나옵니다. <strong>Existing Database</strong>
               라고 적힌 줄의 <strong>Connect</strong>를 누르고, 이어서{" "}
-              <strong>Acknowledge and Continue</strong>를 누릅니다. 새로 만드는 줄의 Add는 누르지 않습니다.
+              <strong>Acknowledge and Continue</strong>, <strong>Connect Project</strong>를 차례로 누릅니다. 새로 만드는 줄의 Add는 누르지 않습니다.
             </li>
             <li>
               &quot;자료가 바뀔 수 있다&quot;는 영어 안내가 보여도 괜찮습니다. 요람을 설치해도 교적 자료는
