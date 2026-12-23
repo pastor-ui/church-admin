@@ -178,6 +178,11 @@
 1. [GitHub에 로그인](https://github.com/login)합니다. 설치할 때 쓴 계정이어야 합니다. 로그인하지 않으면 다음 화면에서 404가 나옵니다.
 2. 교적 앱의 **교회 설정 > 교회 정보** 맨 위에서 **교적 앱 켜기**를 누릅니다.
 3. GitHub 화면이 열리면 초록색 **Commit changes…**를 누르고, 작은 창에서 **Commit changes**를 한 번 더 누릅니다. 내용은 미리 적혀 있으니 고치지 않습니다.
+
+   <img src="docs/install/6-commit.png" alt="오른쪽 위 Commit changes 단추" width="560">
+
+   <img src="docs/install/7-commit-confirm.png" alt="작은 창의 Commit changes 단추" width="360">
+
 4. 요람 앱도 만드셨다면 **요람 앱 켜기**도 똑같이 합니다.
 
 그다음부터는 매주 화요일 새벽에 새 버전이 있으면 자동으로 받습니다. 장부 틀이 바뀌어도 함께 맞춰집니다.
