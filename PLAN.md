@@ -79,6 +79,10 @@
 ## 5. 데이터베이스 규칙
 
 - 설치 파일은 `supabase/install.sql` 하나만 유지합니다. 구조가 바뀌면 이 파일을 고치고, 업데이트 안내에 "install.sql 다시 실행"을 적습니다.
+- **설치 단추로 만든 교회**는 배포할 때마다 `scripts/setup-database.mjs`가 `install.sql` → `yoram_addon.sql` → `auto_setup.sql`을 자동으로 실행합니다. Vercel이 Supabase를 연결하며 넣어 주는 `POSTGRES_URL_NON_POOLING`이 있을 때만 동작하고, 값을 직접 붙여 넣은 교회에서는 건너뜁니다. 세 파일 가운데 하나라도 실패하면 배포가 멈추고 직전 버전이 그대로 열려 있습니다.
+- 그래서 **두 SQL 파일은 운영 중인 교회에서 매주 다시 실행된다고 보고 고칩니다.** 저장된 값을 되돌리는 `update`나 `on conflict do update`를 넣지 않습니다.
+- 설치 단추로 만든 교회(`MANAGED_INSTALL`)의 가입은 앱 서버의 `/api/signup`이 비밀 키로 처리합니다. 새 Supabase는 인증 메일이 켜져 있는데 기본 메일은 직분자에게 도착하지 않기 때문입니다. 첫 담임목사는 `app_claim_first_pastor`로만 지정되고, 설치 후 3일이 지나면 닫힙니다. 비밀 키는 `server-admin.ts`에서만 읽습니다.
+- `main`에 올린 내용은 `.github/workflows/update.yml`을 통해 설치 단추로 만든 교회들에 매주 자동으로 전달됩니다. 올리기 전에 우리 교회에서 먼저 확인합니다. GitHub 제한으로 `.github` 폴더의 변경은 전달되지 않습니다.
 - 여러 번 실행해도 안전해야 합니다(`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP POLICY IF EXISTS`). 기존 자료를 지우거나 바꾸지 않습니다.
 - 정책에서 권한 함수를 부를 때는 `(select …)`로 감싸 쿼리당 한 번만 계산합니다.
 

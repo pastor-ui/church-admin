@@ -12,6 +12,7 @@ import {
   Smartphone,
 } from "lucide-react";
 import { useChurchStore } from "@/lib/mock-store";
+import { MANAGED_INSTALL } from "@/lib/managed-install";
 import {
   DEFAULT_YORAM_CARDS,
   DEFAULT_YORAM_SETTINGS,
@@ -40,6 +41,7 @@ import {
   countIncompleteYoramAuthMembers,
 } from "@/modules/yoram/components/YoramAuthCheckCard";
 import { YoramSessionsCard } from "@/modules/yoram/components/YoramSessionsCard";
+import { YoramInstallCard } from "@/modules/yoram/components/YoramInstallCard";
 import {
   YoramPrayerModal,
   YoramProfileRequestModal,
@@ -365,6 +367,8 @@ export function YoramManagementTab() {
           );
         })}
       </div>
+
+      {MANAGED_INSTALL && <YoramInstallCard />}
 
       {/* yoram_addon.sql 미적용 안내 배너 (화면 깨짐 없이 부드럽게 방어) */}
       {!loading && !ready && dataMode === "cloud" && (

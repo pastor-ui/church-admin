@@ -16,7 +16,9 @@ import {
   type DataMode,
 } from "@/lib/supabase/client";
 import { clearAllSnapshots } from "@/lib/supabase/snapshot-cache";
+import { MANAGED_INSTALL, type SignupRequest } from "@/lib/managed-install";
 import {
+  PASSWORD_MIN_LENGTH,
   ROLE_LABELS,
   combineRoles,
   formatRoleCombo,
@@ -28,9 +30,6 @@ import {
 } from "./types";
 
 const PREVIEW_STORAGE_KEY = "church-admin-auth-preview-v1";
-
-/** 비밀번호 최소 길이 (사용 신청·비밀번호 변경 공통) */
-export const PASSWORD_MIN_LENGTH = 8;
 
 /** unreachable: 로그인은 되어 있으나 네트워크 오류로 권한을 아직 한 번도 확인하지 못함 (승인 대기와 다름) */
 export type AuthStatus = "loading" | "signedOut" | "pending" | "unreachable" | "ready";
@@ -65,7 +64,9 @@ export interface AuthContextValue {
   signUp: (
     email: string,
     password: string,
-    displayName: string
+    displayName: string,
+    /** 설치 단추로 만든 교회에서 첫 담임목사 계정을 만들 때만 */
+    churchName?: string
   ) => Promise<AuthActionResult>;
   signOut: () => Promise<void>;
   /** 로그인한 본인 계정 비밀번호 변경 (클라우드 모드) */
@@ -433,12 +434,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (
       email: string,
       password: string,
-      displayName: string
+      displayName: string,
+      churchName?: string
     ): Promise<AuthActionResult> => {
       if (!supabase) {
         return { ok: false, message: "Supabase 연결 설정이 없습니다." };
       }
       const name = displayName.replace(/\s+/g, " ").trim();
+      // 설치 단추로 만든 교회: 앱 서버가 계정을 만든 뒤 바로 로그인
+      if (MANAGED_INSTALL) {
+        const payload: SignupRequest = { email: email.trim(), password, name, churchName };
+        try {
+          const res = await fetch("/api/signup", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          if (!res.ok) {
+            const body = (await res.json().catch(() => null)) as { message?: string } | null;
+            return { ok: false, message: body?.message ?? "계정을 만들지 못했습니다. 잠시 후 다시 시도해 주세요." };
+          }
+        } catch {
+          return { ok: false, message: "인터넷 연결을 확인한 뒤 다시 시도해 주세요." };
+        }
+        return signIn(payload.email, password);
+      }
       // 이름은 DB 신규 가입 트리거(handle_new_user)가 profiles.display_name 에 저장
       // (권한 관련 값은 메타데이터로 보내지 않음 — 서버가 첫 가입자 1명만 담임목사, 그 외는 승인 대기로 생성)
       const { data, error } = await supabase.auth.signUp({
@@ -474,7 +494,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           "가입이 완료되었습니다. 첫 관리자는 바로 시작할 수 있고, 그 외에는 담임목사님 승인 후 이용하실 수 있습니다.",
       };
     },
-    [supabase]
+    [supabase, signIn]
   );
 
   const signOut = useCallback(async () => {

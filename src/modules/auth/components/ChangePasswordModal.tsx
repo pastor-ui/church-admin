@@ -3,7 +3,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CheckCircle2, KeyRound, Loader2, X } from "lucide-react";
-import { PASSWORD_MIN_LENGTH, useAuth } from "../AuthProvider";
+import { useAuth } from "../AuthProvider";
+import { PASSWORD_MIN_LENGTH } from "../types";
 
 /** 완료 토스트 (모달이 닫힌 뒤에도 잠시 표시) */
 function SuccessToast({ text, onDone }: { text: string; onDone: () => void }) {

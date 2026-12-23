@@ -21,10 +21,13 @@ import {
 import { useChurchStore } from "@/lib/mock-store";
 import { ChurchLogo } from "@/components/ChurchLogo";
 import { DEFAULT_APP_NAME, PROGRAM_NAME, PUBLIC_CHURCH_NAME } from "@/lib/church-name";
+import { MANAGED_INSTALL } from "@/lib/managed-install";
 import { isNewcomerTeamGroup } from "@/modules/groups";
-import { PASSWORD_MIN_LENGTH, useAuth } from "../AuthProvider";
+import { useAuth } from "../AuthProvider";
 import { ChangePasswordModal } from "./ChangePasswordModal";
+import { FirstSetup, useSetupStatus } from "./FirstSetup";
 import {
+  PASSWORD_MIN_LENGTH,
   ROLE_DESCRIPTIONS,
   ROLE_LABELS,
   USER_ROLES,
@@ -546,9 +549,28 @@ function PendingApproval() {
   );
 }
 
+/** 설치 단추로 만든 교회: 첫 담임목사 계정이 없으면 시작 화면, 있으면 로그인 화면 */
+function ManagedLogin() {
+  const { setup, reload } = useSetupStatus();
+  if (setup === "loading") {
+    return (
+      <Frame>
+        <Loader2 className="mx-auto w-7 h-7 animate-spin text-teal-700" aria-label="불러오는 중" />
+      </Frame>
+    );
+  }
+  if (setup === "error" || setup.claimed) return <CloudLogin />;
+  return (
+    <Frame>
+      <FirstSetup open={setup.open} onReload={reload} />
+    </Frame>
+  );
+}
+
 export function LoginScreen() {
   const { mode, status } = useAuth();
   if (mode === "local") return <LocalPreviewLogin />;
   if (status === "pending") return <PendingApproval />;
+  if (MANAGED_INSTALL) return <ManagedLogin />;
   return <CloudLogin />;
 }

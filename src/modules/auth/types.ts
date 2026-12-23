@@ -10,6 +10,9 @@ export type UserRole = "pastor" | "viewer" | "finance" | "leader";
 /** 서버(profiles.role)에는 승인 전 계정을 위한 'pending'이 추가로 존재 */
 export type ProfileRole = UserRole | "pending";
 
+/** 비밀번호 최소 길이 (사용 신청·비밀번호 변경·앱 서버 공통) */
+export const PASSWORD_MIN_LENGTH = 8;
+
 export const USER_ROLES: UserRole[] = ["pastor", "viewer", "finance", "leader"];
 
 export const ROLE_LABELS: Record<ProfileRole, string> = {

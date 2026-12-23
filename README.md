@@ -13,11 +13,11 @@
 
 사용 중이신 교회의 반가운 인사나 개선 의견은 언제든 메일 또는 GitHub Discussions로 남겨 주세요.
 
-코딩을 몰라도 괜찮습니다. 아래 4단계를 순서대로 따라 하시면 **약 15분**이면 설치가 끝납니다.
+코딩을 몰라도 괜찮습니다. 단추를 누르고 화면을 따라가면 설치됩니다. 복사해서 붙여 넣는 일은 없습니다.
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fpastor-ui%2Fchurch-admin&env=NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY&envDescription=Supabase%20Project%20URL%EA%B3%BC%20anon%20%2F%20Publishable%20key%EB%A5%BC%20%EB%B6%99%EC%97%AC%EB%84%A3%EC%96%B4%20%EC%A3%BC%EC%84%B8%EC%9A%94&envLink=https%3A%2F%2Fgithub.com%2Fpastor-ui%2Fchurch-admin%23readme&project-name=church-admin&repository-name=church-admin)
+[![설치하기](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fpastor-ui%2Fchurch-admin&project-name=church-admin&repository-name=church-admin&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22supabase%22%2C%22productSlug%22%3A%22supabase%22%2C%22protocol%22%3A%22storage%22%7D%5D)
 
-> 위 버튼은 **3단계**에서 누릅니다. 먼저 1단계부터 시작해 주세요.
+> 처음이시면 누르기 전에 아래 [설치하기](#설치하기)를 한 번 읽어 주세요.
 
 ---
 
@@ -36,11 +36,49 @@
 
 ---
 
-## 설치하기 (약 15분)
+## 설치하기
 
-준비물은 **이메일 주소**와 **GitHub 계정**입니다. GitHub 계정이 없으면 [github.com](https://github.com)에서 무료로 만들어 주세요.
+준비물은 **이메일 주소** 하나입니다. 비용은 들지 않습니다.
 
-### ① 자료를 저장할 서버 만들기 (Supabase)
+### ① GitHub 가입하기
+
+[github.com](https://github.com/signup)에서 무료로 가입합니다. 이미 계정이 있으면 넘어갑니다.
+
+### ② 설치 단추 누르기
+
+1. 이 안내서 맨 위의 **Deploy** 단추를 누르고 **Continue with GitHub**로 들어갑니다. Vercel에 따로 가입하지 않아도 이때 함께 가입됩니다. 요금제를 물으면 무료인 **Hobby**를 고릅니다.
+2. 저장소 이름은 그대로 두고 만듭니다. **Private(비공개)** 도 그대로 둡니다.
+3. **Supabase**를 추가하라는 칸이 나오면 추가합니다.
+   - **Region(지역)**: **Seoul**을 고릅니다. 나중에 바꿀 수 없습니다.
+   - **요금제**: **Free**를 고릅니다.
+4. 배포가 시작되면 3~5분 기다립니다. 교회 장부 틀도 이때 자동으로 만들어집니다.
+
+### ③ 교회 이름과 계정 만들기
+
+1. 배포가 끝나면 만들어진 주소를 엽니다. **설치가 끝났습니다** 화면이 나옵니다.
+2. 교회 이름, 담임목사님 이름, 이메일, 비밀번호를 적고 **시작하기**를 누르면 끝입니다.
+3. 주소를 즐겨찾기에 넣어 두세요.
+
+> ⚠️ 이 화면에서 **맨 처음 계정을 만든 1명이 담임목사 권한**을 받습니다. 설치하면 바로 만들어 주세요. 3일이 지나면 안전을 위해 닫히고, Vercel에서 다시 배포(**Redeploy**)하면 열립니다.
+
+### ④ 우리 교회에 맞추기
+
+1. **교회 설정**에서 차례대로 입력합니다.
+   - **교회 정보**: 교회 이름, 고유번호, 대표자, 주소
+   - **직인 · 증빙 서류**: 영수증에 찍힐 직인 (선택 — 없으면 `(인)` 칸이 비워져 출력되어 직접 날인할 수 있습니다)
+   - **목장 · 직분 · 사역팀 · 과정**: 소그룹 호칭(구역·목장·셀 등), 소그룹 이름과 리더, 직분, 사역팀, 오후예배 사용 여부와 양육 과정
+   - **재정 · 예산 설정 > 고정 지출 · 통장 · 이월금**: 통장과 올해 시작 이월금
+2. **교적 관리 > CSV 일괄 등록**에서 양식을 내려받아 성도 명단을 한 번에 옮깁니다.
+3. 직분자들도 같은 주소에서 사용 신청을 하도록 안내하고, **교회 설정 > 사용자 · 권한**에서 승인합니다.
+
+### ⑤ 성도용 요람 앱도 쓰기 (선택)
+
+**교회 설정 > 요람 앱 관리**에서 **요람 앱 만들기**를 누릅니다. Supabase를 고르는 칸에서는 새로 만들지 말고 **교적 앱을 설치할 때 만든 저장소**를 고릅니다.
+
+<details>
+<summary><b>설치 단추를 쓰지 않고 직접 설치하기 (이미 Supabase를 쓰고 계신 분)</b></summary>
+
+#### ① 자료를 저장할 서버 만들기 (Supabase)
 
 1. [supabase.com](https://supabase.com)에서 무료로 가입합니다.
 2. **New project**를 누르고 아래처럼 입력합니다.
@@ -59,16 +97,18 @@
 > 끄더라도 두 번째 가입자부터는 담임목사가 승인하기 전까지 교회 자료를 볼 수 없습니다. 승인하기 전에 본인이 맞는지 꼭 확인해 주세요.
 > 인증을 꼭 쓰고 싶다면 외부 메일 발송 서비스(Custom SMTP)를 연결하면 됩니다.
 
-### ② 교회 장부 틀 만들기 (SQL 1번 실행)
+#### ② 교회 장부 틀 만들기 (SQL 1번 실행)
 
 1. [`supabase/install.sql`](https://github.com/pastor-ui/church-admin/blob/main/supabase/install.sql)을 열고, 오른쪽 위의 **복사 아이콘(Copy raw file)** 을 누릅니다.
 2. Supabase 왼쪽 메뉴에서 **SQL Editor**를 열고 빈 칸에 붙여 넣습니다.
 3. **Run**을 한 번 누릅니다. 확인 창이 뜨면 실행을 계속합니다. 처음 설치할 때 정상적으로 나올 수 있는 안내입니다.
 4. 아래 결과에 **설치 완료**가 보이면 성공입니다. 실수로 두 번 실행해도 괜찮습니다.
 
-### ③ 우리 교회 접속 주소 만들기 (Vercel)
+#### ③ 우리 교회 접속 주소 만들기 (Vercel)
 
-1. 이 안내서 맨 위의 **Deploy with Vercel** 버튼을 누르고 GitHub 계정으로 로그인합니다.
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fpastor-ui%2Fchurch-admin&env=NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY&envDescription=Supabase%20Project%20URL%EA%B3%BC%20anon%20%2F%20Publishable%20key%EB%A5%BC%20%EB%B6%99%EC%97%AC%EB%84%A3%EC%96%B4%20%EC%A3%BC%EC%84%B8%EC%9A%94&envLink=https%3A%2F%2Fgithub.com%2Fpastor-ui%2Fchurch-admin%23readme&project-name=church-admin&repository-name=church-admin)
+
+1. 위 **Deploy** 버튼을 누르고 GitHub 계정으로 로그인합니다.
 2. 저장소는 **Private(비공개)** 그대로 두고 만듭니다.
 3. 두 칸에 ①에서 복사한 값을 붙여 넣습니다.
    - `NEXT_PUBLIC_SUPABASE_URL` → **Project URL**
@@ -76,19 +116,11 @@
 4. **Deploy**를 누르고 2~3분 기다리면 `https://church-admin-○○.vercel.app` 같은 주소가 만들어집니다.
 5. 이 주소를 Supabase의 **Authentication > URL Configuration > Site URL**에 붙여 넣고 저장합니다.
 
-### ④ 담임목사 가입하고 시작하기
+#### ④ 담임목사 가입하기
 
-1. **배포가 끝나면 바로** 새 주소에 접속해 **사용 신청 (회원가입)** 을 누르고 가입합니다.
-   **맨 처음 가입한 1명이 자동으로 담임목사 권한**을 받습니다. 주소를 다른 분께 알리기 전에 먼저 가입해 주세요.
-2. **교회 설정**에서 차례대로 입력합니다.
-   - **교회 정보**: 교회 이름, 고유번호, 대표자, 주소
-   - **직인 · 증빙 서류**: 영수증에 찍힐 직인 (선택 — 없으면 `(인)` 칸이 비워져 출력되어 직접 날인할 수 있습니다)
-   - **목장 · 직분 · 사역팀 · 과정**: 소그룹 호칭(구역·목장·셀 등), 소그룹 이름과 리더, 직분, 사역팀, 오후예배 사용 여부와 양육 과정
-   - **재정 · 예산 설정 > 고정 지출 · 통장 · 이월금**: 통장과 올해 시작 이월금
-3. **교적 관리 > CSV 일괄 등록**에서 양식을 내려받아 성도 명단을 한 번에 옮깁니다.
-4. 직분자들도 같은 주소에서 사용 신청을 하도록 안내하고, **교회 설정 > 사용자 · 권한**에서 승인합니다.
+**배포가 끝나면 바로** 새 주소에 접속해 **사용 신청 (회원가입)** 을 누르고 가입합니다. **맨 처음 가입한 1명이 자동으로 담임목사 권한**을 받습니다. 필요한 분들이 모두 가입했다면 Supabase의 `Authentication > Sign In / Providers`에서 새 회원가입(**Allow new users to sign up**)을 꺼 두면 더 안전합니다.
 
-> 🔒 필요한 분들이 모두 가입했다면 Supabase의 `Authentication > Sign In / Providers`에서 새 회원가입(**Allow new users to sign up**)을 꺼 두면 더 안전합니다.
+</details>
 
 ---
 
@@ -110,6 +142,17 @@
 
 업데이트를 해도 성도·재정 자료는 Supabase에 따로 있으므로 그대로 유지됩니다. 그래도 업데이트 전에 **교회 설정 > 백업 · 자료**에서 백업 파일을 한 번 내려받아 두세요.
 
+**설치 단추로 설치한 교회**는 따로 하실 일이 없습니다. 매주 화요일 새벽에 새 버전이 있으면 자동으로 받습니다. 장부 틀이 바뀌어도 함께 맞춰집니다.
+
+- 바로 받고 싶을 때: 내 GitHub 저장소의 **Actions > 새 버전 받기 > Run workflow**
+- 자동으로 받고 싶지 않을 때: 같은 화면의 **⋯ > Disable workflow**
+- 프로그램 코드를 직접 고친 교회는 고친 내용이 지워지지 않도록 자동으로 받지 않습니다.
+
+<details>
+<summary><b>직접 설치한 교회의 업데이트 방법</b></summary>
+
+직접 설치한 교회는 새 버전을 받아도 **SQL이 자동으로 실행되지 않습니다.** 자동으로 받지 않도록 위의 **Disable workflow**를 눌러 두고, 아래 방법으로 원하실 때 받으세요. (Actions에 `새 버전 받기`가 없으면 누르지 않아도 됩니다.)
+
 **처음 한 번만: 업데이트 통로 연결하기**
 
 Deploy 버튼은 프로그램을 우리 교회 저장소로 복사하기 때문에, 그 저장소에는 `Sync fork` 버튼이 보이지 않습니다. 아래처럼 한 번만 연결해 주세요.
@@ -124,6 +167,8 @@ Fork한 저장소는 공개되지만 프로그램 코드만 들어 있습니다.
 1. 내 GitHub의 Fork 저장소에서 **Sync fork > Update branch**를 누릅니다.
 2. Vercel이 자동으로 새 버전을 다시 배포합니다.
 3. 업데이트 안내에 "install.sql 다시 실행"이 적혀 있을 때만 ②단계를 한 번 더 합니다.
+
+</details>
 
 ---
 
@@ -142,6 +187,12 @@ Fork한 저장소는 공개되지만 프로그램 코드만 들어 있습니다.
 ## 막힐 때 확인하세요
 
 <details>
+<summary><b>설치 중에 빨간 글씨로 배포가 실패했어요</b></summary>
+
+방금 만든 저장소가 아직 준비되지 않았을 때 그럴 수 있습니다. 5분쯤 뒤에 Vercel의 **Deployments**에서 맨 위 줄의 `⋯` → **Redeploy**를 눌러 주세요. 계속 실패하면 화면을 찍어 문의해 주세요.
+</details>
+
+<details>
 <summary><b>"로컬 미리보기 모드"라고 나오고 로그인 화면이 안 보여요</b></summary>
 
 Supabase 키가 연결되지 않은 상태입니다. Vercel의 **Settings > Environment Variables**에서 두 값을 확인하고 **Redeploy**를 눌러 주세요. 이 상태에서 입력한 내용은 해당 브라우저에만 저장됩니다.
@@ -150,7 +201,7 @@ Supabase 키가 연결되지 않은 상태입니다. Vercel의 **Settings > Envi
 <details>
 <summary><b>가입했는데 인증 메일이 오지 않아요</b></summary>
 
-①단계 4번처럼 **Confirm email**을 꺼 주세요. 이미 가입한 계정이 계속 막히면 **SQL Editor**에서 아래를 실행합니다. (이메일 주소만 바꿔 주세요.)
+직접 설치한 교회라면 직접 설치하기 ①단계 4번처럼 **Confirm email**을 꺼 주세요. 이미 가입한 계정이 계속 막히면 **SQL Editor**에서 아래를 실행합니다. (이메일 주소만 바꿔 주세요.)
 
 ```sql
 update auth.users set email_confirmed_at = now()
@@ -173,7 +224,7 @@ update public.profiles set role = 'pastor' where email = 'admin@church.org';
 <details>
 <summary><b>"클라우드 데이터를 불러오지 못했습니다"라고 나와요</b></summary>
 
-②단계의 `install.sql`을 다시 실행해 주세요. Supabase 프로젝트가 멈춰 있다면 대시보드에서 다시 켜 주세요.
+설치 단추로 설치한 교회는 Vercel의 **Deployments**에서 맨 위 줄의 `⋯` → **Redeploy**를 눌러 주세요. 직접 설치한 교회는 `install.sql`을 다시 실행해 주세요. Supabase 프로젝트가 멈춰 있다면 대시보드에서 다시 켜 주세요.
 </details>
 
 ---

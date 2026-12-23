@@ -196,6 +196,21 @@ create trigger touch_yoram_cards
 -- =====================================================================
 -- 2. 공개 설정 뷰 (bulletin_drive_api_key 제외 · security_invoker)
 -- =====================================================================
+-- 요람 첫 화면에 보일 교회 이름 (교회 설정의 이름 한 가지만 공개)
+create or replace function public.yoram_church_name()
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select nullif(btrim(data ->> 'shortName'), '')
+    from public.church_meta
+   where id = 'settings';
+$$;
+revoke execute on function public.yoram_church_name() from public;
+grant execute on function public.yoram_church_name() to anon, authenticated;
+
 create or replace view public.yoram_public_settings
 with (security_invoker = true)
 as
@@ -219,7 +234,8 @@ select
   offering_account_number,
   offering_account_holder,
   offering_note,
-  updated_at
+  updated_at,
+  public.yoram_church_name() as church_name
 from public.yoram_settings;
 
 -- =====================================================================
