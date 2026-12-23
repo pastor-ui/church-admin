@@ -49,7 +49,10 @@
 ### ② 설치 단추 누르기
 
 1. 이 안내서 맨 위의 **Deploy** 단추를 누르고 **Continue with GitHub**로 들어갑니다. Vercel에 따로 가입하지 않아도 이때 함께 가입됩니다. 요금제를 물으면 무료인 **Hobby**를 고릅니다.
-2. 저장소 이름은 그대로 두고 만듭니다. **Private(비공개)** 도 그대로 둡니다.
+2. 이름과 자물쇠(비공개) 표시는 그대로 두고 **Create**를 누릅니다.
+
+   <img src="docs/install/0-create.png" width="480" alt="Create 단추">
+
 3. **Supabase** 옆의 **Add**를 누르고, 이어서 **Accept and Create**(약관 동의)를 누릅니다.
 
    <img src="docs/install/1-add-supabase.png" width="420" alt="Supabase 옆의 Add 단추"> <img src="docs/install/2-accept.png" width="420" alt="Accept and Create 단추">
