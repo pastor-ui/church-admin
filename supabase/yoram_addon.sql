@@ -110,15 +110,23 @@ create index if not exists yoram_bulletins_date_idx
   on public.yoram_bulletins (bulletin_date desc, created_at desc);
 
 -- 1-4. 교인 간편 인증 세션 (members.id = text)
+--   ※ 요람을 쓸 때마다 그날부터 다시 1년으로 이어집니다(_yoram_resolve_session).
 create table if not exists public.yoram_sessions (
   token text primary key,
   member_id text not null references public.members (id) on delete cascade,
   created_at timestamptz not null default now(),
-  expires_at timestamptz not null default (now() + interval '90 days'),
+  expires_at timestamptz not null default (now() + interval '1 year'),
   last_used_at timestamptz not null default now()
 );
 create index if not exists yoram_sessions_member_idx on public.yoram_sessions (member_id);
 create index if not exists yoram_sessions_expires_idx on public.yoram_sessions (expires_at);
+-- 90일이던 때 만든 표와 이미 인증한 휴대폰도 마지막으로 쓴 날부터 1년으로 맞춤
+alter table public.yoram_sessions
+  alter column expires_at set default (now() + interval '1 year');
+update public.yoram_sessions
+   set expires_at = last_used_at + interval '1 year'
+ where expires_at > now()
+   and expires_at < last_used_at + interval '1 year';
 
 -- 1-5. 개인별 66권 1,189장 성경읽기 기록
 create table if not exists public.yoram_bible_progress (
@@ -520,7 +528,8 @@ begin
 
   if v_member_id is not null then
     update public.yoram_sessions
-       set last_used_at = now()
+       set last_used_at = now(),
+           expires_at = now() + interval '1 year'
      where token = btrim(p_token);
   end if;
 
@@ -625,7 +634,7 @@ begin
 
   v_token := encode(gen_random_bytes(32), 'hex');
   insert into public.yoram_sessions (token, member_id, created_at, expires_at, last_used_at)
-  values (v_token, v_member.id, now(), now() + interval '90 days', now());
+  values (v_token, v_member.id, now(), now() + interval '1 year', now());
 
   return jsonb_build_object(
     'ok', true,
