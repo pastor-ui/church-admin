@@ -11,6 +11,8 @@ import {
   ShieldCheck,
   Smartphone,
 } from "lucide-react";
+import { MANAGED_INSTALL } from "@/lib/managed-install";
+import { AutoUpdateCard } from "@/modules/setup/AutoUpdateCard";
 import { ChurchInfoTab } from "./ChurchInfoTab";
 import { SealAndDocsTab } from "./SealAndDocsTab";
 import { OrgAndProgramsTab } from "./OrgAndProgramsTab";
@@ -135,6 +137,8 @@ export function SettingsView() {
           })}
         </div>
       </div>
+
+      {MANAGED_INSTALL && access.isAdmin && activeTab === "info" && <AutoUpdateCard />}
 
       {/* Active Tab Content */}
       <div>

@@ -15,7 +15,6 @@ church-admin/
 ├── LICENSE                  사용 조건 (비영리 무료)
 ├── .env.example             환경변수 예시 → .env.local 로 복사
 ├── docs/install/            안내서(README)에 쓰는 설치 화면 그림
-├── .github/workflows/       새 버전 받기 (설치 단추로 만든 교회에서만 동작)
 ├── scripts/
 │   ├── setup-database.mjs   배포할 때 자료 저장소 자동 준비 (npm run build 가 먼저 실행)
 │   └── update-from-upstream.sh  새 버전 반영 (직접 고친 코드는 건너뜀)
@@ -59,6 +58,8 @@ church-admin/
 | `src/lib/supabase/client.ts` | 환경변수로 클라우드/로컬 모드 결정 (`DATA_MODE`) |
 | `src/lib/managed-install.ts` | 설치 단추로 만든 교회인지(`MANAGED_INSTALL`) · 요람 설치 주소 |
 | `src/lib/supabase/server-admin.ts` | 앱 서버 전용 클라이언트(비밀 키). `src/app/api/setup` · `src/app/api/signup`이 사용 |
+| `src/lib/auto-update.ts` | 새 버전 자동으로 받기를 켜는 GitHub 화면 주소 |
+| `src/modules/setup/` | 설치 단추로 만든 교회의 안내 카드 (`AutoUpdateCard` 새 버전 받기 켜기 · `YoramInstallCard` 요람 앱 만들기) |
 | `src/modules/auth/components/FirstSetup.tsx` | 설치하고 처음 연 화면 (교회 이름 · 담임목사 계정) |
 | `src/lib/supabase/cloud-sync.ts` | 앱 자료와 DB 테이블 연결 (`SYNC_TABLES`) |
 | `src/lib/supabase/use-cloud-sync.ts` | 변경분 저장 · 실시간 수신 · 저장 실패 시 임시 보관 |

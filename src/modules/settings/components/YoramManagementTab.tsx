@@ -41,7 +41,7 @@ import {
   countIncompleteYoramAuthMembers,
 } from "@/modules/yoram/components/YoramAuthCheckCard";
 import { YoramSessionsCard } from "@/modules/yoram/components/YoramSessionsCard";
-import { YoramInstallCard } from "@/modules/yoram/components/YoramInstallCard";
+import { YoramInstallCard } from "@/modules/setup/YoramInstallCard";
 import {
   YoramPrayerModal,
   YoramProfileRequestModal,
