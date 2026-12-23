@@ -1016,29 +1016,29 @@ export function MembersView() {
               <div className="hidden md:block overflow-x-auto">
                 <table
                   className={`w-full table-fixed text-left border-collapse ${
-                    isDeceasedArchiveTab ? "min-w-[900px]" : ""
+                    bulkMode ? "min-w-[904px]" : "min-w-[860px]"
                   }`}
                 >
                   <colgroup>
                     <>
                         {bulkMode && <col style={{ width: "44px" }} />}
-                        <col style={{ width: isDeceasedArchiveTab ? "18%" : "20%" }} />
-                        {/* 보관함 소천: `故 · 2026.12.18` 배지가 잘리지 않도록 추모 열을 넓히고 유가족 열을 줄임 (좁은 화면은 최소 900px 가로 스크롤) */}
-                        <col
-                          style={{
-                            width: isDeceasedArchiveTab ? "17%" : "11%",
-                          }}
-                        />
-                        <col
-                          style={{
-                            width: isDeceasedArchiveTab ? "11%" : "16%",
-                          }}
-                        />
-                        <col style={{ width: "12%" }} />
-                        <col style={{ width: "13%" }} />
-                        <col style={{ width: "9%" }} />
-                        <col style={{ width: "7%" }} />
-                        <col style={{ width: isDeceasedArchiveTab ? "13%" : "12%" }} />
+                        {/* 2xl보다 좁은 창: 줄지 않는 칸(목장·연락처·최근 심방)에 폭을 더 주고 칸 안 여백을 줄여, 옆 칸과 겹치지 않게 함 (더 좁으면 가로 스크롤) */}
+                        {/* 보관함 소천: `故 · 2026.12.18` 배지가 잘리지 않도록 추모 열을 넓히고 유가족 열을 줄임 */}
+                        {(isDeceasedArchiveTab
+                          ? ["w-[18%]", "w-[17%]", "w-[11%]", "w-[11%]", "w-[13%]", "w-[9%]", "w-[8%]", "w-[13%]"]
+                          : [
+                              "w-[20%]",
+                              "w-[13.5%] 2xl:w-[11%]",
+                              "w-[10%] 2xl:w-[16%]",
+                              "w-[10%] 2xl:w-[12%]",
+                              "w-[15%] 2xl:w-[13%]",
+                              "w-[11%] 2xl:w-[9%]",
+                              "w-[8%] 2xl:w-[7%]",
+                              "w-[12.5%] 2xl:w-[12%]",
+                            ]
+                        ).map((width, i) => (
+                          <col key={i} className={width} />
+                        ))}
                     </>
                   </colgroup>
                   <thead>
@@ -1057,24 +1057,24 @@ export function MembersView() {
                           />
                         </th>
                       )}
-                      <th className="py-3 px-4">성도 / 직분</th>
-                      <th className="py-3 px-3">
+                      <th className="py-3 pl-3 pr-2 2xl:px-4">성도 / 직분</th>
+                      <th className="py-3 px-2 2xl:px-3">
                         {mainTab === "archive" && archiveSubTab === "deceased"
                           ? "소천 추모"
                           : mainTab === "overseas"
                           ? tx("기존 목장")
                           : tx("소속 목장")}
                       </th>
-                      <th className="py-3 px-3">
+                      <th className="py-3 px-2 2xl:px-3">
                         {mainTab === "archive" && archiveSubTab === "deceased"
                           ? "연동 유가족"
                           : "사역팀"}
                       </th>
-                      <th className="py-3 px-3">세대 묶음</th>
-                      <th className="py-3 px-3">연락처</th>
-                      <th className="py-3 px-3">최근 심방</th>
+                      <th className="py-3 px-2 2xl:px-3">세대 묶음</th>
+                      <th className="py-3 px-2 2xl:px-3">연락처</th>
+                      <th className="py-3 px-2 2xl:px-3">최근 심방</th>
                       <th className="py-3 px-2 text-center">수정</th>
-                      <th className="py-3 px-4 text-right whitespace-nowrap">상태 / 관리</th>
+                      <th className="py-3 pl-2 pr-3 2xl:px-4 text-right whitespace-nowrap">상태 / 관리</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 text-sm">
@@ -1082,7 +1082,7 @@ export function MembersView() {
                       <React.Fragment key={sec.key}>
                         {sec.label && (
                           <tr className={SECTION_TONE_CLASS[sec.tone ?? "plain"]}>
-                            <td colSpan={bulkMode ? 9 : 8} className="py-1.5 px-4 text-xs">
+                            <td colSpan={bulkMode ? 9 : 8} className="py-1.5 px-3 2xl:px-4 text-xs">
                               {renderSectionHeaderContent(sec)}
                             </td>
                           </tr>
@@ -1149,7 +1149,7 @@ export function MembersView() {
                             </td>
                           )}
                           {/* 성도 / 직분 (3:4 세로 꽉 찬 큼직한 사진 + 최소 상하 여백 py-1.5) */}
-                          <td className="py-1.5 px-4">
+                          <td className="py-1.5 pl-3 pr-2 2xl:px-4">
                             <div className="flex items-center gap-3 min-w-0">
                               {member.photoDataUrl ? (
                                 <button
@@ -1200,7 +1200,7 @@ export function MembersView() {
                             </div>
                           </td>
 
-                          <td className="py-1.5 px-3">
+                          <td className="py-1.5 px-2 2xl:px-3">
                             {isDeceased ? (
                               <span className="inline-flex items-center shrink-0 whitespace-nowrap tabular-nums text-xs font-semibold px-2 py-0.5 rounded-lg border bg-slate-100 text-slate-600 border-slate-300">
                                 故 ·{"\u00a0"}
@@ -1216,12 +1216,12 @@ export function MembersView() {
                             ) : member.status === "장결자" ? (
                               prevGroup ? (
                                 <span
-                                  className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border whitespace-nowrap opacity-80 ${getSafeCellGroupStyle(prevGroup.color).bg} ${getSafeCellGroupStyle(prevGroup.color).text} ${getSafeCellGroupStyle(prevGroup.color).border}`}
+                                  className={`inline-flex max-w-full items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border whitespace-nowrap opacity-80 ${getSafeCellGroupStyle(prevGroup.color).bg} ${getSafeCellGroupStyle(prevGroup.color).text} ${getSafeCellGroupStyle(prevGroup.color).border}`}
                                 >
                                   <span
                                     className={`w-1.5 h-1.5 rounded-full shrink-0 ${getSafeCellGroupStyle(prevGroup.color).dot}`}
                                   />
-                                  {prevGroup.name}
+                                  <span className="truncate">{prevGroup.name}</span>
                                 </span>
                               ) : (
                                 <span className="text-xs font-medium text-slate-500">
@@ -1241,19 +1241,19 @@ export function MembersView() {
                               </span>
                             ) : group ? (
                               <span
-                                className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border whitespace-nowrap ${groupStyle.bg} ${groupStyle.text} ${groupStyle.border}`}
+                                className={`inline-flex max-w-full items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border whitespace-nowrap ${groupStyle.bg} ${groupStyle.text} ${groupStyle.border}`}
                               >
                                 <span
                                   className={`w-1.5 h-1.5 rounded-full shrink-0 ${groupStyle.dot}`}
                                 />
-                                {group.name}
+                                <span className="truncate">{group.name}</span>
                               </span>
                             ) : (
                               <span className="text-xs text-slate-300">-</span>
                             )}
                           </td>
 
-                          <td className="py-1.5 px-3">
+                          <td className="py-1.5 px-2 2xl:px-3">
                             {isDeceased ? (
                               <span className="text-xs text-slate-600 truncate block">
                                 {survivingFamilyNames.length > 0
@@ -1266,7 +1266,7 @@ export function MembersView() {
                                   teams.map((t) => (
                                     <span
                                       key={t.id}
-                                      className="text-[12px] font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 whitespace-nowrap"
+                                      className="max-w-full truncate text-[12px] font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-600"
                                     >
                                       {t.name}
                                     </span>
@@ -1280,15 +1280,15 @@ export function MembersView() {
                             )}
                           </td>
 
-                          <td className="py-1.5 px-3 text-xs text-slate-600 truncate">
+                          <td className="py-1.5 px-2 2xl:px-3 text-xs text-slate-600 truncate">
                             {member.household}
                           </td>
 
-                          <td className="py-1.5 px-3 text-xs text-slate-700 font-medium tabular-nums whitespace-nowrap">
+                          <td className="py-1.5 px-2 2xl:px-3 text-xs text-slate-700 font-medium tabular-nums whitespace-nowrap">
                             {member.phone || "-"}
                           </td>
 
-                          <td className="py-1.5 px-3 text-xs text-slate-500 tabular-nums whitespace-nowrap">
+                          <td className="py-1.5 px-2 2xl:px-3 text-xs text-slate-500 tabular-nums whitespace-nowrap">
                             {lastVisit ?? (
                               <span className="text-slate-300">기록 없음</span>
                             )}
@@ -1298,7 +1298,7 @@ export function MembersView() {
                             {renderEditButton(member)}
                           </td>
 
-                          <td className="py-1.5 px-4 text-right whitespace-nowrap">
+                          <td className="py-1.5 pl-2 pr-3 2xl:px-4 text-right whitespace-nowrap">
                             <div className="inline-flex items-center gap-1.5">
                               {member.status === "장결자" ||
                               member.status === "해외·기타" ? (
