@@ -2223,7 +2223,7 @@ export function SettlementReportTab() {
       {/* 항목 클릭 시 기간 내 상세 거래 내역 드릴다운 모달 */}
       {drilldownModal && (
         <div
-          className="no-print fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[1px] flex items-center justify-center p-4"
+          className="no-print fixed inset-0 lg:left-64 z-50 bg-slate-900/40 backdrop-blur-[1px] flex items-center justify-center p-4"
           onClick={() => setDrilldownModal(null)}
         >
           <div

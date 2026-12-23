@@ -16,7 +16,6 @@ import {
   formatWeekInfoLabel,
   getSundayWeekInfo,
   getTemplateLabel,
-  shiftSundayISO,
   type RecurringOccurrence,
 } from "../recurring";
 import { RecurringTemplateManager } from "./RecurringTemplateManager";
@@ -209,7 +208,7 @@ export function RecurringTemplatesModal({
                 <strong className="text-rose-700">
                   {formatShortDate(weekSunday)} 주일 · {formatWeekInfoLabel(weekInfo)}
                 </strong>{" "}
-                ({formatShortDate(weekSunday)}~{formatShortDate(shiftSundayISO(weekSunday, 6))})
+                ({getChurchWeek(weekSunday).shortRange})
               </p>
             </div>
           </div>

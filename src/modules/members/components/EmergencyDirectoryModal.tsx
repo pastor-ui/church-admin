@@ -489,7 +489,7 @@ export function EmergencyDirectoryModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/50 backdrop-blur-xs directory-modal-backdrop">
+    <div className="fixed inset-0 lg:left-64 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/50 backdrop-blur-xs directory-modal-backdrop">
       <EmergencyDirectoryPanel mode="modal" onClose={onClose} />
     </div>
   );

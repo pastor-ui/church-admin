@@ -68,7 +68,7 @@ export function VisitationHistoryModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/45 backdrop-blur-xs">
+    <div className="fixed inset-0 lg:left-64 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/45 backdrop-blur-xs">
       <div className="w-full max-w-3xl rounded-2xl bg-white shadow-2xl border border-slate-300 overflow-hidden max-h-[88vh] flex flex-col">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-slate-300 bg-white shrink-0">

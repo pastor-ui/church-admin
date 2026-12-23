@@ -25,7 +25,7 @@ export function OfferingTrashModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/45 backdrop-blur-xs">
+    <div className="fixed inset-0 lg:left-64 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/45 backdrop-blur-xs">
       <div className="w-full max-w-2xl rounded-2xl bg-white shadow-xl border border-slate-300 overflow-hidden max-h-[88vh] flex flex-col">
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-300 shrink-0">
           <div className="flex items-center gap-2.5">

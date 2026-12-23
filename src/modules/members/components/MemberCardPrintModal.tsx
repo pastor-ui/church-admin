@@ -247,7 +247,7 @@ export function MemberCardPrintModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-4 bg-slate-900/55 backdrop-blur-xs member-card-modal-backdrop">
+    <div className="fixed inset-0 lg:left-64 z-[60] flex items-center justify-center p-2 sm:p-4 bg-slate-900/55 backdrop-blur-xs member-card-modal-backdrop">
       <div className="w-full max-w-4xl rounded-2xl bg-slate-100 shadow-2xl border border-slate-300 overflow-hidden max-h-[93vh] flex flex-col member-card-modal-shell">
         {/* 상단 컨트롤 헤더 (인쇄 시 숨김) */}
         <div className="no-print bg-white px-5 py-3.5 border-b border-slate-300 flex flex-wrap items-center justify-between gap-3 shrink-0">

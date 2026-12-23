@@ -229,7 +229,3 @@ export function getTemplateLabel(
   const sub = sanitizeExpenseMemo(tpl.memo, name);
   return sub ? `${name} · ${sub}` : name;
 }
-
-export function shiftSundayISO(iso: string, days: number) {
-  return addDaysISO(iso, days);
-}

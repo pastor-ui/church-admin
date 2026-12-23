@@ -192,7 +192,7 @@ export function ManualReceiptModal({
     "w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/55 backdrop-blur-xs">
+    <div className="fixed inset-0 lg:left-64 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/55 backdrop-blur-xs">
       <form
         onSubmit={handleSubmit}
         className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl border border-slate-300 overflow-hidden max-h-[94vh] flex flex-col"

@@ -75,7 +75,7 @@ export function YoramPrayerModal({
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4"
+      className="no-print fixed inset-0 lg:left-64 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4"
       onClick={onClose}
     >
       <div

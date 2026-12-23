@@ -33,7 +33,7 @@ export function GroupHistoryModal({ isOpen, onClose }: GroupHistoryModalProps) {
     sortedSnapshots.find((s) => s.year === selectedYear) ?? sortedSnapshots[0];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/45 backdrop-blur-xs">
+    <div className="fixed inset-0 lg:left-64 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/45 backdrop-blur-xs">
       <div className="w-full max-w-3xl rounded-2xl bg-slate-50 shadow-xl border border-slate-300 overflow-hidden max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="bg-white flex items-center justify-between px-5 py-4 border-b border-slate-300 shrink-0">

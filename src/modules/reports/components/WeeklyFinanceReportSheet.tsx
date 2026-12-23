@@ -1910,7 +1910,7 @@ export const WeeklyFinanceReportSheet = forwardRef<
       {/* 항목 클릭 시 상세 거래 드릴다운 모달 */}
       {drilldown && (
         <div
-          className="no-print fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[1px] flex items-center justify-center p-4"
+          className="no-print fixed inset-0 lg:left-64 z-50 bg-slate-900/40 backdrop-blur-[1px] flex items-center justify-center p-4"
           onClick={() => setDrilldown(null)}
         >
           <div
