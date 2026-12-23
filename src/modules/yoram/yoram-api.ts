@@ -14,6 +14,7 @@ import {
   type YoramBulletinCoverSheet,
   type YoramBulletinSplitMode,
   type YoramCard,
+  type YoramMemberSession,
   type YoramPrayerRequest,
   type YoramProfileRequest,
   type YoramProfileRequestStatus,
@@ -990,4 +991,46 @@ export async function reviewYoramProfileRequest(
     .eq("id", id);
   if (error) throw new Error(error.message);
   emitYoramDataChanged();
+}
+
+/** 인증 목록·끊기 RPC 오류를 화면에 보일 문장으로 바꿈 */
+function sessionRpcError(error: { code?: string; message: string }): Error {
+  // PGRST202: 이 기능이 들어간 yoram_addon.sql 을 아직 실행하지 않음
+  return new Error(
+    error.code === "PGRST202"
+      ? "Supabase에서 최신 yoram_addon.sql을 실행한 뒤 쓸 수 있습니다."
+      : error.message
+  );
+}
+
+/** 지금 요람에 인증되어 있는 목록, 최근에 쓴 순서 (담임목사 전용) */
+export async function loadYoramSessions(
+  dataMode: DataMode
+): Promise<YoramMemberSession[]> {
+  if (dataMode === "local") return [];
+
+  const client = getSupabaseClient();
+  if (!client) throw new Error("Supabase 연결을 찾을 수 없습니다.");
+
+  const { data, error } = await client.rpc("yoram_list_sessions");
+  if (error) throw sessionRpcError(error);
+  return (data ?? []) as YoramMemberSession[];
+}
+
+/** 한 성도의 요람 인증을 모두 끊고, 끊은 수를 돌려줌 (담임목사 전용) */
+export async function cutYoramMemberSessions(
+  dataMode: DataMode,
+  memberId: string
+): Promise<number> {
+  if (dataMode === "local") return 0;
+
+  const client = getSupabaseClient();
+  if (!client) throw new Error("Supabase 연결을 찾을 수 없습니다.");
+
+  const { data, error } = await client.rpc("yoram_cut_member_sessions", {
+    p_member_id: memberId,
+  });
+  if (error) throw sessionRpcError(error);
+  emitYoramDataChanged();
+  return Number(data ?? 0);
 }

@@ -695,6 +695,62 @@ begin
 end;
 $$;
 
+-- 5-2a. 요람에 인증한 성도 목록 (담임목사 전용 · 토큰은 내보내지 않음)
+create or replace function public.yoram_list_sessions()
+returns table (
+  member_id text,
+  created_at timestamptz,
+  last_used_at timestamptz
+)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+#variable_conflict use_column
+begin
+  if not coalesce(public.app_has_role('pastor'), false) then
+    raise exception '담임목사만 요람 인증 목록을 볼 수 있습니다.' using errcode = '42501';
+  end if;
+
+  return query
+  select s.member_id, s.created_at, s.last_used_at
+    from public.yoram_sessions s
+   where s.expires_at > now()
+   order by s.last_used_at desc;
+end;
+$$;
+revoke execute on function public.yoram_list_sessions() from public, anon;
+grant execute on function public.yoram_list_sessions() to authenticated;
+
+-- 5-2b. 한 성도가 인증한 휴대폰을 모두 끊기 (휴대폰 분실 등 · 담임목사 전용)
+--   끊은 휴대폰 수를 돌려줍니다. 다시 인증하면 바로 쓸 수 있습니다.
+create or replace function public.yoram_cut_member_sessions(p_member_id text)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_count integer;
+begin
+  if not coalesce(public.app_has_role('pastor'), false) then
+    raise exception '담임목사만 요람 인증을 끊을 수 있습니다.' using errcode = '42501';
+  end if;
+
+  with cut as (
+    delete from public.yoram_sessions
+     where member_id = p_member_id
+    returning expires_at
+  )
+  select count(*) filter (where expires_at > now()) into v_count from cut;
+
+  return v_count;
+end;
+$$;
+revoke execute on function public.yoram_cut_member_sessions(text) from public, anon;
+grant execute on function public.yoram_cut_member_sessions(text) to authenticated;
+
 -- 5-3. 교인 요람 목록 조회 (유효 세션 전용 · 안전한 요람 필드만 반환)
 --   ※ 주민번호·주소·목회노트·심방·재정·보관함·교적 상태·비출석 외부가족(externalFamily) 원천 제외
 create or replace function public.yoram_get_directory(p_token text)

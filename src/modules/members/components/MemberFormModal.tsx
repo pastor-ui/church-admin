@@ -64,6 +64,7 @@ import {
   normalizeResidentId,
 } from "../resident-id";
 import { useLabelText } from "@/modules/settings/use-church-labels";
+import { YoramSessionCut } from "@/modules/yoram/components/YoramSessionCut";
 
 const YORAM_DEFAULT = { visible: true, photo: true, address: true };
 
@@ -92,7 +93,7 @@ export function MemberFormModal({
 }: MemberFormModalProps) {
   useCloseOnBack(isOpen, onClose);
   const tx = useLabelText();
-  const { settings } = useChurchStore();
+  const { settings, access } = useChurchStore();
   const newcomerTeamName = cellGroups.find((g) => isNewcomerTeamGroup(g))?.name;
   const firstRegularGroupId =
     cellGroups.find((g) => !isNewcomerTeamGroup(g))?.id ??
@@ -947,7 +948,7 @@ export function MemberFormModal({
               <div>
                 <p className="text-xs font-bold text-slate-800">요람 공개</p>
                 <p className="text-xs text-slate-500 break-keep">
-                  앞으로 만들 모바일 요람에 이 성도를 보여 줄지 정합니다.
+                  모바일 요람에 이 성도를 보여 줄지 정합니다.
                 </p>
               </div>
               <button
@@ -992,6 +993,13 @@ export function MemberFormModal({
                   </label>
                 ))}
               </div>
+            )}
+            {editingMember && access.isAdmin && (
+              <YoramSessionCut
+                key={editingMember.id}
+                memberId={editingMember.id}
+                memberName={editingMember.name}
+              />
             )}
           </div>
 

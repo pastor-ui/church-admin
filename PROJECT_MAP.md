@@ -16,7 +16,7 @@ church-admin/
 ├── .env.example             환경변수 예시 → .env.local 로 복사
 ├── supabase/
 │   ├── install.sql          통합 설치 SQL (테이블·RLS·트리거·RPC·실시간)
-│   └── yoram_addon.sql      모바일 요람 확장팩 SQL (테이블 8종·보안 RPC 9종·Storage 버킷)
+│   └── yoram_addon.sql      모바일 요람 확장팩 SQL (테이블 8종·보안 RPC 9종·인증 목록·끊기 RPC 2종·Storage 버킷)
 ├── public/                  아이콘 · 웹앱 매니페스트
 └── src/
     ├── app/                 화면 주소
@@ -88,7 +88,7 @@ church-admin/
 | `src/modules/receipts/components/ReceiptPreviewModal.tsx` | 영수증 미리보기 · 출력 내용 직접 수정(일련번호 포함) · 이메일 발송 준비 |
 | `src/modules/receipts/components/ManualReceiptModal.tsx` | 수기 영수증 작성 (일련번호 입력 포함) |
 | `src/modules/settings/components/YoramManagementTab.tsx` | `교회 설정 > 요람 앱 관리` 탭(담임목사 전용) — 4개 서브 탭(`기본 · 공지 · 메뉴` · `주보 · 바탕 합성` · `유튜브 · 링크 · 계좌` · `교인 인증 점검`) 및 미저장 변경사항 감지 |
-| `src/modules/yoram/` | 모바일 요람 연동 API(`yoram-api.ts`) · 주보 압축/3면 접지 분할/바탕 합성(`bulletin-upload.ts`) · 실시간 알림 공유 풀 훅(`use-yoram-notifications.ts`) · 서브 탭 패널(`YoramBasicNoticeSection` · `YoramCardsSection` · `YoramBulletinSection` · `YoramTemplateOverlayPanel` · `YoramMediaLinksSection` · `YoramAuthCheckCard`) · 기도요청/수정요청 모달 · 리더 기도요청 카드 |
+| `src/modules/yoram/` | 모바일 요람 연동 API(`yoram-api.ts`) · 주보 압축/3면 접지 분할/바탕 합성(`bulletin-upload.ts`) · 실시간 알림 공유 풀 훅(`use-yoram-notifications.ts`) · 서브 탭 패널(`YoramBasicNoticeSection` · `YoramCardsSection` · `YoramBulletinSection` · `YoramTemplateOverlayPanel` · `YoramMediaLinksSection` · `YoramSessionsCard`(인증된 성도 목록) · `YoramSessionCut`(성도 정보 창의 인증 끊기) · `YoramAuthCheckCard`) · 기도요청/수정요청 모달 · 리더 기도요청 카드 |
 
 ## 4. 지켜야 할 구조
 

@@ -440,3 +440,10 @@ export function serializeBulletinSplitConfig(
     templateOverlay: normalizeTemplateOverlay(config.templateOverlay),
   });
 }
+
+/** 요람에 남아 있는 본인 인증 한 건 (휴대폰 한 대, 같은 휴대폰도 여는 앱이 다르면 따로) */
+export interface YoramMemberSession {
+  member_id: string;
+  created_at: string;
+  last_used_at: string;
+}
