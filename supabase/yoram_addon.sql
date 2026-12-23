@@ -512,6 +512,20 @@ as $$
 $$;
 revoke execute on function public._yoram_group_id(text, text, jsonb) from public, anon, authenticated;
 
+-- 내부 전용: 요람에 보여 줄 사진 (사진 비공개이거나 사진이 없으면 null)
+create or replace function public._yoram_photo(p_data jsonb)
+returns text
+language sql
+immutable
+set search_path = public
+as $$
+  select case
+    when coalesce((p_data ->> 'yoramPhotoVisible')::boolean, true)
+      then nullif(p_data ->> 'photoDataUrl', '')
+  end;
+$$;
+revoke execute on function public._yoram_photo(jsonb) from public, anon, authenticated;
+
 -- 내부 전용: 세션 토큰 검증 (활성 요람 + 유효 만료일 + 요람을 쓸 수 있는 성도인지 확인)
 create or replace function public._yoram_resolve_session(p_token text)
 returns text
@@ -770,6 +784,7 @@ grant execute on function public.yoram_cut_member_sessions(text) to authenticate
 -- 5-3. 교인 요람 목록 조회 (유효 세션 전용 · 안전한 요람 필드만 반환)
 --   ※ 주민번호·주소·목회노트·심방·재정·보관함·교적 상태·비출석 외부가족(externalFamily) 원천 제외
 --   ※ 전화번호 비공개(yoramPhoneVisible = false) 성도는 번호를 빈 값으로 돌려줍니다. 본인 인증은 그 번호로 그대로 됩니다.
+--   ※ 사진까지 모두 담겨 있어 용량이 큽니다. 요람 앱은 5-3a · 5-3b 를 쓰고, 이 함수는 아직 새 버전으로 바뀌지 않은 요람 앱을 위해 남겨 둡니다.
 create or replace function public.yoram_get_directory(p_token text)
 returns table (
   id text,
@@ -833,11 +848,7 @@ begin
         then coalesce(vm.data ->> 'phone', '')
       else ''
     end as phone,
-    case
-      when coalesce((vm.data ->> 'yoramPhotoVisible')::boolean, true) = true
-        then nullif(vm.data ->> 'photoDataUrl', '')
-      else null
-    end as photo_url,
+    public._yoram_photo(vm.data) as photo_url,
     coalesce(vm.data ->> 'household', '') as household_name,
     coalesce(
       (
@@ -861,6 +872,66 @@ begin
   from visible_members vm
   left join public.cell_groups cg on cg.id = vm.group_id
   order by vm.name asc;
+end;
+$$;
+
+-- 5-3a. 사진을 뺀 교인 요람 목록 (사진이 있는지만 has_photo 로 알려 줌)
+create or replace function public.yoram_get_directory_list(p_token text)
+returns table (
+  id text,
+  name text,
+  "position" text,
+  group_id text,
+  group_name text,
+  team_names text[],
+  phone text,
+  has_photo boolean,
+  household_name text,
+  family_member_ids text[],
+  birth_mmdd text
+)
+language sql
+security definer
+set search_path = public, extensions
+as $$
+  select
+    d.id,
+    d.name,
+    d."position",
+    d.group_id,
+    d.group_name,
+    d.team_names,
+    d.phone,
+    d.photo_url is not null,
+    d.household_name,
+    d.family_member_ids,
+    d.birth_mmdd
+  from public.yoram_get_directory(p_token) d
+  order by d.name asc;
+$$;
+
+-- 5-3b. 교인 사진 (유효 세션 전용 · 화면에 보이는 성도의 사진만 골라 받기)
+create or replace function public.yoram_get_photos(p_token text, p_ids text[])
+returns table (
+  id text,
+  photo_url text
+)
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+#variable_conflict use_column
+begin
+  if public._yoram_resolve_session(p_token) is null then
+    return;
+  end if;
+
+  return query
+  select m.id, public._yoram_photo(m.data)
+    from public.members m
+   where m.id = any (p_ids)
+     and public._yoram_is_member(m.status, m.data)
+     and public._yoram_photo(m.data) is not null;
 end;
 $$;
 
@@ -1185,7 +1256,7 @@ grant select, update, delete on public.yoram_prayer_requests to authenticated;
 revoke all on public.yoram_profile_requests from public, anon, authenticated;
 grant select, update, delete on public.yoram_profile_requests to authenticated;
 
--- 요람 보안 RPC 9종 실행 권한 (anon · authenticated 허용)
+-- 요람 보안 RPC 11종 실행 권한 (anon · authenticated 허용)
 do $$
 declare
   f text;
@@ -1194,6 +1265,8 @@ begin
     'yoram_verify_member(text, text, text)',
     'yoram_validate_session(text)',
     'yoram_get_directory(text)',
+    'yoram_get_directory_list(text)',
+    'yoram_get_photos(text, text[])',
     'yoram_get_birthdays(text, integer)',
     'yoram_get_lunar_birthdays(text)',
     'yoram_get_bible_progress(text)',
