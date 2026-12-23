@@ -18,6 +18,18 @@ export function AutoUpdateCard() {
         한 번만 켜 두면 새 기능과 고친 내용을 매주 화요일 새벽에 저절로 받습니다. 성도·재정 자료는 그대로입니다.
       </p>
       <SetupSteps>
+        <li>
+          먼저{" "}
+          <a
+            href="https://github.com/login"
+            target="_blank"
+            rel="noreferrer"
+            className="font-bold text-teal-800 underline"
+          >
+            GitHub에 로그인
+          </a>
+          합니다. 설치할 때 쓴 계정이어야 합니다. 로그인하지 않으면 404 화면이 나옵니다.
+        </li>
         <li>아래 단추를 누르면 GitHub 화면이 열립니다. 내용은 미리 적혀 있으니 고치지 않습니다.</li>
         <li>
           오른쪽 위 초록색 <strong>Commit changes…</strong>를 누르고, 작은 창에서{" "}
