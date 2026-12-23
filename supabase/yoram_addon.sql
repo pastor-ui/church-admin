@@ -14,8 +14,9 @@
 --     public.visitations, 재정 테이블 원본은 일반 성도(anon)에게 절대 열지 않습니다.
 --   · 성도용 요람 앱은 오직 이 파일의 공개 뷰(yoram_public_settings)·공개 테이블
 --     (yoram_cards, yoram_bulletins) 및 보안 검증 RPC(security definer)로만 접근합니다.
---   · 보관함 성도(소천·이명/휴적·미정착), 장결자, 해외·기타, 요람 비공개 성도,
---     주민등록번호, 목회노트, 비출석 외부 가족(externalFamily)은 어떤 RPC에서도 반환하지 않습니다.
+--   · 보관함 성도(소천·이명/휴적·미정착), 요람 비공개 성도, 주민등록번호, 목회노트,
+--     비출석 외부 가족(externalFamily)은 어떤 RPC에서도 반환하지 않습니다.
+--   · 장결자와 해외·기타 성도도 요람을 함께 쓰지만, 교적 상태 자체는 어떤 RPC에서도 반환하지 않습니다.
 -- =====================================================================
 
 begin;
@@ -452,7 +453,42 @@ create policy yoram_profile_requests_delete_pastor on public.yoram_profile_reque
 -- 5. 교인 인증 & 보안 RPC 함수 (SECURITY DEFINER)
 -- =====================================================================
 
--- 내부 전용: 세션 토큰 검증 (활성 요람 + 유효 만료일 + 활동 교인 + 요람 공개 여부 확인)
+-- 내부 전용: 요람 명단에 나오고 요람에 로그인할 수 있는 성도인지
+--   (출석 · 새가족 · 장결자 · 해외·기타 중 요람 공개. 보관함 성도는 제외)
+create or replace function public._yoram_is_member(p_status text, p_data jsonb)
+returns boolean
+language sql
+immutable
+set search_path = public
+as $$
+  select p_status in ('출석', '새가족', '장결자', '해외·기타')
+     and coalesce((p_data ->> 'yoramVisible')::boolean, true);
+$$;
+revoke execute on function public._yoram_is_member(text, jsonb) from public, anon, authenticated;
+
+-- 내부 전용: 요람에 표시할 목장
+--   장결자와 해외·기타는 cell_group_id 가 비어 있고 previousGroupId 에 소속 목장이 남아 있습니다.
+create or replace function public._yoram_group_id(
+  p_status text,
+  p_cell_group_id text,
+  p_data jsonb
+)
+returns text
+language sql
+immutable
+set search_path = public
+as $$
+  select coalesce(
+    nullif(btrim(p_cell_group_id), ''),
+    case
+      when p_status in ('장결자', '해외·기타')
+        then nullif(btrim(p_data ->> 'previousGroupId'), '')
+    end
+  );
+$$;
+revoke execute on function public._yoram_group_id(text, text, jsonb) from public, anon, authenticated;
+
+-- 내부 전용: 세션 토큰 검증 (활성 요람 + 유효 만료일 + 요람을 쓸 수 있는 성도인지 확인)
 create or replace function public._yoram_resolve_session(p_token text)
 returns text
 language plpgsql
@@ -479,8 +515,7 @@ begin
     join public.members m on m.id = s.member_id
    where s.token = btrim(p_token)
      and s.expires_at > now()
-     and m.status in ('출석', '새가족')
-     and coalesce((m.data ->> 'yoramVisible')::boolean, true) = true
+     and public._yoram_is_member(m.status, m.data)
    limit 1;
 
   if v_member_id is not null then
@@ -565,13 +600,13 @@ begin
     m.id,
     m.name,
     coalesce(m.data ->> 'role', '') as member_position,
-    coalesce(m.cell_group_id, '') as group_id,
+    coalesce(cg.id, '') as group_id,
     coalesce(cg.data ->> 'name', '') as group_name
   into v_member
   from public.members m
-  left join public.cell_groups cg on cg.id = m.cell_group_id
-  where m.status in ('출석', '새가족')
-    and coalesce((m.data ->> 'yoramVisible')::boolean, true) = true
+  left join public.cell_groups cg
+    on cg.id = public._yoram_group_id(m.status, m.cell_group_id, m.data)
+  where public._yoram_is_member(m.status, m.data)
     and regexp_replace(coalesce(m.name, ''), '\s+', '', 'g') = v_name
     and regexp_replace(coalesce(m.data ->> 'phone', ''), '[^0-9]', '', 'g') = v_phone
     and coalesce(m.data ->> 'birthDate', '') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
@@ -626,11 +661,12 @@ begin
     m.id,
     m.name,
     coalesce(m.data ->> 'role', '') as member_position,
-    coalesce(m.cell_group_id, '') as group_id,
+    coalesce(cg.id, '') as group_id,
     coalesce(cg.data ->> 'name', '') as group_name
   into v_member
   from public.members m
-  left join public.cell_groups cg on cg.id = m.cell_group_id
+  left join public.cell_groups cg
+    on cg.id = public._yoram_group_id(m.status, m.cell_group_id, m.data)
   where m.id = v_member_id;
 
   if not found then
@@ -651,7 +687,7 @@ end;
 $$;
 
 -- 5-3. 교인 요람 목록 조회 (유효 세션 전용 · 안전한 요람 필드만 반환)
---   ※ 주민번호·주소·목회노트·심방·재정·보관함·비출석 외부가족(externalFamily) 원천 제외
+--   ※ 주민번호·주소·목회노트·심방·재정·보관함·교적 상태·비출석 외부가족(externalFamily) 원천 제외
 create or replace function public.yoram_get_directory(p_token text)
 returns table (
   id text,
@@ -681,16 +717,19 @@ begin
 
   return query
   with visible_members as (
-    select m.id, m.name, m.cell_group_id, m.data
-      from public.members m
-     where m.status in ('출석', '새가족')
-       and coalesce((m.data ->> 'yoramVisible')::boolean, true) = true
+    select
+      m.id,
+      m.name,
+      m.data,
+      public._yoram_group_id(m.status, m.cell_group_id, m.data) as group_id
+    from public.members m
+    where public._yoram_is_member(m.status, m.data)
   )
   select
     vm.id,
     vm.name,
     coalesce(vm.data ->> 'role', '') as "position",
-    coalesce(vm.cell_group_id, '') as group_id,
+    coalesce(vm.group_id, '') as group_id,
     coalesce(cg.data ->> 'name', '') as group_name,
     coalesce(
       (
@@ -734,7 +773,7 @@ begin
       else null
     end as birth_mmdd
   from visible_members vm
-  left join public.cell_groups cg on cg.id = vm.cell_group_id
+  left join public.cell_groups cg on cg.id = vm.group_id
   order by vm.name asc;
 end;
 $$;
@@ -769,9 +808,9 @@ begin
     coalesce(cg.data ->> 'name', '') as group_name,
     cast(substring(m.data ->> 'birthDate' from 9 for 2) as integer) as birth_day
   from public.members m
-  left join public.cell_groups cg on cg.id = m.cell_group_id
-  where m.status in ('출석', '새가족')
-    and coalesce((m.data ->> 'yoramVisible')::boolean, true) = true
+  left join public.cell_groups cg
+    on cg.id = public._yoram_group_id(m.status, m.cell_group_id, m.data)
+  where public._yoram_is_member(m.status, m.data)
     and coalesce(m.data ->> 'birthCalendar', '양력') <> '음력'
     and coalesce(m.data ->> 'birthDate', '') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
     and cast(substring(m.data ->> 'birthDate' from 6 for 2) as integer) = p_month
@@ -885,7 +924,7 @@ begin
     v_content := left(v_content, 2000);
   end if;
 
-  select m.name, m.cell_group_id
+  select m.name, public._yoram_group_id(m.status, m.cell_group_id, m.data) as group_id
     into v_member
     from public.members m
    where m.id = v_member_id;
@@ -896,7 +935,7 @@ begin
   values (
     v_member_id,
     coalesce(v_member.name, ''),
-    nullif(btrim(coalesce(v_member.cell_group_id, '')), ''),
+    v_member.group_id,
     v_target,
     v_content
   )

@@ -11,17 +11,19 @@ import {
 } from "lucide-react";
 import { useChurchStore, type MemberUpsertPayload } from "@/lib/mock-store";
 import { MemberFormModal } from "@/modules/members/components/MemberFormModal";
-import { getYoramVisibility, type Member } from "@/modules/members/types";
+import {
+  getMemberStatusLabel,
+  isYoramMember,
+  type Member,
+} from "@/modules/members/types";
 
 const BIRTH_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** 요람 공개 활동 성도 중 전화번호 또는 생년월일이 누락된 인원 수 계산 (서브 탭 배지 공용) */
+/** 요람을 쓸 수 있는 성도 중 전화번호 또는 생년월일이 누락된 인원 수 계산 (서브 탭 배지 공용) */
 export function countIncompleteYoramAuthMembers(members: readonly Member[]): number {
   let count = 0;
   for (const m of members) {
-    if ((m.status !== "출석" && m.status !== "새가족") || !getYoramVisibility(m).visible) {
-      continue;
-    }
+    if (!isYoramMember(m)) continue;
     const phoneDigits = (m.phone ?? "").replace(/[^0-9]/g, "");
     const missingPhone = phoneDigits.length < 8;
     const missingBirth = !BIRTH_DATE_RE.test((m.birthDate ?? "").trim());
@@ -32,7 +34,7 @@ export function countIncompleteYoramAuthMembers(members: readonly Member[]): num
 
 /**
  * 교인 요람 인증 사전 점검 카드
- *  - 활동 성도(출석·새가족) 중 요람 공개(yoramVisible !== false) 대상에서
+ *  - 요람을 쓸 수 있는 성도(출석·새가족·장결자·해외·기타 중 요람 공개)에서
  *    휴대폰 번호 또는 생년월일이 비어 있어 본인 인증이 불가능한 성도를 자동 집계합니다.
  *  - 성도를 클릭하면 페이지 이동 없이 현재 화면 위에 기존 `MemberFormModal`만 단독으로 엽니다.
  */
@@ -65,13 +67,9 @@ export function YoramAuthCheckCard() {
 
   const { totalEligible, readyCount, incompleteList } = useMemo(() => {
     const groupNameById = new Map(cellGroups.map((g) => [g.id, g.name]));
-    const activeVisible = members.filter(
-      (m) =>
-        (m.status === "출석" || m.status === "새가족") &&
-        getYoramVisibility(m).visible
-    );
+    const eligible = members.filter(isYoramMember);
 
-    const incomplete = activeVisible
+    const incomplete = eligible
       .map((m) => {
         const phoneDigits = (m.phone ?? "").replace(/[^0-9]/g, "");
         const missingPhone = phoneDigits.length < 8;
@@ -79,9 +77,9 @@ export function YoramAuthCheckCard() {
         return {
           member: m,
           groupName:
-            m.status === "새가족"
-              ? "새가족"
-              : groupNameById.get(m.cellGroupId) ?? "소속 없음",
+            m.status === "출석"
+              ? groupNameById.get(m.cellGroupId) ?? "소속 없음"
+              : getMemberStatusLabel(m.status),
           missingPhone,
           missingBirth,
         };
@@ -90,8 +88,8 @@ export function YoramAuthCheckCard() {
       .sort((a, b) => a.member.name.localeCompare(b.member.name, "ko"));
 
     return {
-      totalEligible: activeVisible.length,
-      readyCount: activeVisible.length - incomplete.length,
+      totalEligible: eligible.length,
+      readyCount: eligible.length - incomplete.length,
       incompleteList: incomplete,
     };
   }, [members, cellGroups]);
@@ -138,7 +136,7 @@ export function YoramAuthCheckCard() {
 
         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
           <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 tabular-nums whitespace-nowrap">
-            공개 활동 성도 {totalEligible}명
+            요람 공개 성도 {totalEligible}명
           </span>
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-xs font-bold text-emerald-800 tabular-nums whitespace-nowrap">
             인증 가능 {readyCount}명
@@ -155,7 +153,7 @@ export function YoramAuthCheckCard() {
       {incompleteList.length === 0 ? (
         <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-sm font-semibold text-emerald-900">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          모든 요람 공개 활동 성도의 휴대폰 번호와 생년월일이 등록되어 있습니다.
+          모든 요람 공개 성도의 휴대폰 번호와 생년월일이 등록되어 있습니다.
         </div>
       ) : (
         <div className="rounded-xl border border-amber-200 bg-amber-50/40 overflow-hidden">

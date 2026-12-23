@@ -199,6 +199,20 @@ export function getYoramVisibility(
   };
 }
 
+const YORAM_STATUSES: readonly MemberStatus[] = [
+  "출석",
+  "새가족",
+  "장결자",
+  "해외·기타",
+];
+
+/** 요람 명단에 나오고 요람에 로그인할 수 있는 성도인지 (yoram_addon.sql 의 _yoram_is_member 와 같은 기준) */
+export function isYoramMember(
+  m: Pick<Member, "status" | "yoramVisible">
+): boolean {
+  return YORAM_STATUSES.includes(m.status) && getYoramVisibility(m).visible;
+}
+
 /** 기본 직분 목록 (교회 설정 목록이 없을 때) */
 export const MEMBER_ROLES: MemberRole[] = [
   "목사",
