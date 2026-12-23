@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
-import { Code2, Info, Mail, UserRound, X } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Check, Code2, Info, Mail, UserRound, X } from "lucide-react";
 import { PROGRAM_NAME, PROGRAM_SUBTITLE } from "@/lib/church-name";
+import { APP_VERSION, fetchLatestVersion, isNewerVersion } from "@/lib/latest-version";
 
 const MAKER = "돈암우리교회 남태웅 목사";
 const MAKER_EMAIL = "pastor@donamwoori.org";
 const SOURCE_URL = "https://github.com/pastor-ui/church-admin";
+const UPDATE_GUIDE_URL = `${SOURCE_URL}#새-기능-업데이트-받기`;
 
 const PRINCIPLES: { title: string; text: string }[] = [
   {
@@ -49,6 +51,19 @@ export function ProgramInfoButton({
  */
 export function ProgramInfoModal({ onClose }: { onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  // 배포된 가장 새 버전. 확인하지 못하면 null 로 두고 최신 여부를 표시하지 않음
+  const [latest, setLatest] = useState<string | null>(null);
+  const hasNewer = latest !== null && isNewerVersion(latest, APP_VERSION);
+
+  useEffect(() => {
+    let alive = true;
+    void fetchLatestVersion().then((v) => {
+      if (alive) setLatest(v);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
@@ -82,20 +97,35 @@ export function ProgramInfoModal({ onClose }: { onClose: () => void }) {
         className="w-full max-w-lg max-h-[88vh] flex flex-col rounded-2xl bg-white shadow-2xl border border-slate-300"
       >
         <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 shrink-0">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-slate-500">프로그램·버전 정보</p>
-            <h2
-              id="program-info-title"
-              className="text-lg font-extrabold text-slate-900 break-keep leading-snug"
-            >
-              {PROGRAM_NAME}
-            </h2>
-            <p className="text-[13px] font-medium text-slate-500 break-keep">
-              {PROGRAM_SUBTITLE}
-            </p>
-            <p className="mt-2 inline-flex items-center rounded-lg border border-teal-300 bg-teal-50 px-2.5 py-1 text-sm font-bold text-teal-900 whitespace-nowrap tabular-nums">
-              버전 {process.env.NEXT_PUBLIC_APP_VERSION}
-            </p>
+          <div className="min-w-0 flex flex-1 flex-wrap items-center justify-between gap-x-2 gap-y-2">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-slate-500">프로그램·버전 정보</p>
+              <h2
+                id="program-info-title"
+                className="text-lg font-extrabold text-slate-900 break-keep leading-snug"
+              >
+                {PROGRAM_NAME}
+              </h2>
+              <p className="text-[13px] font-medium text-slate-500 break-keep">
+                {PROGRAM_SUBTITLE}
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 whitespace-nowrap" aria-live="polite">
+              <span className="rounded-lg border border-teal-300 bg-teal-50 px-2 py-1 text-sm font-bold text-teal-900 tabular-nums">
+                버전 {APP_VERSION}
+              </span>
+              {latest && !hasNewer && (
+                <span className="inline-flex items-center gap-1 rounded-lg bg-teal-700 px-2 py-1 text-xs font-bold text-white">
+                  <Check className="w-3.5 h-3.5" strokeWidth={3} />
+                  최신
+                </span>
+              )}
+              {hasNewer && (
+                <span className="rounded-lg bg-amber-100 px-1.5 py-1.5 text-[11px] font-bold text-amber-900">
+                  새 버전 있음
+                </span>
+              )}
+            </div>
           </div>
           <button
             ref={closeRef}
@@ -109,9 +139,25 @@ export function ProgramInfoModal({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="px-5 py-4 space-y-5 overflow-y-auto">
-          <blockquote className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3.5 text-[15px] leading-relaxed font-semibold text-teal-950 text-center break-keep">
-            &ldquo;모든 주의 교회들이 행정의 부담을 내려놓고 복음의 일에 정진하길 소망하며
-            만들었습니다.&rdquo;
+          {hasNewer && (
+            <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-950 break-keep">
+              새 버전({latest})이 나왔습니다. 화면을 새로고침해도 그대로이면{" "}
+              <a
+                href={UPDATE_GUIDE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold underline underline-offset-2"
+              >
+                새 버전 받는 방법
+              </a>
+              을 봐 주세요.
+            </p>
+          )}
+
+          <blockquote className="rounded-xl border border-teal-200 bg-teal-50 px-1 sm:px-4 py-3.5 text-[clamp(11px,3.1vw,13px)] sm:text-[15px] tracking-tight sm:tracking-normal leading-relaxed font-semibold text-teal-950 text-center break-keep">
+            &ldquo;모든 주의 몸된 교회들이 행정의 부담을 내려놓고
+            <br />
+            오직 복음의 일에 정진하길 소망하며 만들었습니다.&rdquo;
           </blockquote>
 
           <section className="space-y-2">

@@ -58,6 +58,7 @@ church-admin/
 | `src/lib/supabase/client.ts` | 환경변수로 클라우드/로컬 모드 결정 (`DATA_MODE`) |
 | `src/lib/managed-install.ts` | 설치 단추로 만든 교회인지(`MANAGED_INSTALL`) · 요람 설치 주소 |
 | `src/lib/supabase/server-admin.ts` | 앱 서버 전용 클라이언트(비밀 키). `src/app/api/setup` · `src/app/api/signup`이 사용 |
+| `src/lib/latest-version.ts` | 지금 버전과 배포용 저장소의 가장 새 버전 비교 (`최신` · `새 버전 있음` 표시) |
 | `src/lib/auto-update.ts` | 새 버전 자동으로 받기를 켜는 GitHub 화면 주소 |
 | `src/modules/setup/` | 설치 단추로 만든 교회의 안내 카드 (`AutoUpdateCard` 새 버전 받기 켜기 · `YoramInstallCard` 요람 앱 만들기) |
 | `src/modules/auth/components/FirstSetup.tsx` | 설치하고 처음 연 화면 (교회 이름 · 담임목사 계정) |
