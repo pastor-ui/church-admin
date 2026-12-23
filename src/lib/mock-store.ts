@@ -1551,6 +1551,8 @@ export function normalizeStoreData(raw: unknown): ChurchStoreData {
             typeof m.yoramVisible === "boolean" ? m.yoramVisible : undefined,
           yoramPhotoVisible:
             typeof m.yoramPhotoVisible === "boolean" ? m.yoramPhotoVisible : undefined,
+          yoramPhoneVisible:
+            typeof m.yoramPhoneVisible === "boolean" ? m.yoramPhoneVisible : undefined,
           yoramAddressVisible:
             typeof m.yoramAddressVisible === "boolean"
               ? m.yoramAddressVisible

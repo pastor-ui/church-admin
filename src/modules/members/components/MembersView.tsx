@@ -4,7 +4,6 @@ import { getMemberAgeLabel } from "../age";
 import React, { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  Search,
   UserPlus,
   Phone,
   Home,
@@ -36,12 +35,13 @@ import {
   UI_TOOLBAR_BTN,
   UI_TOOLBAR_ICON,
 } from "@/lib/ui-tokens";
+import { filterByTypedName } from "@/lib/korean-search";
 import { STATUS_BADGE_STYLES, getMemberStatusLabel, type Member } from "../types";
 
-/** 목록·목장 필터용 소속 목장: 출석은 cellGroupId, 장결자는 보관된 소속 목장(previousGroupId) */
+/** 목록·목장 필터용 소속 목장: 출석은 cellGroupId, 장결자와 해외·기타는 보관된 목장(previousGroupId) */
 function getHomeGroupId(m: Member): string {
   if (m.status === "출석") return m.cellGroupId || "";
-  if (m.status === "장결자") return m.previousGroupId || "";
+  if (m.status === "장결자" || m.status === "해외·기타") return m.previousGroupId || "";
   return "";
 }
 
@@ -57,6 +57,18 @@ function AbsenteeBadge() {
     </span>
   );
 }
+
+/** 재적 명단에 섞여 나오는 해외·기타 성도 배지 (하늘색) */
+function OverseasBadge() {
+  return (
+    <span
+      title="해외·기타 — 재적에 포함, 출석률 분모 제외"
+      className="shrink-0 inline-flex items-center text-[11px] font-bold px-1.5 py-px rounded-md border bg-sky-50 text-sky-800 border-sky-200 leading-4"
+    >
+      해외·기타
+    </span>
+  );
+}
 import {
   getRoleRank,
   isClergyRole,
@@ -65,6 +77,7 @@ import {
 } from "../roles";
 import { PageTitle } from "@/components/PageTitle";
 import { MemberFormModal } from "./MemberFormModal";
+import { MemberSearchBox } from "./MemberSearchBox";
 import { MemberBulkEditBar } from "./MemberBulkEditBar";
 import { MemberDetailDrawer } from "./MemberDetailDrawer";
 import { MemberAvatar } from "./MemberAvatar";
@@ -81,7 +94,7 @@ import { MemberCsvImportModal } from "./MemberCsvImportModal";
 const STATUS_TAB_ITEM =
   "h-full px-2.5 sm:px-3 py-1.5 gap-1.5 rounded-lg text-[15px] font-semibold whitespace-nowrap inline-flex items-center justify-center transition-all max-md:h-[34px]";
 
-/** 재적(활동+장결자) | 활동 성도 | 장결자 | 해외·기타 | 보관함 */
+/** 재적(활동+장결자+해외·기타) | 활동 성도 | 장결자 | 해외·기타 | 보관함 */
 type MainViewTab = "registered" | "active" | "absentee" | "overseas" | "archive";
 type ArchiveSubTab = "deceased" | "transferred" | "unsettled";
 type FilterKind = "all" | "newcomer" | "cell" | "team";
@@ -231,16 +244,16 @@ export function MembersView() {
     () => members.filter((m) => m.status === "장결자"),
     [members]
   );
-  // 재적 = 활동(출석·새가족) + 장결자 — 해외·기타(별도 집계)·소천·이명/휴적(보관함)은 제외
-  const registeredMembers = useMemo(
-    () => [...activeMembers, ...absenteeMembers],
-    [activeMembers, absenteeMembers]
-  );
-  const registeredCount = registeredMembers.length;
   const overseasMembers = useMemo(
     () => members.filter((m) => m.status === "해외·기타"),
     [members]
   );
+  // 재적 = 활동(출석·새가족) + 장결자 + 해외·기타 — 소천·이명/휴적·미정착(보관함)은 제외
+  const registeredMembers = useMemo(
+    () => [...activeMembers, ...absenteeMembers, ...overseasMembers],
+    [activeMembers, absenteeMembers, overseasMembers]
+  );
+  const registeredCount = registeredMembers.length;
   const deceasedMembers = useMemo(
     () => members.filter((m) => m.status === "소천"),
     [members]
@@ -264,7 +277,7 @@ export function MembersView() {
       if (filterKind === "newcomer") {
         base = base.filter((m) => m.status === "새가족");
       } else if (filterKind === "cell" && selectedGroupId) {
-        // 재적 탭: 그 목장 출석 성도 + 소속 장결자
+        // 재적 탭: 그 목장 출석 성도 + 소속 장결자 · 해외·기타
         base = base.filter((m) => getHomeGroupId(m) === selectedGroupId);
       } else if (filterKind === "team" && selectedTeamId) {
         base = base.filter((m) => m.ministryTeamIds.includes(selectedTeamId));
@@ -284,11 +297,10 @@ export function MembersView() {
 
     if (searchQuery.trim()) {
       const q = searchQuery.trim().toLowerCase();
-      base = base.filter(
-        (m) =>
-          m.name.toLowerCase().includes(q) ||
-          m.household.toLowerCase().includes(q) ||
-          m.phone.includes(q)
+      base = filterByTypedName(
+        base,
+        q,
+        (m) => m.household.toLowerCase().includes(q) || m.phone.includes(q)
       );
     }
 
@@ -394,15 +406,17 @@ export function MembersView() {
       for (const m of list) {
         const gid =
           m.status === "출석" ? m.cellGroupId : m.previousGroupId || m.cellGroupId;
-        // (장결자는 previousGroupId = 소속 목장 → 그 목장 묶음 맨 아래에 함께 표시)
+        // (장결자 · 해외·기타는 previousGroupId = 소속 목장 → 그 목장 묶음 맨 아래에 함께 표시)
         if (isClergyRole(m.role, settings)) push("__pastor", m);
         else if (m.status === "새가족") push("__newcomer", m);
         else if (gid && regularGroups.some((g) => g.id === gid)) push(gid, m);
         else if (gid && newcomerTeam && gid === newcomerTeam.id) push("__newcomer", m);
         else push("__unassigned", m);
       }
+      const awayRank = (m: Member) =>
+        m.status === "해외·기타" ? 2 : m.status === "장결자" ? 1 : 0;
       const byRoleThenName = (a: Member, b: Member) =>
-        Number(a.status === "장결자") - Number(b.status === "장결자") ||
+        awayRank(a) - awayRank(b) ||
         getRoleRank(a.role, settings) - getRoleRank(b.role, settings) ||
         byName(a, b);
       const out: MemberSection[] = [];
@@ -530,6 +544,28 @@ export function MembersView() {
     if (bulkMode) toggleBulkSelect(memberId);
     else setSelectedMemberId(memberId);
   };
+  /** 자동찾기에서 고른 성도: 목회 노트를 열고, 지금 탭에 없으면 그 성도가 있는 탭으로 옮김 */
+  const handlePickSearched = (member: Member) => {
+    if (!visibleMemberIds.includes(member.id)) {
+      setFilterKind("all");
+      setSelectedGroupId("");
+      setSelectedTeamId("");
+      if (registeredMembers.some((m) => m.id === member.id)) {
+        setMainTab("registered");
+      } else {
+        setMainTab("archive");
+        setArchiveSubTab(
+          member.status === "소천"
+            ? "deceased"
+            : member.status === "이명/휴적"
+            ? "transferred"
+            : "unsettled"
+        );
+      }
+    }
+    setSearchQuery(member.name);
+    setSelectedMemberId(member.id);
+  };
   const renderEditButton = (member: Member, compact = false) => (
     <button
       type="button"
@@ -571,7 +607,7 @@ export function MembersView() {
           subtitle={
             <>
               재적 {registeredCount}명 (활동 {activeMembers.length}명 · 장결자{" "}
-              {absenteeMembers.length}명) · 해외·기타 {overseasMembers.length}명 ·
+              {absenteeMembers.length}명 · 해외·기타 {overseasMembers.length}명) ·
               새가족 {newcomerMembers.length}명 · 보관함 {totalArchiveCount}{tx("명 · 목장")}{" "}
               {cellGroups.length}개
               {newcomerTeamName ? `(${newcomerTeamName} 포함)` : ""}
@@ -641,7 +677,7 @@ export function MembersView() {
           <button
             type="button"
             onClick={() => setMainTab("registered")}
-            title="재적 = 활동 성도 + 장결자 (해외·기타 · 보관함 제외)"
+            title="재적 = 활동 성도 + 장결자 + 해외·기타 (보관함 제외)"
             className={`${STATUS_TAB_ITEM} ${
               mainTab === "registered"
                 ? "bg-slate-900 text-white shadow-sm"
@@ -696,7 +732,7 @@ export function MembersView() {
           <button
             type="button"
             onClick={() => setMainTab("overseas")}
-            title="해외 체류 · 지방 파견 등 연 1~2회 방문 성도 (재적과 별도 집계)"
+            title="해외 체류 · 지방 파견 등 연 1~2회 방문 성도 (재적에 포함)"
             className={`${STATUS_TAB_ITEM} ${
               mainTab === "overseas"
                 ? "bg-white text-sky-800 shadow-sm"
@@ -771,16 +807,14 @@ export function MembersView() {
       {/* Filter & Search Card */}
       <div className="bg-white rounded-2xl border border-slate-300 shadow-sm p-4 space-y-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="성도 이름, 세대 묶음, 연락처 검색..."
-              className="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white pl-10 pr-4 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
-            />
-          </div>
+          <MemberSearchBox
+            value={searchQuery}
+            onChange={setSearchQuery}
+            members={members}
+            cellGroups={cellGroups}
+            onPick={handlePickSearched}
+            suggest={!bulkMode}
+          />
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="inline-flex items-center gap-0.5 p-1 rounded-xl bg-slate-100 border border-slate-300">
               <ArrowUpDown className="w-3.5 h-3.5 text-slate-400 mx-1" />
@@ -846,7 +880,7 @@ export function MembersView() {
                 새가족 ({newcomerMembers.length})
               </button>
               {cellGroups.map((cg) => {
-                // 재적 탭은 소속 장결자까지 포함한 목장 인원
+                // 재적 탭은 소속 장결자 · 해외·기타까지 포함한 목장 인원
                 const count = (
                   mainTab === "registered" ? registeredMembers : activeMembers
                 ).filter((m) => getHomeGroupId(m) === cg.id).length;
@@ -919,7 +953,7 @@ export function MembersView() {
 
         {mainTab === "overseas" && (
           <p className="text-xs text-sky-900 bg-sky-50/80 border border-sky-200/80 rounded-xl px-3.5 py-2.5">
-            {tx("해외 체류 · 지방 파견 등 연 1~2회 방문하는 성도입니다. 재적과 별도로 집계되어 주일 출석률 · 연속 결석 알림 · 목장 출석부에서 제외되며, 헌금 입력 · 기부금 영수증 · 목회노트는 일반 성도와 같이 기록됩니다. 방문 시")}{" "}
+            {tx("해외 체류 · 지방 파견 등 연 1~2회 방문하는 성도입니다. 재적에는 포함되고 주일 출석률 · 연속 결석 알림 · 목장 출석부에서는 제외되며, 헌금 입력 · 기부금 영수증 · 목회노트는 일반 성도와 같이 기록됩니다. 방문 시")}{" "}
             <strong>출석 체크 맨 아래 &apos;해외·기타 방문 체크&apos;</strong>에서
             체크하세요.
           </p>
@@ -1150,6 +1184,8 @@ export function MembersView() {
                                   </span>
                                   {member.status === "장결자" &&
                                     mainTab !== "absentee" && <AbsenteeBadge />}
+                                  {member.status === "해외·기타" &&
+                                    mainTab !== "overseas" && <OverseasBadge />}
                                 </p>
                                 <p className="text-xs text-slate-500 truncate">
                                   {sortMode === "family" && familyTags.get(member.id)

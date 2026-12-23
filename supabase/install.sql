@@ -980,7 +980,7 @@ $$;
 --
 -- 확장팩이 사용할 수 있는 연결 지점
 --   · 성도 기본 정보      : public.members (id, name, cell_group_id, status, data)
---   · 요람 공개 스위치     : members.data 의 yoramVisible · yoramPhotoVisible · yoramAddressVisible
+--   · 요람 공개 스위치     : members.data 의 yoramVisible · yoramPhotoVisible · yoramPhoneVisible · yoramAddressVisible
 --                           (값이 없으면 공개, false 이면 비공개)
 --   · 소그룹 · 교회 이름   : public.cell_groups, public.church_meta (id = 'settings')
 --   · 권한 판정 함수       : public.app_roles(), public.app_has_role(text), public.app_has_any_role(text[])

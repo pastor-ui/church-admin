@@ -221,6 +221,7 @@ export function YoramAuthCheckCard() {
 
       {/* 기존 공용 성도 정보 수정 모달만 제자리에서 단독 표시 (목회노트 미오픈 · 스크롤 유지) */}
       <MemberFormModal
+        startWithDetails
         isOpen={Boolean(editingMember)}
         editingMember={editingMember}
         allMembers={members}

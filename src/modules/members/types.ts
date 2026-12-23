@@ -17,7 +17,7 @@ export type MemberStatus =
 
 /**
  * 해외·기타 (해외 체류·지방 파견 등 연 1~2회 방문 성도)
- *  - 재적(활동 + 장결자)과 별도 집계, 주일 출석률 분모·연속 결석 알림·일반 목장 출석부에서 제외
+ *  - 재적(활동 + 장결자 + 해외·기타)에 포함, 주일 출석률 분모·연속 결석 알림·일반 목장 출석부에서는 제외
  *  - 헌금 입력·기부금 영수증·목회노트 검색에서는 일반 성도와 같이 검색·기록
  */
 export const OVERSEAS_STATUS = "해외·기타" as const;
@@ -176,10 +176,12 @@ export interface Member {
   photoDataUrl?: string;
   /**
    * 모바일 요람 공개 설정 — 비어 있으면(undefined) 모두 공개(true)로 봄
-   *  - 읽을 때는 반드시 getYoramVisibility()를 사용 (요람 비공개면 사진·집주소도 비공개)
+   *  - 읽을 때는 반드시 getYoramVisibility()를 사용 (요람 비공개면 사진·전화번호·집주소도 비공개)
+   *  - 전화번호를 비공개로 해도 본인 인증에는 그 번호를 그대로 씀
    */
   yoramVisible?: boolean;
   yoramPhotoVisible?: boolean;
+  yoramPhoneVisible?: boolean;
   yoramAddressVisible?: boolean;
   // 세대 및 목회 노트
   household: string;
@@ -187,14 +189,21 @@ export interface Member {
   pastoralNoteUpdatedAt: string;
 }
 
-/** 요람 공개 여부 — 저장값이 없는 기존 성도는 모두 공개, 요람 비공개면 사진·집주소도 비공개 */
+/** 요람 공개 여부 — 저장값이 없는 기존 성도는 모두 공개, 요람 비공개면 사진·전화번호·집주소도 비공개 */
 export function getYoramVisibility(
-  m: Pick<Member, "yoramVisible" | "yoramPhotoVisible" | "yoramAddressVisible">
-): { visible: boolean; photo: boolean; address: boolean } {
+  m: Pick<
+    Member,
+    | "yoramVisible"
+    | "yoramPhotoVisible"
+    | "yoramPhoneVisible"
+    | "yoramAddressVisible"
+  >
+): { visible: boolean; photo: boolean; phone: boolean; address: boolean } {
   const visible = m.yoramVisible !== false;
   return {
     visible,
     photo: visible && m.yoramPhotoVisible !== false,
+    phone: visible && m.yoramPhoneVisible !== false,
     address: visible && m.yoramAddressVisible !== false,
   };
 }

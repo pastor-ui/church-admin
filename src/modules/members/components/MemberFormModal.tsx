@@ -51,6 +51,13 @@ import { matchKoreanSearch } from "@/lib/korean-search";
 import { useCloseOnBack } from "@/lib/use-close-on-back";
 import { MemberAvatar } from "./MemberAvatar";
 import { PhoneInput } from "@/components/PhoneInput";
+import { DateTextField } from "@/components/DateTextField";
+import {
+  finishDateTyping,
+  formatDateTyping,
+  isCompleteDate,
+} from "@/lib/date-input";
+import { ignoreEnterSubmit } from "@/lib/form-keys";
 import type { ExternalFamilyMember } from "../types";
 import {
   ExternalFamilyDialog,
@@ -66,7 +73,18 @@ import {
 import { useLabelText } from "@/modules/settings/use-church-labels";
 import { YoramSessionCut } from "@/modules/yoram/components/YoramSessionCut";
 
-const YORAM_DEFAULT = { visible: true, photo: true, address: true };
+const YORAM_DEFAULT = { visible: true, photo: true, phone: true, address: true };
+
+/** 성도 정보 수정에서 상세 정보를 마지막에 펼쳐 두었는지 (이 기기에만 기억) */
+const DETAILS_OPEN_STORAGE_KEY = "church-admin-member-details-open";
+
+function readDetailsOpen(): boolean {
+  try {
+    return window.localStorage.getItem(DETAILS_OPEN_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 interface MemberFormModalProps {
   isOpen: boolean;
@@ -78,6 +96,8 @@ interface MemberFormModalProps {
   onSave: (payload: MemberUpsertPayload, editingId?: string) => void;
   onDelete?: (memberId: string) => void;
   onSyncFamilyAddress?: (familyMemberIds: string[], address: string) => void;
+  /** 생년월일을 채우러 온 화면처럼, 상세 정보를 늘 펼친 채로 열어야 할 때 */
+  startWithDetails?: boolean;
 }
 
 export function MemberFormModal({
@@ -90,6 +110,7 @@ export function MemberFormModal({
   onSave,
   onDelete,
   onSyncFamilyAddress,
+  startWithDetails = false,
 }: MemberFormModalProps) {
   useCloseOnBack(isOpen, onClose);
   const tx = useLabelText();
@@ -157,6 +178,8 @@ export function MemberFormModal({
   );
   const [syncFamilyAddress, setSyncFamilyAddress] = useState(true);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  // 저장을 막은 이유 (저장 버튼 바로 위에 표시)
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     if (editingMember) {
@@ -184,6 +207,7 @@ export function MemberFormModal({
       setYoram({
         visible: editingMember.yoramVisible !== false,
         photo: editingMember.yoramPhotoVisible !== false,
+        phone: editingMember.yoramPhoneVisible !== false,
         address: editingMember.yoramAddressVisible !== false,
       });
       setPhotoError(null);
@@ -198,8 +222,8 @@ export function MemberFormModal({
       setFamilyLinks(editingMember.familyLinks || []);
       setManualTrainings(editingMember.manualTrainings || []);
       setExternalFamily(editingMember.externalFamily || []);
-      // 기존 성도 수정: 상세 정보를 처음부터 펼쳐서 바로 확인·수정
-      setShowDetails(true);
+      // 기존 성도 수정: 마지막에 펼쳐 두었으면 펼친 채로, 접어 두었으면 접은 채로 시작
+      setShowDetails(startWithDetails || readDetailsOpen());
     } else {
       setName("");
       setGender("남");
@@ -237,8 +261,14 @@ export function MemberFormModal({
     setNewTrainingTitle("");
     setSyncFamilyAddress(true);
     setShowDeleteConfirm(false);
+    setSaveError(null);
     setReferrerFocused(false);
-  }, [editingMember, isOpen, firstRegularGroupId]);
+  }, [editingMember, isOpen, firstRegularGroupId, startWithDetails]);
+
+  // 막혔던 칸을 고치면 안내를 바로 지움
+  useEffect(() => {
+    setSaveError(null);
+  }, [birthDate, birthCalendar, registeredDate, deceasedDate, residentIdDraft, status]);
 
   if (!isOpen) return null;
 
@@ -313,14 +343,30 @@ export function MemberFormModal({
     setManualTrainings((prev) => prev.filter((t) => t.id !== id));
   };
 
-  const filledDetailCount = [
-    birthDate,
-    email,
-    address,
-    baptismType !== "미세례" ? baptismType : "",
-    familyLinks.length > 0 ? "1" : "",
-    manualTrainings.length > 0 ? "1" : "",
-  ].filter(Boolean).length;
+  const toggleDetails = () => {
+    const next = !showDetails;
+    setShowDetails(next);
+    if (!editingMember) return; // 새 성도 등록은 늘 접은 채로 시작
+    try {
+      window.localStorage.setItem(DETAILS_OPEN_STORAGE_KEY, next ? "1" : "0");
+    } catch {
+      // 저장 공간을 쓸 수 없으면 다음에 접은 채로 시작
+    }
+  };
+
+  // 접어 두어도 무엇이 적혀 있는지 보이도록 제목 아래에 표시 (빈 항목은 흐리게)
+  const familyCount = familyLinks.length + externalFamily.length;
+  const detailSummary: { label: string; filled: string }[] = [
+    { label: "생년월일", filled: birthDate && `생년월일 ${birthDate} ${birthCalendar}` },
+    { label: "이메일", filled: email.trim() && "이메일 있음" },
+    { label: "주소", filled: address.trim() && "주소 있음" },
+    { label: "세례", filled: baptismType !== "미세례" ? baptismType : "" },
+    { label: "가족", filled: familyCount > 0 ? `가족 ${familyCount}명` : "" },
+    {
+      label: "양육이력",
+      filled: manualTrainings.length > 0 ? `양육이력 ${manualTrainings.length}건` : "",
+    },
+  ];
 
   const isArchivedStatus =
     status === "소천" ||
@@ -361,9 +407,40 @@ export function MemberFormModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setSaveError(null);
     if (!name.trim()) return;
+    // 원래 저장돼 있던 값을 그대로 둔 경우는 형식이 달라도 막지 않음
+    const isBadDate = (value: string, saved: string | undefined, lunar = false) =>
+      value !== "" && value !== (saved ?? "") && !isCompleteDate(value, lunar);
+    const nextBirthDate = finishDateTyping(birthDate);
+    const nextRegisteredDate = finishDateTyping(registeredDate);
+    const nextDeceasedDate = finishDateTyping(deceasedDate);
+    const stopSaving = (message: string, fieldId: string) => {
+      setSaveError(message);
+      // 접혀 있던 상세 정보가 펼쳐진 뒤 그 칸으로 이동
+      window.setTimeout(() => document.getElementById(fieldId)?.focus(), 0);
+    };
+    if (isBadDate(nextRegisteredDate, editingMember?.registeredDate)) {
+      stopSaving("등록일을 다시 확인해 주세요.", "member-registered-date");
+      return;
+    }
+    if (
+      status === "소천" &&
+      isBadDate(nextDeceasedDate, editingMember?.deceasedDate)
+    ) {
+      stopSaving("소천일을 다시 확인해 주세요.", "member-deceased-date");
+      return;
+    }
+    if (
+      isBadDate(nextBirthDate, editingMember?.birthDate, birthCalendar === "음력")
+    ) {
+      setShowDetails(true);
+      stopSaving("생년월일을 다시 확인해 주세요.", "member-birth-date");
+      return;
+    }
     if (residentIdDraftInvalid) {
       setShowDetails(true);
+      stopSaving("주민등록번호를 다시 확인해 주세요.", "member-resident-id");
       return;
     }
     // 설정한 적 없는 기존 성도는 공개 그대로 저장하면 빈 값을 유지 (불필요한 데이터 변경 방지)
@@ -380,7 +457,7 @@ export function MemberFormModal({
         phone: phone.trim(),
         role,
         // 날짜를 지우면 빈 값 그대로 저장 → 로컬·클라우드 모두 비워짐
-        registeredDate: registeredDate.trim(),
+        registeredDate: nextRegisteredDate,
         referrer: referrer.trim() || undefined,
         status,
         newcomerStage: status === "새가족" ? newcomerStage : undefined,
@@ -400,16 +477,17 @@ export function MemberFormModal({
         ministryTeamIds,
         // 소천일: 비운 값은 그대로 빈 값 저장 (오늘·기존 날짜로 되살리지 않음, 4-2.35)
         //  — 새로 소천으로 바꿀 때는 상태 버튼을 누르는 순간 오늘 날짜를 미리 채워 둠
-        deceasedDate: status === "소천" ? deceasedDate.trim() || undefined : undefined,
+        deceasedDate: status === "소천" ? nextDeceasedDate || undefined : undefined,
         photoDataUrl,
         yoramVisible: yoramValue(editingMember?.yoramVisible, yoram.visible),
         yoramPhotoVisible: yoramValue(editingMember?.yoramPhotoVisible, yoram.photo),
+        yoramPhoneVisible: yoramValue(editingMember?.yoramPhoneVisible, yoram.phone),
         yoramAddressVisible: yoramValue(
           editingMember?.yoramAddressVisible,
           yoram.address
         ),
         household: household.trim() || `${name.trim()} 가정`,
-        birthDate: birthDate.trim() || undefined,
+        birthDate: nextBirthDate || undefined,
         birthCalendar,
         email: email.trim() || undefined,
         address: address.trim() || undefined,
@@ -467,6 +545,7 @@ export function MemberFormModal({
         {/* 헤더 고정 · 가운데 입력 영역만 스크롤 · 하단 삭제/취소/저장 바닥 고정 */}
         <form
           onSubmit={handleSubmit}
+          onKeyDown={ignoreEnterSubmit}
           className="flex-1 min-h-0 flex flex-col"
         >
           <div className="p-5 space-y-5 overflow-y-auto flex-1 min-h-0 overscroll-contain">
@@ -613,7 +692,8 @@ export function MemberFormModal({
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                   등록일
                 </label>
-                <ClearableDateField
+                <DateTextField
+                  id="member-registered-date"
                   label="등록일"
                   value={registeredDate}
                   onChange={setRegisteredDate}
@@ -698,6 +778,514 @@ export function MemberFormModal({
               </div>
             </div>
 
+            {/* 상세 정보 (접기/펼치기) — 인도자 바로 아래 */}
+            <div className="rounded-2xl border border-slate-300 bg-slate-50/50 overflow-hidden">
+              <button
+                type="button"
+                onClick={toggleDetails}
+                aria-expanded={showDetails}
+                className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-100/70 transition-colors"
+              >
+                <div className="min-w-0">
+                  <span className="text-xs font-bold text-slate-800">상세 정보</span>
+                  <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
+                    {detailSummary.map(({ label, filled }) => (
+                      <span
+                        key={label}
+                        className={`whitespace-nowrap ${
+                          filled ? "font-semibold text-teal-800" : "text-slate-400"
+                        }`}
+                      >
+                        {filled || label}
+                      </span>
+                    ))}
+                  </span>
+                </div>
+                {showDetails ? (
+                  <ChevronUp className="w-4 h-4 text-slate-500 shrink-0" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
+                )}
+              </button>
+
+              {showDetails && (
+                <div className="p-4 pt-2 border-t border-slate-300 bg-white space-y-4">
+                  {/* 생년월일(양/음력) + 세대 묶음 */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                        생년월일
+                      </label>
+                      <div className="flex flex-wrap gap-1.5">
+                        <DateTextField
+                          id="member-birth-date"
+                          label="생년월일"
+                          lunar={birthCalendar === "음력"}
+                          value={birthDate}
+                          onChange={setBirthDate}
+                          className="flex-1 min-w-[200px]"
+                          inputClassName="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+                        />
+                        <div className="inline-flex rounded-xl border border-slate-300 overflow-hidden shrink-0">
+                          {(["양력", "음력"] as CalendarType[]).map((cal) => (
+                            <button
+                              key={cal}
+                              type="button"
+                              onClick={() => setBirthCalendar(cal)}
+                              className={`px-2.5 py-2 text-[13px] font-bold transition-colors ${
+                                birthCalendar === cal
+                                  ? "bg-teal-700 text-white"
+                                  : "bg-white text-slate-500 hover:bg-slate-50"
+                              }`}
+                            >
+                              {cal}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1.5">
+                        <span>세대 묶음</span>
+                        {householdAutoFilled && (
+                          <span className="text-[13px] font-medium text-emerald-600">
+                            가족 세대명 자동 입력됨
+                          </span>
+                        )}
+                      </label>
+                      <input
+                        type="text"
+                        value={household}
+                        onChange={(e) => setHousehold(e.target.value)}
+                        placeholder="비워두면 가족 연동 시 자동 입력"
+                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+                      />
+                    </div>
+                  </div>
+
+                  {/* 이메일 + 주민등록번호 (기부금 영수증 전용 · 화면에는 항상 마스킹) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                        이메일{" "}
+                        <span className="text-[13px] text-slate-400 font-normal">
+                          (기부금 영수증 발송용)
+                        </span>
+                      </label>
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="example@email.com"
+                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                        주민등록번호{" "}
+                        <span className="text-[13px] text-slate-400 font-normal">
+                          (영수증·홈택스용 · 뒷자리 가림)
+                        </span>
+                      </label>
+                      {showResidentIdInput ? (
+                        <div className="flex flex-wrap items-start gap-2">
+                          <input
+                            id="member-resident-id"
+                            type="text"
+                            inputMode="numeric"
+                            autoComplete="off"
+                            spellCheck={false}
+                            maxLength={14}
+                            value={residentIdDraft}
+                            onChange={(e) =>
+                              setResidentIdDraft(formatResidentIdInput(e.target.value))
+                            }
+                            placeholder="예: 800101-1234567 (모르면 비움)"
+                            className={`flex-1 min-w-[180px] rounded-xl border px-3.5 py-2 text-sm text-slate-900 tabular-nums focus:outline-none focus:ring-2 ${
+                              residentIdDraftInvalid
+                                ? "border-rose-400 focus:ring-rose-500/20"
+                                : "border-slate-300 focus:ring-teal-500/20"
+                            }`}
+                          />
+                          {storedResidentId && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setResidentIdEditing(false);
+                                setResidentIdDraft("");
+                              }}
+                              className="px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200"
+                            >
+                              변경 취소
+                            </button>
+                          )}
+                          {residentIdDraftInvalid && (
+                            <p className="w-full text-xs font-semibold text-rose-600">
+                              숫자 13자리를 모두 입력해 주세요. (저장하지 않으려면 칸을
+                              비워 두세요)
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm font-semibold text-slate-800 tabular-nums tracking-wide">
+                            {maskResidentId(storedResidentId)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setResidentIdEditing(true);
+                              setResidentIdDraft("");
+                            }}
+                            className="px-3 py-2 rounded-xl text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100"
+                          >
+                            다시 입력
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  "저장된 주민등록번호를 지울까요? (저장 버튼을 눌러야 반영됩니다)"
+                                )
+                              ) {
+                                setStoredResidentId("");
+                                setResidentIdDraft("");
+                              }
+                            }}
+                            className="px-3 py-2 rounded-xl text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                          >
+                            지우기
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* 집주소 (전체 폭) */}
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      집주소
+                    </label>
+                    <input
+                      type="text"
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                      placeholder="예: 서울 ○○구 ○○로 00길 00"
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+                    />
+                    {familyLinks.length > 0 && (
+                      <label className="mt-2 inline-flex items-center gap-2 text-xs font-semibold text-teal-800 bg-teal-50/70 border border-teal-200 rounded-lg px-2.5 py-1.5 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={syncFamilyAddress}
+                          onChange={(e) =>
+                            setSyncFamilyAddress(e.target.checked)
+                          }
+                          className="rounded border-slate-300 text-teal-700 focus:ring-teal-500 w-4 h-4"
+                        />
+                        <span>
+                          연동된 가족({familyLinks.length}명)의 집주소도 함께 변경
+                        </span>
+                      </label>
+                    )}
+                  </div>
+
+                  {/* 세례 구분 + 세례 일자 */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                        세례 구분
+                      </label>
+                      <select
+                        value={baptismType}
+                        onChange={(e) =>
+                          setBaptismType(e.target.value as BaptismType)
+                        }
+                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+                      >
+                        {BAPTISM_TYPES.map((bt) => (
+                          <option key={bt} value={bt}>
+                            {bt}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                        세례 일자{" "}
+                        <span className="text-[13px] text-slate-400 font-normal">
+                          (연도만 입력 가능)
+                        </span>
+                      </label>
+                      <ClearableTextField
+                        label="세례 일자"
+                        value={baptismDate}
+                        onChange={(next) =>
+                          // 20150412 처럼 8자리를 이어서 치면 2015-04-12 로 (연도만 적는 것도 그대로 허용)
+                          setBaptismDate(
+                            /^\d{8}$/.test(next) ? formatDateTyping(next) : next
+                          )
+                        }
+                        placeholder="예: 2015 또는 2015-04-12"
+                        inputClassName="rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+                      />
+                    </div>
+                  </div>
+
+                  {/* 가족 연동 */}
+                  <div className="space-y-2 pt-2 border-t border-slate-300">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      가족 연동{" "}
+                      <span className="text-[13px] font-normal text-slate-400">
+                        (세대 묶음이 비어 있으면 가족 세대명이 자동 입력됩니다)
+                      </span>
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {/* 이름·초성 자동완성 (예: `김민` 또는 `ㄱㅁㅅ`) */}
+                      <div className="relative flex-1 min-w-[180px]">
+                        <input
+                          type="text"
+                          value={familyQuery}
+                          onChange={(e) => {
+                            setFamilyQuery(e.target.value);
+                            setNewFamilyMemberId("");
+                            setFamilyIdx(0);
+                            setFamilySuggestOpen(e.target.value.trim().length > 0);
+                          }}
+                          onFocus={() => {
+                            if (familyQuery.trim() && !newFamilyMemberId) {
+                              setFamilySuggestOpen(true);
+                            }
+                          }}
+                          onBlur={() => setTimeout(() => setFamilySuggestOpen(false), 120)}
+                          onKeyDown={(e) => {
+                            const open = familySuggestOpen && familyMatches.length > 0;
+                            if (e.key === "ArrowDown" && open) {
+                              e.preventDefault();
+                              setFamilyIdx((i) => (i + 1) % familyMatches.length);
+                            } else if (e.key === "ArrowUp" && open) {
+                              e.preventDefault();
+                              setFamilyIdx(
+                                (i) => (i - 1 + familyMatches.length) % familyMatches.length
+                              );
+                            } else if (e.key === "Escape") {
+                              setFamilySuggestOpen(false);
+                            } else if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                              e.preventDefault();
+                              if (open) {
+                                pickFamilyCandidate(familyMatches[familyIdx]);
+                              } else if (newFamilyMemberId) {
+                                handleAddFamilyLink();
+                              }
+                            }
+                          }}
+                          placeholder="가족 이름 또는 초성 검색 (예: ㄱㅁㅅ)"
+                          aria-label="연동할 가족 성도 검색"
+                          className={`w-full rounded-xl border px-3 py-2 text-xs text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 ${
+                            newFamilyMemberId
+                              ? "border-teal-500 font-bold"
+                              : "border-slate-300"
+                          }`}
+                        />
+                        {familySuggestOpen && familyQuery.trim() && (
+                          <div className="absolute left-0 right-0 top-[calc(100%+4px)] z-40 max-h-60 overflow-y-auto rounded-xl bg-white border border-slate-300 shadow-xl py-1">
+                            {familyMatches.length === 0 ? (
+                              <p className="px-3 py-2 text-xs text-slate-400">
+                                일치하는 성도가 없습니다.
+                              </p>
+                            ) : (
+                              familyMatches.map((cand, i) => (
+                                <button
+                                  key={cand.id}
+                                  type="button"
+                                  onMouseEnter={() => setFamilyIdx(i)}
+                                  onMouseDown={(e) => {
+                                    e.preventDefault();
+                                    pickFamilyCandidate(cand);
+                                  }}
+                                  className={`w-full text-left px-3 py-1.5 text-xs flex items-center gap-2 ${
+                                    i === familyIdx
+                                      ? "bg-teal-50 text-teal-950"
+                                      : "text-slate-800 hover:bg-slate-50"
+                                  }`}
+                                >
+                                  <span className="font-bold whitespace-nowrap">
+                                    {cand.status === "소천" ? `故 ${cand.name}` : cand.name}
+                                  </span>
+                                  <span className="text-[11px] text-slate-500 whitespace-nowrap">
+                                    {cand.role} · {cand.gender} · {getMemberStatusLabel(cand.status)}
+                                  </span>
+                                  {cand.household && (
+                                    <span className="ml-auto text-[11px] text-slate-400 truncate">
+                                      {cand.household}
+                                    </span>
+                                  )}
+                                </button>
+                              ))
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      <select
+                        value={newFamilyRelation}
+                        onChange={(e) =>
+                          setNewFamilyRelation(e.target.value as FamilyRelation)
+                        }
+                        className="w-28 rounded-xl border border-slate-300 px-2.5 py-2 text-xs text-slate-800 bg-white"
+                      >
+                        {FAMILY_RELATIONS.map((rel) => (
+                          <option key={rel} value={rel}>
+                            {rel}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={handleAddFamilyLink}
+                        disabled={!newFamilyMemberId}
+                        className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        연결
+                      </button>
+                    </div>
+
+                    {familyLinks.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {familyLinks.map((fl) => {
+                          const target = allMembers.find(
+                            (m) => m.id === fl.memberId
+                          );
+                          if (!target) return null;
+                          return (
+                            <span
+                              key={fl.memberId}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-medium"
+                            >
+                              {target.status === "소천"
+                                ? `故 ${target.name}`
+                                : target.name}{" "}
+                              ({fl.relation})
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleRemoveFamilyLink(fl.memberId)
+                                }
+                                className="text-slate-400 hover:text-rose-600"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 안 다니는 가족 (미등록 · 타교회 · 비신자) — 가계도·가족 카드에 점선으로 표시 */}
+                  <div className="space-y-2 pt-2 border-t border-slate-300">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="block text-xs font-semibold text-slate-700">
+                        안 다니는 가족{" "}
+                        <span className="text-[13px] text-slate-400 font-normal">
+                          (미등록 · 타교회 · 비신자)
+                        </span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setExternalDialog({ entry: null })}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-dashed border-stone-400 bg-stone-50 hover:bg-stone-100 text-xs font-bold text-stone-700"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        안 다니는 가족 추가
+                      </button>
+                    </div>
+                    {externalFamily.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {externalFamily.map((x) => (
+                          <button
+                            key={x.id}
+                            type="button"
+                            onClick={() => setExternalDialog({ entry: x })}
+                            title="클릭하여 수정 · 삭제"
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-dashed border-stone-300 bg-stone-50 text-xs font-medium text-stone-700 hover:bg-stone-100 tabular-nums"
+                          >
+                            {externalFamilyLabel(x)}
+                            <span
+                              className={`text-[10px] font-bold px-1 rounded border ${FAITH_BADGE_STYLES[x.faith]}`}
+                            >
+                              {x.faith}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 과거 제자훈련·양육 수료 이력 */}
+                  <div className="space-y-2 pt-2 border-t border-slate-300">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      과거 제자훈련 · 양육 수료 이력 (수동 추가)
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={newTrainingTitle}
+                        onChange={(e) => setNewTrainingTitle(e.target.value)}
+                        placeholder="예: 제자훈련 1기 수료"
+                        className="flex-1 min-w-0 rounded-xl border border-slate-300 px-3 py-2 text-xs text-slate-800"
+                      />
+                      <input
+                        type="text"
+                        value={newTrainingYear}
+                        onChange={(e) => setNewTrainingYear(e.target.value)}
+                        placeholder="연도"
+                        className="w-20 rounded-xl border border-slate-300 px-2.5 py-2 text-xs text-slate-800 text-center"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddTraining}
+                        disabled={!newTrainingTitle.trim()}
+                        className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 disabled:bg-slate-200 disabled:text-slate-400"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        추가
+                      </button>
+                    </div>
+
+                    {manualTrainings.length > 0 && (
+                      <ul className="space-y-1.5 pt-1">
+                        {manualTrainings.map((tr) => (
+                          <li
+                            key={tr.id}
+                            className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-300 text-xs"
+                          >
+                            <span>
+                              <strong className="text-slate-700 mr-1.5">
+                                {tr.year}
+                              </strong>
+                              <span className="text-slate-600">{tr.title}</span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveTraining(tr.id)}
+                              className="text-slate-400 hover:text-rose-600"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* 교적 상태 7종 (PC는 1줄) */}
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">
@@ -740,7 +1328,8 @@ export function MemberFormModal({
                 <label className="block text-xs font-bold text-slate-800">
                   소천일 (추모일 기일 알림 기준)
                 </label>
-                <ClearableDateField
+                <DateTextField
+                  id="member-deceased-date"
                   label="소천일"
                   value={deceasedDate}
                   onChange={setDeceasedDate}
@@ -811,7 +1400,7 @@ export function MemberFormModal({
                 <div className="text-xs text-sky-950 leading-relaxed">
                   <p className="font-bold">해외 체류 · 지방 파견 등 (연 1~2회 방문)</p>
                   <p className="text-sky-800 mt-0.5">
-                    {tx("재적과 별도로 집계되어 주일 출석률 · 연속 결석 알림 · 목장 출석부에서 제외됩니다. 헌금 입력 · 기부금 영수증 · 목회노트는 일반 성도와 같이 기록되고, 방문하면 출석 체크 화면 맨 아래")}{" "}
+                    {tx("재적에는 포함되고 주일 출석률 · 연속 결석 알림 · 목장 출석부에서는 제외됩니다. 헌금 입력 · 기부금 영수증 · 목회노트는 일반 성도와 같이 기록되고, 방문하면 출석 체크 화면 맨 아래")}{" "}
                     <strong>해외·기타 방문 체크</strong>에서 체크합니다.
                   </p>
                 </div>
@@ -973,6 +1562,7 @@ export function MemberFormModal({
                 {(
                   [
                     ["photo", "사진 공개"],
+                    ["phone", "전화번호 공개"],
                     ["address", "집주소 공개"],
                   ] as const
                 ).map(([field, label]) => (
@@ -992,6 +1582,11 @@ export function MemberFormModal({
                     {label}
                   </label>
                 ))}
+                {!yoram.phone && (
+                  <p className="w-full text-xs text-slate-500 break-keep">
+                    요람 명단에서 번호가 보이지 않습니다. 이 성도의 요람 본인 인증은 그대로 됩니다.
+                  </p>
+                )}
               </div>
             )}
             {editingMember && access.isAdmin && (
@@ -1002,502 +1597,6 @@ export function MemberFormModal({
               />
             )}
           </div>
-
-          {/* ===== 섹션 2: 상세 정보 (접기/펼치기) ===== */}
-          <div className="rounded-2xl border border-slate-300 bg-slate-50/50 overflow-hidden">
-            <button
-              type="button"
-              onClick={() => setShowDetails((prev) => !prev)}
-              className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-slate-100/70 transition-colors"
-            >
-              <div>
-                <span className="text-xs font-bold text-slate-800">
-                  상세 정보 (생년월일 · 이메일 · 주소 · 세례 · 가족 · 양육이력)
-                </span>
-                {filledDetailCount > 0 && (
-                  <span className="ml-2 text-[13px] font-semibold px-2 py-0.5 rounded-full bg-teal-100 text-teal-800">
-                    {filledDetailCount}항목 입력됨
-                  </span>
-                )}
-              </div>
-              {showDetails ? (
-                <ChevronUp className="w-4 h-4 text-slate-500 shrink-0" />
-              ) : (
-                <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
-              )}
-            </button>
-
-            {showDetails && (
-              <div className="p-4 pt-2 border-t border-slate-300 bg-white space-y-4">
-                {/* 생년월일(양/음력) + 세대 묶음 */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      생년월일
-                    </label>
-                    <div className="flex gap-1.5">
-                      <ClearableDateField
-                        label="생년월일"
-                        value={birthDate}
-                        onChange={setBirthDate}
-                        className="flex-1"
-                        inputClassName="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
-                      />
-                      <div className="inline-flex rounded-xl border border-slate-300 overflow-hidden shrink-0">
-                        {(["양력", "음력"] as CalendarType[]).map((cal) => (
-                          <button
-                            key={cal}
-                            type="button"
-                            onClick={() => setBirthCalendar(cal)}
-                            className={`px-2.5 py-2 text-[13px] font-bold transition-colors ${
-                              birthCalendar === cal
-                                ? "bg-teal-700 text-white"
-                                : "bg-white text-slate-500 hover:bg-slate-50"
-                            }`}
-                          >
-                            {cal}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1.5">
-                      <span>세대 묶음</span>
-                      {householdAutoFilled && (
-                        <span className="text-[13px] font-medium text-emerald-600">
-                          가족 세대명 자동 입력됨
-                        </span>
-                      )}
-                    </label>
-                    <input
-                      type="text"
-                      value={household}
-                      onChange={(e) => setHousehold(e.target.value)}
-                      placeholder="비워두면 가족 연동 시 자동 입력"
-                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
-                    />
-                  </div>
-                </div>
-
-                {/* 이메일 + 주민등록번호 (기부금 영수증 전용 · 화면에는 항상 마스킹) */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      이메일{" "}
-                      <span className="text-[13px] text-slate-400 font-normal">
-                        (기부금 영수증 발송용)
-                      </span>
-                    </label>
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="example@email.com"
-                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      주민등록번호{" "}
-                      <span className="text-[13px] text-slate-400 font-normal">
-                        (영수증·홈택스용 · 뒷자리 가림)
-                      </span>
-                    </label>
-                    {showResidentIdInput ? (
-                      <div className="flex flex-wrap items-start gap-2">
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          autoComplete="off"
-                          spellCheck={false}
-                          maxLength={14}
-                          value={residentIdDraft}
-                          onChange={(e) =>
-                            setResidentIdDraft(formatResidentIdInput(e.target.value))
-                          }
-                          placeholder="예: 800101-1234567 (모르면 비움)"
-                          className={`flex-1 min-w-[180px] rounded-xl border px-3.5 py-2 text-sm text-slate-900 tabular-nums focus:outline-none focus:ring-2 ${
-                            residentIdDraftInvalid
-                              ? "border-rose-400 focus:ring-rose-500/20"
-                              : "border-slate-300 focus:ring-teal-500/20"
-                          }`}
-                        />
-                        {storedResidentId && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setResidentIdEditing(false);
-                              setResidentIdDraft("");
-                            }}
-                            className="px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200"
-                          >
-                            변경 취소
-                          </button>
-                        )}
-                        {residentIdDraftInvalid && (
-                          <p className="w-full text-xs font-semibold text-rose-600">
-                            숫자 13자리를 모두 입력해 주세요. (저장하지 않으려면 칸을
-                            비워 두세요)
-                          </p>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm font-semibold text-slate-800 tabular-nums tracking-wide">
-                          {maskResidentId(storedResidentId)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setResidentIdEditing(true);
-                            setResidentIdDraft("");
-                          }}
-                          className="px-3 py-2 rounded-xl text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100"
-                        >
-                          다시 입력
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (
-                              window.confirm(
-                                "저장된 주민등록번호를 지울까요? (저장 버튼을 눌러야 반영됩니다)"
-                              )
-                            ) {
-                              setStoredResidentId("");
-                              setResidentIdDraft("");
-                            }
-                          }}
-                          className="px-3 py-2 rounded-xl text-xs font-semibold text-rose-700 hover:bg-rose-50"
-                        >
-                          지우기
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* 집주소 (전체 폭) */}
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    집주소
-                  </label>
-                  <input
-                    type="text"
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    placeholder="예: 서울 ○○구 ○○로 00길 00"
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
-                  />
-                  {familyLinks.length > 0 && (
-                    <label className="mt-2 inline-flex items-center gap-2 text-xs font-semibold text-teal-800 bg-teal-50/70 border border-teal-200 rounded-lg px-2.5 py-1.5 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={syncFamilyAddress}
-                        onChange={(e) =>
-                          setSyncFamilyAddress(e.target.checked)
-                        }
-                        className="rounded border-slate-300 text-teal-700 focus:ring-teal-500 w-4 h-4"
-                      />
-                      <span>
-                        연동된 가족({familyLinks.length}명)의 집주소도 함께 변경
-                      </span>
-                    </label>
-                  )}
-                </div>
-
-                {/* 세례 구분 + 세례 일자 */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      세례 구분
-                    </label>
-                    <select
-                      value={baptismType}
-                      onChange={(e) =>
-                        setBaptismType(e.target.value as BaptismType)
-                      }
-                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20"
-                    >
-                      {BAPTISM_TYPES.map((bt) => (
-                        <option key={bt} value={bt}>
-                          {bt}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      세례 일자{" "}
-                      <span className="text-[13px] text-slate-400 font-normal">
-                        (연도만 입력 가능)
-                      </span>
-                    </label>
-                    <ClearableDateField
-                      label="세례 일자"
-                      type="text"
-                      value={baptismDate}
-                      onChange={setBaptismDate}
-                      placeholder="예: 2015 또는 2015-04-12"
-                      inputClassName="rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
-                    />
-                  </div>
-                </div>
-
-                {/* 가족 연동 */}
-                <div className="space-y-2 pt-2 border-t border-slate-300">
-                  <label className="block text-xs font-semibold text-slate-700">
-                    가족 연동{" "}
-                    <span className="text-[13px] font-normal text-slate-400">
-                      (세대 묶음이 비어 있으면 가족 세대명이 자동 입력됩니다)
-                    </span>
-                  </label>
-                  <div className="flex flex-wrap gap-2">
-                    {/* 이름·초성 자동완성 (예: `김민` 또는 `ㄱㅁㅅ`) */}
-                    <div className="relative flex-1 min-w-[180px]">
-                      <input
-                        type="text"
-                        value={familyQuery}
-                        onChange={(e) => {
-                          setFamilyQuery(e.target.value);
-                          setNewFamilyMemberId("");
-                          setFamilyIdx(0);
-                          setFamilySuggestOpen(e.target.value.trim().length > 0);
-                        }}
-                        onFocus={() => {
-                          if (familyQuery.trim() && !newFamilyMemberId) {
-                            setFamilySuggestOpen(true);
-                          }
-                        }}
-                        onBlur={() => setTimeout(() => setFamilySuggestOpen(false), 120)}
-                        onKeyDown={(e) => {
-                          const open = familySuggestOpen && familyMatches.length > 0;
-                          if (e.key === "ArrowDown" && open) {
-                            e.preventDefault();
-                            setFamilyIdx((i) => (i + 1) % familyMatches.length);
-                          } else if (e.key === "ArrowUp" && open) {
-                            e.preventDefault();
-                            setFamilyIdx(
-                              (i) => (i - 1 + familyMatches.length) % familyMatches.length
-                            );
-                          } else if (e.key === "Escape") {
-                            setFamilySuggestOpen(false);
-                          } else if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                            e.preventDefault();
-                            if (open) {
-                              pickFamilyCandidate(familyMatches[familyIdx]);
-                            } else if (newFamilyMemberId) {
-                              handleAddFamilyLink();
-                            }
-                          }
-                        }}
-                        placeholder="가족 이름 또는 초성 검색 (예: ㄱㅁㅅ)"
-                        aria-label="연동할 가족 성도 검색"
-                        className={`w-full rounded-xl border px-3 py-2 text-xs text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 ${
-                          newFamilyMemberId
-                            ? "border-teal-500 font-bold"
-                            : "border-slate-300"
-                        }`}
-                      />
-                      {familySuggestOpen && familyQuery.trim() && (
-                        <div className="absolute left-0 right-0 top-[calc(100%+4px)] z-40 max-h-60 overflow-y-auto rounded-xl bg-white border border-slate-300 shadow-xl py-1">
-                          {familyMatches.length === 0 ? (
-                            <p className="px-3 py-2 text-xs text-slate-400">
-                              일치하는 성도가 없습니다.
-                            </p>
-                          ) : (
-                            familyMatches.map((cand, i) => (
-                              <button
-                                key={cand.id}
-                                type="button"
-                                onMouseEnter={() => setFamilyIdx(i)}
-                                onMouseDown={(e) => {
-                                  e.preventDefault();
-                                  pickFamilyCandidate(cand);
-                                }}
-                                className={`w-full text-left px-3 py-1.5 text-xs flex items-center gap-2 ${
-                                  i === familyIdx
-                                    ? "bg-teal-50 text-teal-950"
-                                    : "text-slate-800 hover:bg-slate-50"
-                                }`}
-                              >
-                                <span className="font-bold whitespace-nowrap">
-                                  {cand.status === "소천" ? `故 ${cand.name}` : cand.name}
-                                </span>
-                                <span className="text-[11px] text-slate-500 whitespace-nowrap">
-                                  {cand.role} · {cand.gender} · {getMemberStatusLabel(cand.status)}
-                                </span>
-                                {cand.household && (
-                                  <span className="ml-auto text-[11px] text-slate-400 truncate">
-                                    {cand.household}
-                                  </span>
-                                )}
-                              </button>
-                            ))
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    <select
-                      value={newFamilyRelation}
-                      onChange={(e) =>
-                        setNewFamilyRelation(e.target.value as FamilyRelation)
-                      }
-                      className="w-28 rounded-xl border border-slate-300 px-2.5 py-2 text-xs text-slate-800 bg-white"
-                    >
-                      {FAMILY_RELATIONS.map((rel) => (
-                        <option key={rel} value={rel}>
-                          {rel}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={handleAddFamilyLink}
-                      disabled={!newFamilyMemberId}
-                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      연결
-                    </button>
-                  </div>
-
-                  {familyLinks.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {familyLinks.map((fl) => {
-                        const target = allMembers.find(
-                          (m) => m.id === fl.memberId
-                        );
-                        if (!target) return null;
-                        return (
-                          <span
-                            key={fl.memberId}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-medium"
-                          >
-                            {target.status === "소천"
-                              ? `故 ${target.name}`
-                              : target.name}{" "}
-                            ({fl.relation})
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleRemoveFamilyLink(fl.memberId)
-                              }
-                              className="text-slate-400 hover:text-rose-600"
-                            >
-                              <X className="w-3 h-3" />
-                            </button>
-                          </span>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* 안 다니는 가족 (미등록 · 타교회 · 비신자) — 가계도·가족 카드에 점선으로 표시 */}
-                <div className="space-y-2 pt-2 border-t border-slate-300">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="block text-xs font-semibold text-slate-700">
-                      안 다니는 가족{" "}
-                      <span className="text-[13px] text-slate-400 font-normal">
-                        (미등록 · 타교회 · 비신자)
-                      </span>
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => setExternalDialog({ entry: null })}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-dashed border-stone-400 bg-stone-50 hover:bg-stone-100 text-xs font-bold text-stone-700"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      안 다니는 가족 추가
-                    </button>
-                  </div>
-                  {externalFamily.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {externalFamily.map((x) => (
-                        <button
-                          key={x.id}
-                          type="button"
-                          onClick={() => setExternalDialog({ entry: x })}
-                          title="클릭하여 수정 · 삭제"
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-dashed border-stone-300 bg-stone-50 text-xs font-medium text-stone-700 hover:bg-stone-100 tabular-nums"
-                        >
-                          {externalFamilyLabel(x)}
-                          <span
-                            className={`text-[10px] font-bold px-1 rounded border ${FAITH_BADGE_STYLES[x.faith]}`}
-                          >
-                            {x.faith}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* 과거 제자훈련·양육 수료 이력 */}
-                <div className="space-y-2 pt-2 border-t border-slate-300">
-                  <label className="block text-xs font-semibold text-slate-700">
-                    과거 제자훈련 · 양육 수료 이력 (수동 추가)
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={newTrainingTitle}
-                      onChange={(e) => setNewTrainingTitle(e.target.value)}
-                      placeholder="예: 제자훈련 1기 수료"
-                      className="flex-1 min-w-0 rounded-xl border border-slate-300 px-3 py-2 text-xs text-slate-800"
-                    />
-                    <input
-                      type="text"
-                      value={newTrainingYear}
-                      onChange={(e) => setNewTrainingYear(e.target.value)}
-                      placeholder="연도"
-                      className="w-20 rounded-xl border border-slate-300 px-2.5 py-2 text-xs text-slate-800 text-center"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleAddTraining}
-                      disabled={!newTrainingTitle.trim()}
-                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 disabled:bg-slate-200 disabled:text-slate-400"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      추가
-                    </button>
-                  </div>
-
-                  {manualTrainings.length > 0 && (
-                    <ul className="space-y-1.5 pt-1">
-                      {manualTrainings.map((tr) => (
-                        <li
-                          key={tr.id}
-                          className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-300 text-xs"
-                        >
-                          <span>
-                            <strong className="text-slate-700 mr-1.5">
-                              {tr.year}
-                            </strong>
-                            <span className="text-slate-600">{tr.title}</span>
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveTraining(tr.id)}
-                            className="text-slate-400 hover:text-rose-600"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-
           </div>
 
           {/* 영구 삭제 2단계 재확인 영역 (하단 고정 바 바로 위) */}
@@ -1532,6 +1631,14 @@ export function MemberFormModal({
             </div>
           )}
 
+          {saveError && (
+            <p
+              role="alert"
+              className="shrink-0 px-5 py-2 border-t border-rose-200 bg-rose-50 text-xs font-bold text-rose-700"
+            >
+              {saveError}
+            </p>
+          )}
           <div className="shrink-0 flex items-center justify-between gap-2 px-5 py-3 border-t border-slate-300 bg-white">
             <div>
               {editingMember && onDelete && (
@@ -1600,33 +1707,25 @@ export function MemberFormModal({
   );
 }
 
-/**
- * 날짜 입력 + 원탭 비우기(×) 버튼
- *  - 안드로이드 크롬 기본 달력에는 지우기 버튼이 없어 등록일·소천일 등을 비울 수 없던 문제 해결
- *  - 값이 있을 때만 ×를 보여 주고, 누르면 달력을 띄우지 않고 바로 빈 값("")으로 비움
- */
-function ClearableDateField({
+/** 글자 입력칸 + 한 번에 비우기(×) 버튼 (값이 있을 때만 ×를 보여 줌) */
+function ClearableTextField({
   value,
   onChange,
   label,
-  type = "date",
   placeholder,
   inputClassName,
-  className = "",
 }: {
   value: string;
   onChange: (next: string) => void;
-  /** × 버튼 접근성 이름에 쓰는 항목명 (예: 등록일) */
+  /** × 버튼 접근성 이름에 쓰는 항목명 (예: 세례 일자) */
   label: string;
-  type?: "date" | "text";
   placeholder?: string;
   inputClassName: string;
-  className?: string;
 }) {
   return (
-    <div className={`flex items-center gap-1.5 min-w-0 ${className}`}>
+    <div className="flex items-center gap-1.5 min-w-0">
       <input
-        type={type}
+        type="text"
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}

@@ -59,6 +59,8 @@ church-admin/
 | `src/components/ChurchLogo.tsx` | 기본 로고 「모퉁잇돌」 (`public/icon.svg` · PNG 아이콘과 같은 도형) |
 | `src/components/AppShell.tsx` | PC 사이드바 · 모바일 메뉴 · 화면 틀 |
 | `src/components/ProgramInfoModal.tsx` | `프로그램 정보` 버튼과 창 (반석위 이름 · 제작자 · 저장소 · 사용 원칙 · 인사 안내) |
+| `src/components/DateTextField.tsx` | 숫자만 이어서 치는 날짜 입력칸 (형식·날짜 확인은 `src/lib/date-input.ts`) |
+| `src/lib/form-keys.ts` | 입력칸에서 엔터를 눌러도 저장되며 닫히지 않게 함 (`ignoreEnterSubmit`) |
 | `src/lib/use-close-on-back.ts` | 뒤로 가기로 맨 위 창만 닫기 (`useCloseOnBack`) |
 | `src/lib/auto-backup.ts` | 기기 안 자동 시점 백업 |
 | `src/modules/auth/AuthProvider.tsx` | 로그인 · 가입 · 권한 · 미리보기 |
@@ -73,6 +75,7 @@ church-admin/
 | `src/modules/attendance/attendance-days.ts` | 주일별 출석 자료와 출석률 계산 (개인표 · 현황 · 통계 공용) |
 | `src/modules/attendance/visitors.ts` | 방문자 출석(이름 · 무명 인원수) 기록의 모양과 인원 계산, 입력 화면은 `components/VisitorSection.tsx` |
 | `src/modules/members/components/MemberNoteHost.tsx` | 제자리 목회 노트 패널(`MemberNoteHostProvider` · `useInPageMemberNote`). 감싼 화면(`메인 홈` · `출석 통계·보고서`)에서 성도 이름이나 `목회 노트`를 누르면 페이지 이동 없이 목회 노트와 성도 정보 수정 창을 띄움 |
+| `src/modules/members/components/MemberSearchBox.tsx` | 교적 관리 검색칸과 이름 자동찾기 목록 |
 | `src/modules/members/roles.ts` | 직분 목록 공통 규칙: 교역자(`isClergyRole`) · 제직회 포함(`isOfficerRole`, 기본값 `isDefaultOfficerRoleName`) · 직분순 정렬(`getRoleRank`) |
 | `src/modules/members/components/AllMembersPrintModal.tsx` | 전교인 · 회의 출석 명부(대상 범위 · `제직회용`은 직분 관리의 `제직회 포함` 기준 · `직분 세부 선택` 펼침 · A4 2단/1단 인쇄 · CSV) |
 | `src/modules/members/components/EmergencyDirectoryModal.tsx` | 소그룹별 연락망 인쇄 · CSV |

@@ -11,6 +11,7 @@ import {
 } from "../types";
 import { ageFromBirthYear } from "../age";
 import { useCloseOnBack } from "@/lib/use-close-on-back";
+import { ignoreEnterSubmit } from "@/lib/form-keys";
 
 export interface ParentOption {
   value: string;
@@ -129,6 +130,7 @@ export function ExternalFamilyDialog({
     >
       <form
         onSubmit={handleSubmit}
+        onKeyDown={ignoreEnterSubmit}
         className="w-full max-w-md rounded-2xl bg-white border border-slate-300 shadow-2xl overflow-hidden"
       >
         <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">

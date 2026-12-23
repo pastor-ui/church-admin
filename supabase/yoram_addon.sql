@@ -753,6 +753,7 @@ grant execute on function public.yoram_cut_member_sessions(text) to authenticate
 
 -- 5-3. 교인 요람 목록 조회 (유효 세션 전용 · 안전한 요람 필드만 반환)
 --   ※ 주민번호·주소·목회노트·심방·재정·보관함·교적 상태·비출석 외부가족(externalFamily) 원천 제외
+--   ※ 전화번호 비공개(yoramPhoneVisible = false) 성도는 번호를 빈 값으로 돌려줍니다. 본인 인증은 그 번호로 그대로 됩니다.
 create or replace function public.yoram_get_directory(p_token text)
 returns table (
   id text,
@@ -811,7 +812,11 @@ begin
       ),
       '{}'::text[]
     ) as team_names,
-    coalesce(vm.data ->> 'phone', '') as phone,
+    case
+      when coalesce((vm.data ->> 'yoramPhoneVisible')::boolean, true) = true
+        then coalesce(vm.data ->> 'phone', '')
+      else ''
+    end as phone,
     case
       when coalesce((vm.data ->> 'yoramPhotoVisible')::boolean, true) = true
         then nullif(vm.data ->> 'photoDataUrl', '')
