@@ -61,7 +61,7 @@
 
    <img src="docs/install/4-confirm.png" width="480" alt="Primary Region이 Seoul인지 보고 Create를 누르는 화면">
 
-6. 배포가 시작되면 3~5분 기다립니다. 교회 장부 틀도 이때 자동으로 만들어집니다.
+6. 저장소가 다 만들어지면 **Done**을 누릅니다. 배포가 저절로 시작되고 1~5분 걸립니다. 교회 장부 틀도 이때 자동으로 만들어지니 창을 닫지 말고 기다려 주세요.
 
 <details>
 <summary><b>빨간 글씨로 "You are already a member of an organization named …"가 나올 때</b></summary>
@@ -72,7 +72,10 @@
 
 ### ③ 교회 이름과 계정 만들기
 
-1. 배포가 끝나면 만들어진 주소를 엽니다. **설치가 끝났습니다** 화면이 나옵니다.
+1. **Deployed to Production**이 나오면 **Visit**를 누릅니다. **설치가 끝났습니다** 화면이 나옵니다.
+
+   <img src="docs/install/5-visit.png" width="420" alt="Visit 단추">
+
 2. 교회 이름, 담임목사님 이름, 이메일, 비밀번호를 적고 **시작하기**를 누르면 끝입니다.
 3. 주소를 즐겨찾기에 넣어 두세요.
 
