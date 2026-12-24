@@ -46,6 +46,7 @@ import {
   type VisitationType,
 } from "../types";
 import { useLabelText } from "@/modules/settings/use-church-labels";
+import { formatMemberRole } from "@/modules/members/roles";
 
 type PeriodFilter = "all" | "this_month" | "last_3m" | `year:${number}`;
 
@@ -414,7 +415,7 @@ export function PastoralManagementView() {
         [
           v.date,
           m ? (m.status === "소천" ? `故 ${m.name}` : m.name) : "미확인",
-          m?.role ?? "-",
+          m ? formatMemberRole(m) : "-",
           gMeta.label,
           v.type,
           v.pinned ? "고정" : "",
@@ -577,7 +578,7 @@ export function PastoralManagementView() {
                 </label>
                 {selectedMember && (
                   <span className="text-[11.5px] font-bold text-teal-800 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-md">
-                    {selectedMember.name} ({selectedMember.role})
+                    {selectedMember.name} ({formatMemberRole(selectedMember)})
                   </span>
                 )}
               </div>
@@ -675,7 +676,7 @@ export function PastoralManagementView() {
                             {member.name}
                           </span>
                           <span className="text-slate-500">
-                            {member.role} · {groupLabel}
+                            {formatMemberRole(member)} · {groupLabel}
                           </span>
                         </button>
                       )
@@ -868,7 +869,7 @@ export function PastoralManagementView() {
                                 </span>
                                 {m && (
                                   <span className="text-xs text-slate-500 font-medium">
-                                    {m.role}
+                                    {formatMemberRole(m)}
                                   </span>
                                 )}
                                 <span
@@ -1097,7 +1098,7 @@ export function PastoralManagementView() {
                             {member.name}
                           </button>
                           <span className="text-xs text-slate-500">
-                            {member.role}
+                            {formatMemberRole(member)}
                           </span>
                           <span
                             className={`text-[11px] font-semibold px-1.5 py-0.5 rounded border ${gMeta.style.bg} ${gMeta.style.text} ${gMeta.style.border}`}
@@ -1360,7 +1361,7 @@ export function PastoralManagementView() {
                           </span>
                           {m && (
                             <span className="text-xs font-medium text-slate-500">
-                              {m.role}
+                              {formatMemberRole(m)}
                             </span>
                           )}
                           <span

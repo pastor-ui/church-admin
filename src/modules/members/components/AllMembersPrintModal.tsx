@@ -62,10 +62,17 @@ const DEFAULT_COLUMNS: ColumnSelection = {
   noteBlank: false,
 };
 
-import { getMemberRoleOptions, getRoleRank, isOfficerRole } from "../roles";
+import {
+  formatMemberRole,
+  getMemberRoleOptions,
+  getMemberRoleRank,
+  isOfficerRole,
+  isRetiredMember,
+} from "../roles";
 import { useLabelText } from "@/modules/settings/use-church-labels";
 
 // 제직회용 대상 = 교회 설정 > 직분 관리의 '제직회 포함' 직분 (값이 없으면 안수집사 · 시무집사 등 기본 제직)
+//  · 성도 정보에서 은퇴로 표시한 성도는 빼고, `은퇴자 포함`을 켰을 때만 넣음
 
 /** 문서 제목 원클릭 예시 — 교단마다 부르는 회의 이름이 달라 자유롭게 고쳐 쓸 수 있음 */
 const ROSTER_TITLE_PRESETS = [
@@ -84,6 +91,7 @@ export function AllMembersRosterPanel({
 
   const [scope, setScope] = useState<RosterScope>("all_active");
   const [includeAbsentees, setIncludeAbsentees] = useState<boolean>(false);
+  const [includeRetired, setIncludeRetired] = useState<boolean>(false);
   const [sortBy, setSortBy] = useState<RosterSort>("name");
   const [layout, setLayout] = useState<RosterLayout>("two_col");
   const [cols, setCols] = useState<ColumnSelection>(DEFAULT_COLUMNS);
@@ -172,8 +180,9 @@ export function AllMembersRosterPanel({
     return groupIndexMap.get(m.cellGroupId)?.name ?? "-";
   };
 
-  const filteredAndSorted = useMemo(() => {
-    const base = members.filter((m) => {
+  // 대상 범위에 드는 성도 (제직회용은 은퇴자까지 포함한 상태 — 은퇴자를 빼는 것은 아래에서)
+  const scopeMembers = useMemo(() => {
+    return members.filter((m) => {
       if (
         m.status === "소천" ||
         m.status === "이명/휴적" ||
@@ -198,11 +207,22 @@ export function AllMembersRosterPanel({
       }
       return true;
     });
+  }, [members, includeAbsentees, scope, customRoles, settings]);
+
+  // 제직회용에서 은퇴로 표시된 인원 (0명이면 `은퇴자 포함` 칸을 보이지 않음)
+  const retiredCount =
+    scope === "officers" ? scopeMembers.filter(isRetiredMember).length : 0;
+
+  const filteredAndSorted = useMemo(() => {
+    const base =
+      scope === "officers" && !includeRetired
+        ? scopeMembers.filter((m) => !isRetiredMember(m))
+        : scopeMembers;
 
     return [...base].sort((a, b) => {
       if (sortBy === "role") {
         const rDiff =
-          getRoleRank(a.role, settings) - getRoleRank(b.role, settings);
+          getMemberRoleRank(a, settings) - getMemberRoleRank(b, settings);
         if (rDiff !== 0) return rDiff;
         return a.name.localeCompare(b.name, "ko");
       }
@@ -219,7 +239,7 @@ export function AllMembersRosterPanel({
       }
       return a.name.localeCompare(b.name, "ko");
     });
-  }, [members, includeAbsentees, scope, customRoles, sortBy, groupIndexMap, settings]);
+  }, [scopeMembers, includeRetired, scope, sortBy, groupIndexMap, settings]);
 
   const handlePrint = () => {
     if (typeof window === "undefined") return;
@@ -257,7 +277,7 @@ export function AllMembersRosterPanel({
       const row: (string | number)[] = [];
       if (cols.rowNum) row.push(idx + 1);
       if (cols.name) row.push(m.name);
-      if (cols.role) row.push(m.role);
+      if (cols.role) row.push(formatMemberRole(m));
       if (cols.group) row.push(getMemberGroupLabel(m));
       if (cols.phone) row.push(m.phone || "-");
       if (cols.baptism) row.push(m.baptismType || "미세례");
@@ -389,7 +409,7 @@ export function AllMembersRosterPanel({
                 )}
                 {cols.role && (
                   <td className="border border-slate-300 py-1.5 px-2 text-center text-slate-700 whitespace-nowrap">
-                    {m.role}
+                    {formatMemberRole(m)}
                   </td>
                 )}
                 {cols.group && (
@@ -577,7 +597,7 @@ export function AllMembersRosterPanel({
               </div>
 
               {/* 장결자 포함과 직분 세부 선택은 한 덩어리로 줄바꿈 */}
-              <span className="inline-flex items-center gap-1">
+              <span className="inline-flex flex-wrap items-center gap-1">
                 <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-300 font-semibold text-slate-700 cursor-pointer">
                   <input
                     type="checkbox"
@@ -587,6 +607,20 @@ export function AllMembersRosterPanel({
                   />
                   장결자 포함
                 </label>
+                {retiredCount > 0 && (
+                  <label
+                    title="성도 정보에서 '은퇴'로 표시한 성도는 제직회 명단에서 빠집니다. 은퇴자도 넣는 교회는 켜 주세요."
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-300 font-semibold text-slate-700 cursor-pointer"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={includeRetired}
+                      onChange={(e) => setIncludeRetired(e.target.checked)}
+                      className="rounded border-slate-300 text-teal-700"
+                    />
+                    은퇴자 포함 ({retiredCount}명)
+                  </label>
+                )}
 
                 <button
                   type="button"

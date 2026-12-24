@@ -195,6 +195,79 @@ export function getRoleRank(role: string | undefined, settings?: RoleSettings): 
   return items.length + 1;
 }
 
+// ── 은퇴 표시 ──────────────────────────────────────────────────
+//  직분(role)은 '장로' 그대로 두고 성도의 isRetired 로만 은퇴를 구분합니다.
+//  직분 목록·직분별 묶음·통계는 원래 직분을 쓰고, 화면에 적는 이름만 '은퇴장로'가 됩니다.
+//  ※ 같은 규칙이 supabase/yoram_addon.sql 의 _yoram_position() 에도 있습니다. 함께 고쳐 주세요.
+
+/** 은퇴라는 말을 쓰지 않는 직분 */
+const NO_RETIREMENT_ROLES: ReadonlySet<string> = new Set([
+  "사모",
+  "성도",
+  "청년",
+  "학생",
+  "어린이",
+  "새가족",
+]);
+
+/** 이름에 이미 은퇴·예우의 뜻이 들어 있는 직분 (은퇴장로 · 원로목사 · 명예권사 등을 따로 만든 교회) */
+const HONORARY_ROLE_RE = /은퇴|원로|명예|공로/;
+
+/** 은퇴하면 떨어지는 앞말 (시무집사 · 안수집사 · 서리집사 → 은퇴집사, 시무장로 → 은퇴장로) */
+const SERVING_PREFIX_RE = /^(?:시무|안수|서리|담임)\s*(?=\S)/;
+
+/** 은퇴를 표시할 수 있는 직분 여부 */
+export function canRetireFromRole(role: string | undefined): boolean {
+  const r = (role ?? "").trim();
+  return r !== "" && !NO_RETIREMENT_ROLES.has(r) && !HONORARY_ROLE_RE.test(r);
+}
+
+type RoleHolder = { role?: string; isRetired?: boolean };
+
+/** 은퇴한 성도 여부 (은퇴가 없는 직분이면 표시가 남아 있어도 은퇴로 보지 않음) */
+export function isRetiredMember(m: RoleHolder): boolean {
+  return m.isRetired === true && canRetireFromRole(m.role);
+}
+
+/** 직분에 은퇴를 붙인 이름 — '장로' → '은퇴장로', '시무집사' → '은퇴집사' */
+export function retiredRoleName(role: string): string {
+  return `은퇴${role.trim().replace(SERVING_PREFIX_RE, "")}`;
+}
+
+/** 화면·명단에 적는 직분 이름 (은퇴한 성도만 '은퇴○○', 나머지는 직분 그대로) */
+export function formatMemberRole(m: RoleHolder): string {
+  const r = m.role ?? "";
+  return isRetiredMember(m) ? retiredRoleName(r) : r;
+}
+
+/** 성도의 직분 정렬 순위 — 같은 직분 안에서는 은퇴한 성도가 뒤 */
+export function getMemberRoleRank(m: RoleHolder, settings?: RoleSettings): number {
+  return getRoleRank(m.role, settings) + (isRetiredMember(m) ? 0.5 : 0);
+}
+
+/** 직분을 바꿀 때 함께 저장할 값 — 은퇴가 없는 직분으로 바꾸면 은퇴 표시도 지움 */
+export function retirementPatchForRole(
+  m: RoleHolder,
+  nextRole: string
+): { isRetired?: undefined } {
+  return m.isRetired && !canRetireFromRole(nextRole) ? { isRetired: undefined } : {};
+}
+
+/**
+ * 가져오는 파일에 '은퇴장로'처럼 적힌 직분 풀기 — 직분 목록에 그 이름이 따로 없을 때만 사용
+ *  '은퇴집사'는 목록에 있는 집사 → 시무집사 → 안수집사 → 서리집사 순서로 찾음 (없으면 null)
+ */
+export function parseRetiredRoleName(
+  name: string,
+  roleNames: ReadonlySet<string>
+): string | null {
+  const m = /^은퇴\s*(\S.*)$/.exec(name.trim());
+  if (!m) return null;
+  const base = m[1].trim();
+  const found = [base, `시무${base}`, `안수${base}`, `서리${base}`].find((n) => roleNames.has(n));
+  return found && canRetireFromRole(found) ? found : null;
+}
+
 /**
  * 옛 교적 프로그램(목회21) 직분 표기 → 앱 직분 (교역자만)
  *  담임·부·원로·은퇴목사 → 목사 / 전임·교육전도사 → 전도사 / 사모 · 강도사는 그대로

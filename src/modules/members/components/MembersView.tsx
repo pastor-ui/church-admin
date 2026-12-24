@@ -70,8 +70,11 @@ function OverseasBadge() {
   );
 }
 import {
+  formatMemberRole,
+  getMemberRoleRank,
   getRoleRank,
   isClergyRole,
+  isRetiredMember,
   PASTOR_FAMILY_LABEL,
   UNASSIGNED_GROUP_LABEL,
 } from "../roles";
@@ -300,7 +303,11 @@ export function MembersView() {
       base = filterByTypedName(
         base,
         q,
-        (m) => m.household.toLowerCase().includes(q) || m.phone.includes(q)
+        (m) =>
+          m.household.toLowerCase().includes(q) ||
+          m.phone.includes(q) ||
+          // '은퇴'로 찾으면 은퇴 표시한 성도가 나옴
+          (q.startsWith("은퇴") && isRetiredMember(m) && formatMemberRole(m).includes(q))
       );
     }
 
@@ -384,7 +391,7 @@ export function MembersView() {
                 dotClass: "bg-violet-500",
                 members: ms.sort(
                   (a, b) =>
-                    getRoleRank(a.role, settings) - getRoleRank(b.role, settings) ||
+                    getMemberRoleRank(a, settings) - getMemberRoleRank(b, settings) ||
                     byName(a, b)
                 ),
               }
@@ -392,7 +399,10 @@ export function MembersView() {
                 key: `role-${key}`,
                 label: key,
                 tone: "plain" as const,
-                members: ms.sort(byName),
+                members: ms.sort(
+                  (a, b) =>
+                    getMemberRoleRank(a, settings) - getMemberRoleRank(b, settings) || byName(a, b)
+                ),
               }
         );
     }
@@ -417,7 +427,7 @@ export function MembersView() {
         m.status === "해외·기타" ? 2 : m.status === "장결자" ? 1 : 0;
       const byRoleThenName = (a: Member, b: Member) =>
         awayRank(a) - awayRank(b) ||
-        getRoleRank(a.role, settings) - getRoleRank(b.role, settings) ||
+        getMemberRoleRank(a, settings) - getMemberRoleRank(b, settings) ||
         byName(a, b);
       const out: MemberSection[] = [];
       const pastor = buckets.get("__pastor");
@@ -1191,7 +1201,7 @@ export function MembersView() {
                                   {sortMode === "family" && familyTags.get(member.id)
                                     ? `${familyTags.get(member.id)} · `
                                     : ""}
-                                  {isNewcomer ? weekLabel : member.role}
+                                  {isNewcomer ? weekLabel : formatMemberRole(member)}
                                   {getMemberAgeLabel(member) && (
                                     <span className="tabular-nums"> · {getMemberAgeLabel(member)}</span>
                                   )}
@@ -1440,7 +1450,7 @@ export function MembersView() {
                         {sortMode === "family" && familyTags.get(member.id)
                           ? `${familyTags.get(member.id)} · `
                           : ""}
-                        {isNewcomer ? weekLabel : member.role}
+                        {isNewcomer ? weekLabel : formatMemberRole(member)}
                         {getMemberAgeLabel(member) && (
                           <span className="tabular-nums"> · {getMemberAgeLabel(member)}</span>
                         )}

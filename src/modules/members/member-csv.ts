@@ -1,7 +1,7 @@
 import { formatPhoneDisplay } from "@/lib/phone-format";
 import { DEFAULT_NEWCOMER_TEAM_NAME, isNewcomerTeamGroup } from "@/modules/groups/newcomer-team";
 import type { CellGroup } from "@/modules/groups/types";
-import { isClergyRole } from "./roles";
+import { isClergyRole, parseRetiredRoleName, retiredRoleName } from "./roles";
 import type {
   BaptismType,
   CalendarType,
@@ -371,8 +371,12 @@ export function validateMemberCsv(
 
     const phone = parsePhone(get("연락처"));
 
-    const role = get("직분") || "성도";
+    const roleRaw = get("직분") || "성도";
+    // '은퇴장로'처럼 적힌 직분: 목록에 따로 없으면 직분 '장로' + 은퇴 표시로 등록
+    const retiredFrom = roleNames.has(roleRaw) ? null : parseRetiredRoleName(roleRaw, roleNames);
+    const role = retiredFrom ?? roleRaw;
     if (active && !roleNames.has(role)) count(unknownRoles, role);
+    if (retiredFrom) notes.push(`직분 '${role}' · 은퇴 표시로 등록 (${retiredRoleName(role)})`);
 
     const statusRaw = get("교적상태");
     const status = statusRaw ? STATUS_ALIASES[key(statusRaw)] : "출석";
@@ -426,6 +430,7 @@ export function validateMemberCsv(
       gender: gender ?? "남",
       phone,
       role,
+      isRetired: retiredFrom ? true : undefined,
       registeredDate,
       status: finalStatus,
       cellGroupId: groupId,

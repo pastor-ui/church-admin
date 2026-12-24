@@ -19,6 +19,7 @@ import {
   FAITH_BADGE_STYLES,
   type ParentOption,
 } from "./ExternalFamilyEditor";
+import { formatMemberRole } from "../roles";
 
 type TreeNode =
   | {
@@ -525,7 +526,7 @@ export function FamilyTreeView({
                 {m.name}
               </span>
               <span className="block text-[11px] text-stone-500 truncate leading-4 tabular-nums">
-                {[m.role, age].filter(Boolean).join(" · ") || " "}
+                {[formatMemberRole(m), age].filter(Boolean).join(" · ") || " "}
               </span>
             </span>
           </div>
@@ -564,7 +565,7 @@ export function FamilyTreeView({
               {deceased ? `故 ${m.name}` : m.name}
             </span>
             <span className="block text-[11px] text-slate-500 truncate leading-4 tabular-nums">
-              {[m.role, age].filter(Boolean).join(" · ")}
+              {[formatMemberRole(m), age].filter(Boolean).join(" · ")}
             </span>
           </span>
         </button>

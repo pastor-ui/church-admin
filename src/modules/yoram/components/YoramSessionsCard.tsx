@@ -7,6 +7,7 @@ import { ConfirmDialog } from "@/modules/settings/components/ConfirmDialog";
 import type { YoramMemberSession } from "../types";
 import { useYoramSessions } from "../use-yoram-sessions";
 import { YoramSessionTimes } from "./YoramSessionTimes";
+import { formatMemberRole } from "@/modules/members/roles";
 
 /** 지금 요람에 인증되어 있는 성도 목록: 인증한 때 · 마지막으로 쓴 때 · 인증 끊기 */
 export function YoramSessionsCard() {
@@ -32,7 +33,7 @@ export function YoramSessionsCard() {
     return [...byMember].map(([id, list]) => ({
       id,
       name: memberById.get(id)?.name ?? "교적에서 찾을 수 없는 성도",
-      role: memberById.get(id)?.role ?? "",
+      role: formatMemberRole(memberById.get(id) ?? {}),
       sessions: list,
     }));
   }, [members, sessions]);

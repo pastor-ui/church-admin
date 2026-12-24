@@ -3,7 +3,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { matchKoreanSearch } from "@/lib/korean-search";
 import type { Member } from "@/modules/members/types";
-import { isClergyRole, PASTOR_FAMILY_LABEL, type MemberRoleItem } from "@/modules/members/roles";
+import {
+  formatMemberRole,
+  isClergyRole,
+  PASTOR_FAMILY_LABEL,
+  type MemberRoleItem,
+} from "@/modules/members/roles";
 import type { CellGroup } from "../types";
 import { useLabelText } from "@/modules/settings/use-church-labels";
 
@@ -80,7 +85,7 @@ export function LeaderPickerInput({
       : m.cellGroupId
       ? groupName.get(m.cellGroupId) ?? "미배정"
       : "미배정";
-    return `${m.role || "성도"} · ${where}`;
+    return `${formatMemberRole(m) || "성도"} · ${where}`;
   };
 
   const pick = (m: Member) => {

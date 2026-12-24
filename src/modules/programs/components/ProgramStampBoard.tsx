@@ -23,6 +23,7 @@ import {
 } from "@/modules/attendance/session-tracks";
 import type { Program } from "../types";
 import { useLabelText } from "@/modules/settings/use-church-labels";
+import { formatMemberRole } from "@/modules/members/roles";
 
 interface ProgramStampBoardProps {
   program: Program;
@@ -272,7 +273,7 @@ export function ProgramStampBoard({
                           {member.name}
                         </span>
                         <span className="ml-1 text-[13px] text-slate-400">
-                          {member.role}
+                          {formatMemberRole(member)}
                         </span>
                       </div>
                       {member.status === "새가족" ? (

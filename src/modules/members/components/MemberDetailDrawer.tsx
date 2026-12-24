@@ -65,6 +65,7 @@ import { MemberCardPrintModal } from "./MemberCardPrintModal";
 import { maskResidentId } from "../resident-id";
 import { getMemberAgeLabel } from "../age";
 import { useLabelText } from "@/modules/settings/use-church-labels";
+import { formatMemberRole } from "../roles";
 
 interface MemberDetailDrawerProps {
   member: Member | null;
@@ -685,7 +686,7 @@ export function MemberDetailDrawer({
                 {/* 2줄(소속): 직분(성별) · 목장 배지만 깔끔하게 나란히 */}
                 <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
                   <span className="whitespace-nowrap font-semibold text-slate-800">
-                    {member.role} ({member.gender})
+                    {formatMemberRole(member)} ({member.gender})
                     {getMemberAgeLabel(member) && (
                       <span className="tabular-nums"> · {getMemberAgeLabel(member)}</span>
                     )}

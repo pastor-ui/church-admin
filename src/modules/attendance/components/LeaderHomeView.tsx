@@ -24,6 +24,7 @@ import { isAttendanceLocked } from "../types";
 import { AttendanceDoneButton, AttendanceStateText } from "./AttendanceDoneButton";
 import { useLabelText } from "@/modules/settings/use-church-labels";
 import { LeaderYoramPrayerCard } from "@/modules/yoram";
+import { formatMemberRole } from "@/modules/members/roles";
 
 function formatMD(date: string): string {
   const [, m, d] = date.split("-");
@@ -408,7 +409,7 @@ export function LeaderHomeView() {
                           </span>
                           {m.role && (
                             <span className="min-w-0 truncate text-[12px] font-medium text-slate-500">
-                              {m.role}
+                              {formatMemberRole(m)}
                             </span>
                           )}
                           {birth && (
@@ -519,7 +520,7 @@ export function LeaderHomeView() {
                         <span className="shrink-0 text-[11px] font-extrabold px-1.5 py-px rounded border bg-amber-50 text-amber-800 border-amber-200">
                           장결
                         </span>
-                        <span className="text-xs font-medium text-amber-700/80">{m.role}</span>
+                        <span className="text-xs font-medium text-amber-700/80">{formatMemberRole(m)}</span>
                       </span>
                     </button>
                     <a

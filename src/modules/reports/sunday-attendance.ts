@@ -3,7 +3,13 @@ import type { SundayMorningAttendance } from "@/modules/attendance/types";
 import { getMemberAffiliation, type MemberAffiliation } from "@/modules/groups/affiliation";
 import { isCellRosterMember } from "@/modules/groups/roster";
 import type { CellGroup } from "@/modules/groups/types";
-import { getRoleRank, isClergyRole, PASTOR_FAMILY_LABEL, UNASSIGNED_GROUP_LABEL } from "@/modules/members/roles";
+import {
+  formatMemberRole,
+  getMemberRoleRank,
+  isClergyRole,
+  PASTOR_FAMILY_LABEL,
+  UNASSIGNED_GROUP_LABEL,
+} from "@/modules/members/roles";
 import type { Member } from "@/modules/members/types";
 import type { LabelText } from "@/modules/settings/church-labels";
 import type { ChurchSettings } from "@/modules/settings/types";
@@ -167,7 +173,7 @@ export function buildSundayRows(params: {
   const byName = (a: SundayRow, b: SundayRow) =>
     a.member.name.localeCompare(b.member.name, "ko");
   const byRole = (a: SundayRow, b: SundayRow) =>
-    getRoleRank(a.member.role, settings) - getRoleRank(b.member.role, settings);
+    getMemberRoleRank(a.member, settings) - getMemberRoleRank(b.member, settings);
   return members
     .filter(
       (m) =>
@@ -285,7 +291,7 @@ export function buildSundayCsv(params: {
     ],
     ...rows.map((r) => [
       r.member.name,
-      r.member.role,
+      formatMemberRole(r.member),
       r.affiliation.name,
       ...days.flatMap((d) =>
         perDay(

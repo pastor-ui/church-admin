@@ -189,6 +189,7 @@ import {
   isOfficerRoleItem,
   MEMBER_ROLE_VERSION,
   normalizeMemberRoleItems,
+  retirementPatchForRole,
   type MemberRoleItem,
 } from "@/modules/members/roles";
 import {
@@ -1477,6 +1478,8 @@ export function normalizeStoreData(raw: unknown): ChurchStoreData {
           role: (typeof m.role === "string"
             ? m.role
             : "성도") as Member["role"],
+          // 은퇴 표시: 체크한 성도만 값이 있음 (없는 성도는 그대로 비워 둠)
+          isRetired: m.isRetired === true ? true : undefined,
           registeredDate:
             typeof m.registeredDate === "string"
               ? m.registeredDate
@@ -3766,6 +3769,7 @@ export function ChurchStoreProvider({
               ? {
                   ...m,
                   role: to,
+                  ...retirementPatchForRole(m, to),
                   ...(toClergy && m.status === "출석" ? { cellGroupId: "" } : {}),
                 }
               : m

@@ -14,6 +14,7 @@ import { useChurchStore } from "@/lib/mock-store";
 import { matchKoreanSearch } from "@/lib/korean-search";
 import { getSafeCellGroupStyle } from "@/modules/groups";
 import { VISITATION_TYPES, type VisitationType } from "../types";
+import { formatMemberRole } from "@/modules/members/roles";
 
 interface VisitationHistoryModalProps {
   isOpen: boolean;
@@ -213,7 +214,7 @@ export function VisitationHistoryModal({
                       </span>
                       {member && (
                         <span className="text-xs text-slate-500">
-                          {member.role}
+                          {formatMemberRole(member)}
                         </span>
                       )}
                       {group && (

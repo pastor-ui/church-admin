@@ -18,6 +18,7 @@ import { getMemberStatusLabel, type Member } from "../types";
 import { getRegistryName } from "@/modules/settings/types";
 import { getAfternoonOffMap, secondaryServiceSessions } from "@/modules/attendance/types";
 import { useLabelText, useServiceOptions } from "@/modules/settings/use-church-labels";
+import { formatMemberRole } from "../roles";
 
 interface MemberCardPrintModalProps {
   isOpen: boolean;
@@ -260,7 +261,7 @@ export function MemberCardPrintModal({
                 성도 개인 교적 카드 인쇄 · PDF 저장
               </h2>
               <p className="text-xs text-slate-500">
-                {member.name} ({member.role}) 성도의 기본 교적 정보를 A4 1장 카드로 출력합니다
+                {member.name} ({formatMemberRole(member)}) 성도의 기본 교적 정보를 A4 1장 카드로 출력합니다
               </p>
             </div>
           </div>
@@ -376,7 +377,7 @@ export function MemberCardPrintModal({
                       직분
                     </th>
                     <td className="border border-slate-300 py-2 px-3 font-bold text-slate-800">
-                      {member.role}
+                      {formatMemberRole(member)}
                     </td>
                   </tr>
                   <tr>
@@ -533,7 +534,7 @@ export function MemberCardPrintModal({
                           {fam.status === "소천" ? `故 ${fam.name}` : fam.name}
                         </td>
                         <td className="border border-slate-300 py-1.5 px-3 text-slate-700">
-                          {fam.role}
+                          {formatMemberRole(fam)}
                         </td>
                         <td className="border border-slate-300 py-1.5 px-3 tabular-nums text-slate-700">
                           {fam.phone || "-"}

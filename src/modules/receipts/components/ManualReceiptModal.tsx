@@ -23,6 +23,7 @@ import {
 import { nextSerialNumber } from "../serial-number";
 import { useSerialDraft } from "../use-serial-draft";
 import { SerialNumberField } from "./SerialNumberField";
+import { formatMemberRole } from "@/modules/members/roles";
 
 interface ManualReceiptModalProps {
   isOpen: boolean;
@@ -105,7 +106,7 @@ export function ManualReceiptModal({
         address: m.address ?? "",
         residentId: m.residentId ?? "",
         email: m.email ?? "",
-        sub: `교적 · ${getMemberStatusLabel(m.status)}${m.role ? ` · ${m.role}` : ""}`,
+        sub: `교적 · ${getMemberStatusLabel(m.status)}${m.role ? ` · ${formatMemberRole(m)}` : ""}`,
       });
     }
     for (const d of externalDonors) {

@@ -12,6 +12,7 @@ import {
 import { useChurchStore, getTodayISO } from "@/lib/mock-store";
 import { matchKoreanSearch } from "@/lib/korean-search";
 import { VISITATION_TYPES, type VisitationType } from "../types";
+import { formatMemberRole } from "@/modules/members/roles";
 
 interface QuickVisitationModalProps {
   isOpen: boolean;
@@ -156,7 +157,7 @@ export function QuickVisitationModal({
               </label>
               {selectedMember && (
                 <span className="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">
-                  선택됨: {selectedMember.name} ({selectedMember.role})
+                  선택됨: {selectedMember.name} ({formatMemberRole(selectedMember)})
                 </span>
               )}
             </div>
@@ -228,7 +229,7 @@ export function QuickVisitationModal({
                         {member.name}
                       </span>
                       <span className="text-slate-500">
-                        {member.role} · {labelGroup}
+                        {formatMemberRole(member)} · {labelGroup}
                       </span>
                     </button>
                   ))

@@ -11,6 +11,7 @@ import {
   type SundayRow,
   type SundayService,
 } from "../../sunday-attendance";
+import { formatMemberRole } from "@/modules/members/roles";
 
 const WHITE = { backgroundColor: "#ffffff" };
 const HEAD = { backgroundColor: "#e9eef4" };
@@ -162,7 +163,7 @@ export const SundayStampTable = memo(function SundayStampTable({
                       >
                         {member.name}
                       </button>
-                      <span className="text-[12px] text-slate-500 truncate">{member.role}</span>
+                      <span className="text-[12px] text-slate-500 truncate">{formatMemberRole(member)}</span>
                     </span>
                     <span
                       className={`self-start md:self-auto md:ml-auto max-w-full truncate px-1.5 rounded-md border text-[11px] md:text-[12px] font-semibold ${style.bg} ${style.text} ${style.border}`}

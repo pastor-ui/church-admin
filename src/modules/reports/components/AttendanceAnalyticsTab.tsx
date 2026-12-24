@@ -42,7 +42,7 @@ import { useLabelText, useServiceOptions } from "@/modules/settings/use-church-l
 import { secondaryServiceSessions } from "@/modules/attendance/types";
 import { buildAttendanceDays } from "@/modules/attendance/attendance-days";
 import { countVisitors } from "@/modules/attendance/visitors";
-import { getMemberRoleOptions } from "@/modules/members/roles";
+import { formatMemberRole, getMemberRoleOptions } from "@/modules/members/roles";
 import {
   buildRoleComparison,
   groupFilter,
@@ -784,7 +784,7 @@ export function AttendanceAnalyticsTab({ onOpenSundayTab }: AttendanceAnalyticsT
       lines.push(
         [
           row.member.name,
-          row.member.role,
+          formatMemberRole(row.member),
           row.groupName,
           row.morningCount,
           ...(secondaryOn ? [row.afternoonCount] : []),

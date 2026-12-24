@@ -9,6 +9,7 @@ import { getSafeCellGroupStyle } from "@/modules/groups";
 import { getMemberAffiliation } from "@/modules/groups/affiliation";
 import { useInPageMemberNote } from "@/modules/members/components/MemberNoteHost";
 import { MemberYearAttendancePanel } from "./MemberYearAttendancePanel";
+import { formatMemberRole } from "@/modules/members/roles";
 
 interface MemberYearAttendanceModalProps {
   memberId: string | null;
@@ -48,7 +49,7 @@ export function MemberYearAttendanceModal({
       >
         <div className="bg-white border-b border-slate-300 px-4 py-3 flex items-center gap-2 shrink-0">
           <h2 className="text-lg font-extrabold text-slate-900 whitespace-nowrap">{member.name}</h2>
-          <span className="text-sm text-slate-500 whitespace-nowrap">{member.role}</span>
+          <span className="text-sm text-slate-500 whitespace-nowrap">{formatMemberRole(member)}</span>
           <span
             className={`min-w-0 truncate px-2 py-0.5 rounded-lg border text-xs font-semibold ${style.bg} ${style.text} ${style.border}`}
           >

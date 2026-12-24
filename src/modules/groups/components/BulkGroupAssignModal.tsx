@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { getTodayISO, useChurchStore } from "@/lib/mock-store";
 import type { Member } from "@/modules/members/types";
-import { isClergyRole, PASTOR_FAMILY_LABEL } from "@/modules/members/roles";
+import { formatMemberRole, isClergyRole, PASTOR_FAMILY_LABEL } from "@/modules/members/roles";
 import {
   getSafeCellGroupStyle,
   isNewcomerTeamGroup,
@@ -565,7 +565,7 @@ export function BulkGroupAssignModal({
               {member.name}
             </span>
             <span className="text-xs text-slate-500 shrink-0">
-              {member.role}·{member.gender}
+              {formatMemberRole(member)}·{member.gender}
             </span>
           </div>
 
@@ -1017,7 +1017,7 @@ export function BulkGroupAssignModal({
                         <optgroup label={`${cg.name} 배정 인원`}>
                           {allGroupMembers.map((m) => (
                             <option key={`in-${m.id}`} value={m.name}>
-                              👑 {m.name} ({m.role})
+                              👑 {m.name} ({formatMemberRole(m)})
                             </option>
                           ))}
                         </optgroup>
@@ -1027,7 +1027,7 @@ export function BulkGroupAssignModal({
                           .filter((m) => draftAssignments[m.id] !== cg.id)
                           .map((m) => (
                             <option key={`all-${m.id}`} value={m.name}>
-                              {m.name} ({m.role})
+                              {m.name} ({formatMemberRole(m)})
                             </option>
                           ))}
                       </optgroup>

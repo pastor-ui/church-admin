@@ -16,6 +16,7 @@ import {
   isYoramMember,
   type Member,
 } from "@/modules/members/types";
+import { formatMemberRole } from "@/modules/members/roles";
 
 const BIRTH_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -190,7 +191,7 @@ export function YoramAuthCheckCard() {
                       </span>
                       {member.role && (
                         <span className="text-xs text-slate-500">
-                          {member.role}
+                          {formatMemberRole(member)}
                         </span>
                       )}
                       <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 whitespace-nowrap">

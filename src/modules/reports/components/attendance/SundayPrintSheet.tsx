@@ -11,6 +11,7 @@ import {
   type SundayRow,
   type SundayService,
 } from "../../sunday-attendance";
+import { formatMemberRole } from "@/modules/members/roles";
 
 interface SundayPrintSheetProps {
   churchName: string;
@@ -141,7 +142,7 @@ export const SundayPrintSheet = memo(function SundayPrintSheet({
                         <td className="l" style={{ fontWeight: 700 }}>
                           {member.name}
                         </td>
-                        <td className="l">{member.role}</td>
+                        <td className="l">{formatMemberRole(member)}</td>
                         <td className="l">{affiliation.name}</td>
                         {days.map((d) => (
                           <td key={d.date}>

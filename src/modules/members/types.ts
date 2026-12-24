@@ -143,6 +143,11 @@ export interface Member {
   gender: Gender;
   phone: string;
   role: MemberRole;
+  /**
+   * 직분에서 은퇴함 — 체크한 성도만 true, 체크하지 않은 성도는 값 자체를 두지 않음(기존 자료 그대로)
+   *  - 직분(role)은 바꾸지 않고, 화면 표시는 roles.ts 의 formatMemberRole()이 '은퇴장로'처럼 만듦
+   */
+  isRetired?: true;
   registeredDate: string; // YYYY-MM-DD
   referrer?: string; // 인도자 (기존 성도 이름 또는 '직접 방문', '인터넷 검색' 등 자유 입력)
   status: MemberStatus;

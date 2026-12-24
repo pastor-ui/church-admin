@@ -29,6 +29,7 @@ import { fixJosa } from "@/modules/settings/church-labels";
 import { countVisitors, describeVisitors, visitorsOn } from "@/modules/attendance/visitors";
 import { getSafeCellGroupStyle, isNewcomerTeamGroup } from "@/modules/groups";
 import { useLabelText, useServiceOptions } from "@/modules/settings/use-church-labels";
+import { formatMemberRole } from "@/modules/members/roles";
 
 export interface WeeklyAttendanceReportHandle {
   printReport: () => void;
@@ -672,7 +673,7 @@ export const WeeklyAttendanceReportSheet = forwardRef<
                 <ul className="space-y-1 text-sm text-slate-700 pl-2">
                   {data.absenceAlerts.map((a) => (
                     <li key={a.member.id} className="tabular-nums">
-                      <strong>{a.member.name}</strong> ({a.member.role}) ·{" "}
+                      <strong>{a.member.name}</strong> ({formatMemberRole(a.member)}) ·{" "}
                       <span className="text-amber-800 font-bold">
                         {a.consecutiveWeeks}주 연속 결석
                       </span>
@@ -967,7 +968,7 @@ export const WeeklyAttendanceReportSheet = forwardRef<
               <ul className="space-y-0.5 text-[10px] pl-2">
                 {data.absenceAlerts.slice(0, 6).map((a) => (
                   <li key={a.member.id} className="tabular-nums">
-                    <strong>{a.member.name}</strong> ({a.member.role}) ·{" "}
+                    <strong>{a.member.name}</strong> ({formatMemberRole(a.member)}) ·{" "}
                     {a.consecutiveWeeks}주 연속 결석
                   </li>
                 ))}

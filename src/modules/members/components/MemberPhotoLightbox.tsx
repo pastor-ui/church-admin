@@ -4,6 +4,7 @@ import React, { useEffect } from "react";
 import { X } from "lucide-react";
 import { useCloseOnBack } from "@/lib/use-close-on-back";
 import type { Member } from "../types";
+import { formatMemberRole } from "../roles";
 
 interface MemberPhotoLightboxProps {
   member: Pick<Member, "name" | "role" | "status" | "photoDataUrl"> | null;
@@ -48,7 +49,7 @@ export function MemberPhotoLightbox({
               {isDeceased ? `故 ${member.name}` : member.name}
             </h3>
             <span className="text-xs font-semibold text-slate-500">
-              {member.role}
+              {formatMemberRole(member)}
             </span>
             {groupLabel && (
               <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200">

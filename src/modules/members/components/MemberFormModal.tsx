@@ -42,8 +42,11 @@ import {
   type MemberUpsertPayload,
 } from "@/lib/mock-store";
 import {
+  canRetireFromRole,
+  formatMemberRole,
   getMemberRoleOptions,
   isClergyRole,
+  retiredRoleName,
   PASTOR_FAMILY_LABEL,
 } from "../roles";
 import { resizeMemberPhotoToDataUrl } from "@/lib/image-utils";
@@ -126,6 +129,7 @@ export function MemberFormModal({
   const [gender, setGender] = useState<Gender>("남");
   const [phone, setPhone] = useState("");
   const [role, setRole] = useState<MemberRole>("성도");
+  const [isRetired, setIsRetired] = useState(false);
   const [registeredDate, setRegisteredDate] = useState(getTodayISO);
   const [referrer, setReferrer] = useState("");
   const [referrerFocused, setReferrerFocused] = useState(false);
@@ -187,6 +191,7 @@ export function MemberFormModal({
       setGender(editingMember.gender);
       setPhone(editingMember.phone);
       setRole(editingMember.role);
+      setIsRetired(editingMember.isRetired === true);
       // 비워 둔 등록일은 다시 열어도 빈 칸 유지 (오늘 날짜로 되살리지 않음, 4-2.32)
       setRegisteredDate(editingMember.registeredDate ?? "");
       setReferrer(editingMember.referrer || "");
@@ -229,6 +234,7 @@ export function MemberFormModal({
       setGender("남");
       setPhone("");
       setRole("성도");
+      setIsRetired(false);
       setRegisteredDate(getTodayISO());
       setReferrer("");
       setStatus("출석");
@@ -404,6 +410,7 @@ export function MemberFormModal({
   const residentIdDraftInvalid =
     residentIdDraft.trim() !== "" && !isValidResidentIdInput(residentIdDraft);
   const showResidentIdInput = residentIdEditing || !storedResidentId;
+  const retirable = canRetireFromRole(role);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -456,6 +463,8 @@ export function MemberFormModal({
         gender,
         phone: phone.trim(),
         role,
+        // 은퇴 표시: 체크한 성도만 저장 (은퇴가 없는 직분이면 남기지 않음)
+        isRetired: isRetired && canRetireFromRole(role) ? true : undefined,
         // 날짜를 지우면 빈 값 그대로 저장 → 로컬·클라우드 모두 비워짐
         registeredDate: nextRegisteredDate,
         referrer: referrer.trim() || undefined,
@@ -670,22 +679,54 @@ export function MemberFormModal({
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                   직분
                 </label>
-                <select
-                  value={role}
-                  onChange={(e) => setRole(e.target.value as MemberRole)}
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
-                >
-                  {(() => {
-                    const options = getMemberRoleOptions(settings, allMembers);
-                    if (role && !options.includes(role)) options.push(role);
-                    return options.map((r) => (
-                      <option key={r} value={r}>
-                        {r}
-                        {isClergyRole(r, settings) ? ` (${PASTOR_FAMILY_LABEL})` : ""}
-                      </option>
-                    ));
-                  })()}
-                </select>
+                <div className="flex gap-2">
+                  <select
+                    aria-label="직분"
+                    value={role}
+                    onChange={(e) => setRole(e.target.value as MemberRole)}
+                    className="flex-1 min-w-0 rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                  >
+                    {(() => {
+                      const options = getMemberRoleOptions(settings, allMembers);
+                      if (role && !options.includes(role)) options.push(role);
+                      return options.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                          {isClergyRole(r, settings) ? ` (${PASTOR_FAMILY_LABEL})` : ""}
+                        </option>
+                      ));
+                    })()}
+                  </select>
+                  {/* 은퇴: 직분은 그대로 두고 표시만 '은퇴○○', 제직회 명단에서는 빠짐 */}
+                  <label
+                    title={
+                      retirable
+                        ? `체크하면 명단에 '${retiredRoleName(role)}' 표시 · 제직회 명단에서 빠짐`
+                        : "장로·권사·집사처럼 은퇴가 있는 직분에서 체크할 수 있습니다"
+                    }
+                    className={`inline-flex items-center gap-1.5 shrink-0 rounded-xl border px-3 text-xs font-bold ${
+                      !retirable
+                        ? "border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed"
+                        : isRetired
+                        ? "border-teal-600 bg-teal-50 text-teal-800 cursor-pointer"
+                        : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={retirable && isRetired}
+                      disabled={!retirable}
+                      onChange={(e) => setIsRetired(e.target.checked)}
+                      className="rounded border-slate-300 text-teal-700"
+                    />
+                    은퇴
+                  </label>
+                </div>
+                {retirable && isRetired && (
+                  <p className="mt-1 text-[12px] text-slate-500">
+                    명단에 &lsquo;{retiredRoleName(role)}&rsquo; 표시 · 제직회 명단에서 빠짐
+                  </p>
+                )}
               </div>
 
               <div>
@@ -743,7 +784,7 @@ export function MemberFormModal({
                             <span className="font-bold text-slate-900">
                               {cand.name}{" "}
                               <span className="font-normal text-slate-500">
-                                ({cand.role})
+                                ({formatMemberRole(cand)})
                               </span>
                             </span>
                             <span className="text-[11px] font-semibold text-teal-700">
@@ -1117,7 +1158,7 @@ export function MemberFormModal({
                                     {cand.status === "소천" ? `故 ${cand.name}` : cand.name}
                                   </span>
                                   <span className="text-[11px] text-slate-500 whitespace-nowrap">
-                                    {cand.role} · {cand.gender} · {getMemberStatusLabel(cand.status)}
+                                    {formatMemberRole(cand)} · {cand.gender} · {getMemberStatusLabel(cand.status)}
                                   </span>
                                   {cand.household && (
                                     <span className="ml-auto text-[11px] text-slate-400 truncate">

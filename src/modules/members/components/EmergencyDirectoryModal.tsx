@@ -8,6 +8,7 @@ import { formatPhoneDisplay } from "@/lib/phone-format";
 import { UI_TOOLBAR_BTN, UI_TOOLBAR_ICON } from "@/lib/ui-tokens";
 import { getRegistryName } from "@/modules/settings/types";
 import { useLabelText } from "@/modules/settings/use-church-labels";
+import { formatMemberRole } from "../roles";
 
 interface EmergencyDirectoryPanelProps {
   mode?: "modal" | "page";
@@ -99,7 +100,7 @@ export function EmergencyDirectoryPanel({
           grp.name,
           isLeader ? tx("목장 리더") : tx("목원"),
           m.name,
-          m.role,
+          formatMemberRole(m),
           m.phone || "-",
         ];
         if (includeBirthday) {
@@ -334,7 +335,7 @@ export function EmergencyDirectoryPanel({
                               {m.name}
                             </span>
                             <span className="shrink-0 text-[13px] text-slate-600">
-                              {m.role}
+                              {formatMemberRole(m)}
                             </span>
                             {m.name === grp.leaderName && (
                               <span className="shrink-0 inline-flex items-center gap-0.5 text-[11px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900">
@@ -440,7 +441,7 @@ export function EmergencyDirectoryPanel({
                                 </div>
                               </td>
                               <td className="py-1.5 px-2.5 text-slate-600 truncate">
-                                {m.role}
+                                {formatMemberRole(m)}
                               </td>
                               <td className="py-1.5 px-2.5 tabular-nums font-semibold text-slate-800 whitespace-nowrap">
                                 {m.phone || "-"}

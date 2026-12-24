@@ -14,6 +14,7 @@ import {
   type AttendanceDay,
 } from "../attendance-days";
 import { MemberYearLegend, MemberYearTable } from "./MemberYearTable";
+import { formatMemberRole } from "@/modules/members/roles";
 
 interface MemberYearAttendancePanelProps {
   member: Member;
@@ -158,7 +159,7 @@ export function MemberYearAttendancePanel({
                 <p className="mt-[1mm] text-[11pt] font-bold">
                   {member.name}
                   <span className="ml-[2mm] text-[10pt] font-semibold text-slate-600">
-                    {[member.role, affiliation.name].filter(Boolean).join(" · ")}
+                    {[formatMemberRole(member), affiliation.name].filter(Boolean).join(" · ")}
                   </span>
                 </p>
               </div>

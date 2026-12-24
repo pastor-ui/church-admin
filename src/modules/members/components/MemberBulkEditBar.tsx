@@ -13,13 +13,21 @@ import {
   type MemberRole,
   type MemberStatus,
 } from "../types";
-import { getMemberRoleOptions, isClergyRole, PASTOR_FAMILY_LABEL } from "../roles";
+import {
+  canRetireFromRole,
+  getMemberRoleOptions,
+  isClergyRole,
+  isRetiredMember,
+  PASTOR_FAMILY_LABEL,
+  retirementPatchForRole,
+} from "../roles";
 import { useLabelText } from "@/modules/settings/use-church-labels";
 
-type BulkField = "role" | "cell" | "baptism" | "status" | "team";
+type BulkField = "role" | "retired" | "cell" | "baptism" | "status" | "team";
 
 const FIELD_LABELS: Record<BulkField, string> = {
   role: "직분",
+  retired: "은퇴",
   cell: "목장",
   baptism: "세례",
   status: "상태",
@@ -28,6 +36,7 @@ const FIELD_LABELS: Record<BulkField, string> = {
 
 const DONE_LABELS: Record<Exclude<BulkField, "team">, string> = {
   role: "직분을",
+  retired: "은퇴 표시를",
   cell: "목장을",
   baptism: "세례 정보를",
   status: "교적 상태를",
@@ -46,7 +55,7 @@ interface MemberBulkEditBarProps {
 
 /**
  * 교적 관리 일괄 수정 바 (1명 이상 선택 시 노출)
- *  - 직분 · 목장 · 세례(구분 + 선택 일자) · 상태 · 사역팀 추가
+ *  - 직분 · 은퇴 표시 · 목장 · 세례(구분 + 선택 일자) · 상태 · 사역팀 추가
  *  - 적용 전 변경 요약 확인 → 성도별 updateMember (기존 상태 전환·목회자 목장 해제 규칙 그대로) → 클라우드 동기화
  */
 export function MemberBulkEditBar({
@@ -64,6 +73,7 @@ export function MemberBulkEditBar({
   );
   const [field, setField] = useState<BulkField>("role");
   const [roleValue, setRoleValue] = useState<string>("");
+  const [retiredValue, setRetiredValue] = useState<boolean>(true);
   const [cellValue, setCellValue] = useState<string>("");
   const [baptismType, setBaptismType] = useState<BaptismType>("세례");
   const [baptismDate, setBaptismDate] = useState("");
@@ -83,6 +93,17 @@ export function MemberBulkEditBar({
   ).length;
   const cellSkippedOther = count - cellTargets.length - cellSkippedClergy;
 
+  // 은퇴 표시 대상: 은퇴가 있는 직분이면서 지금 값과 다른 성도만 (나머지는 건드리지 않음)
+  const retiredTargets = selectedMembers.filter((m) =>
+    retiredValue ? canRetireFromRole(m.role) && !isRetiredMember(m) : m.isRetired === true
+  );
+  const retiredSkippedRole = retiredValue
+    ? selectedMembers.filter((m) => !canRetireFromRole(m.role)).length
+    : 0;
+
+  const targetCount =
+    field === "cell" ? cellTargets.length : field === "retired" ? retiredTargets.length : count;
+
   const selectCls =
     "h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500";
 
@@ -99,8 +120,28 @@ export function MemberBulkEditBar({
         clergy ? `\n(${PASTOR_FAMILY_LABEL}${tx(" 직분이라 출석 성도의 목장 소속은 자동 해제됩니다)")}` : ""
       }`;
       run = () => {
-        selectedMembers.forEach((m) => updateMember(m.id, { role: role as MemberRole }));
+        selectedMembers.forEach((m) =>
+          updateMember(m.id, { role: role as MemberRole, ...retirementPatchForRole(m, role) })
+        );
         return count;
+      };
+    } else if (field === "retired") {
+      if (retiredTargets.length === 0) {
+        setError(
+          retiredValue
+            ? "은퇴로 표시할 성도가 없습니다. 이미 은퇴로 표시되었거나, 은퇴가 없는 직분(성도·청년 등)입니다."
+            : "선택한 성도 중에 은퇴로 표시된 성도가 없습니다."
+        );
+        return;
+      }
+      summary = retiredValue
+        ? `선택한 ${retiredTargets.length}명을 은퇴로 표시할까요?\n(직분은 그대로 두고 '은퇴장로'처럼 보이며, 제직회 명단에서 빠집니다)`
+        : `선택한 ${retiredTargets.length}명의 은퇴 표시를 지울까요?`;
+      run = () => {
+        retiredTargets.forEach((m) =>
+          updateMember(m.id, { isRetired: retiredValue ? true : undefined })
+        );
+        return retiredTargets.length;
       };
     } else if (field === "cell") {
       if (cellTargets.length === 0) {
@@ -198,6 +239,21 @@ export function MemberBulkEditBar({
             ))}
           </select>
         );
+      case "retired":
+        return (
+          <select
+            aria-label="은퇴 표시"
+            value={retiredValue ? "on" : "off"}
+            onChange={(e) => {
+              setRetiredValue(e.target.value === "on");
+              setError(null);
+            }}
+            className={selectCls}
+          >
+            <option value="on">은퇴로 표시</option>
+            <option value="off">은퇴 표시 지우기</option>
+          </select>
+        );
       case "cell":
         return (
           <>
@@ -289,8 +345,12 @@ export function MemberBulkEditBar({
           .filter(Boolean)
           .join(" · ")}${tx("은 목장 배정에서 자동 제외됩니다.")}`
       : null;
+  const retiredSkipNote =
+    field === "retired" && retiredSkippedRole > 0
+      ? `은퇴가 없는 직분(성도·청년 등) ${retiredSkippedRole}명은 자동 제외됩니다.`
+      : null;
 
-  // PC: [N명 선택됨][선택 해제] | [직분|목장|세례|상태|사역팀 추가] [값(+세례 일자)] ……… [N명 일괄 적용] 한 줄
+  // PC: [N명 선택됨][선택 해제] | [직분|은퇴|목장|세례|상태|사역팀 추가] [값(+세례 일자)] ……… [N명 일괄 적용] 한 줄
   return (
     <div className="sticky top-2 max-md:top-[68px] z-20 rounded-2xl border border-teal-300 bg-teal-50/95 backdrop-blur-xs shadow-md px-3.5 py-2.5 space-y-1.5">
       <div className="flex flex-wrap items-center gap-2">
@@ -331,10 +391,11 @@ export function MemberBulkEditBar({
           disabled={count === 0}
           className="ml-auto inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-sm font-bold shadow-sm whitespace-nowrap"
         >
-          {field === "cell" ? cellTargets.length : count}명 일괄 적용
+          {targetCount}명 일괄 적용
         </button>
       </div>
       {cellSkipNote && <p className="text-[12px] text-slate-600">{cellSkipNote}</p>}
+      {retiredSkipNote && <p className="text-[12px] text-slate-600">{retiredSkipNote}</p>}
       {error && <p className="text-xs font-semibold text-rose-700">{error}</p>}
     </div>
   );

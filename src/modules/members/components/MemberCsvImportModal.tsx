@@ -24,7 +24,7 @@ import {
   type MemberCsvResult,
   type MemberCsvRow,
 } from "../member-csv";
-import { getMemberRoleOptions, UNASSIGNED_GROUP_LABEL } from "../roles";
+import { formatMemberRole, getMemberRoleOptions, UNASSIGNED_GROUP_LABEL } from "../roles";
 import { getMemberStatusLabel } from "../types";
 
 interface MemberCsvImportModalProps {
@@ -423,7 +423,7 @@ export function MemberCsvImportModal({ isOpen, onClose, onDone }: MemberCsvImpor
                           <td className="px-2.5 py-2 tabular-nums whitespace-nowrap">
                             {row.member.phone || "-"}
                           </td>
-                          <td className="px-2.5 py-2 whitespace-nowrap">{row.member.role}</td>
+                          <td className="px-2.5 py-2 whitespace-nowrap">{formatMemberRole(row.member)}</td>
                           <td className="px-2.5 py-2 whitespace-nowrap">
                             {getMemberStatusLabel(row.member.status)}
                           </td>

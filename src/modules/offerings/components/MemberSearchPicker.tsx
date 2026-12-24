@@ -6,11 +6,12 @@ import { matchKoreanSearch } from "@/lib/korean-search";
 import type { Member } from "@/modules/members/types";
 import { getMemberStatusLabel } from "@/modules/members/types";
 import type { CellGroup } from "@/modules/groups/types";
+import { formatMemberRole } from "@/modules/members/roles";
 
 /** 성도 한 줄 설명: `출석 · 2목장 · 권사` */
 export function describeMemberBrief(m: Member, cellGroups: CellGroup[]): string {
   const group = cellGroups.find((g) => g.id === (m.cellGroupId || m.previousGroupId))?.name;
-  return [getMemberStatusLabel(m.status), group, m.role].filter(Boolean).join(" · ");
+  return [getMemberStatusLabel(m.status), group, formatMemberRole(m)].filter(Boolean).join(" · ");
 }
 
 interface MemberSearchPickerProps {

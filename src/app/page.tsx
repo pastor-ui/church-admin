@@ -55,6 +55,7 @@ import {
   YoramProfileRequestModal,
   useYoramNotifications,
 } from "@/modules/yoram";
+import { formatMemberRole } from "@/modules/members/roles";
 
 /** 메인 홈 상단 요약 카드 클릭 효과 (권한이 있어 이동 가능한 카드에만 적용) */
 const KPI_CARD_CLICKABLE =
@@ -773,7 +774,7 @@ function DashboardContent() {
                                 {member.name}
                               </span>
                               <span className="text-xs text-slate-500">
-                                {member.role}
+                                {formatMemberRole(member)}
                               </span>
                               <span className="text-[12px] font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">
                                 {member.status === "새가족"
@@ -995,7 +996,7 @@ function DashboardContent() {
                               {member.name}
                             </span>
                             <span className="text-xs text-slate-500">
-                              {member.role}
+                              {formatMemberRole(member)}
                             </span>
                             {group && (
                               <span
@@ -1081,7 +1082,7 @@ function DashboardContent() {
                             {member.name}
                           </span>
                           <span className="text-xs text-slate-500">
-                            {member.role}
+                            {formatMemberRole(member)}
                           </span>
                           <span className="text-[12px] font-semibold px-2 py-0.5 rounded-md border bg-amber-50 text-amber-800 border-amber-200">
                             장결자

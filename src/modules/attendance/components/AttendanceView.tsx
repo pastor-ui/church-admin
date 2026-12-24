@@ -53,6 +53,8 @@ import { ProgramStampBoard } from "@/modules/programs";
 import { ConfirmDialog } from "@/modules/settings/components/ConfirmDialog";
 import { getAbsenteeGroupId, type Member } from "@/modules/members/types";
 import {
+  formatMemberRole,
+  getMemberRoleRank,
   getRoleRank,
   isClergyRole,
   PASTOR_FAMILY_LABEL,
@@ -161,7 +163,7 @@ function sortAfternoonMembers(
 ): Member[] {
   return [...list].sort((a, b) => {
     if (sortMode === "role") {
-      const rankDiff = getRoleRank(a.role, settings) - getRoleRank(b.role, settings);
+      const rankDiff = getMemberRoleRank(a, settings) - getMemberRoleRank(b, settings);
       if (rankDiff !== 0) return rankDiff;
     }
     return a.name.localeCompare(b.name, "ko");
@@ -182,7 +184,7 @@ function sortClergyMembers(list: Member[], settings: RoleSettings): Member[] {
     const hr = (householdRank.get(ka) ?? 999) - (householdRank.get(kb) ?? 999);
     if (hr !== 0) return hr;
     if (ka !== kb) return ka.localeCompare(kb, "ko");
-    const rr = getRoleRank(a.role, settings) - getRoleRank(b.role, settings);
+    const rr = getMemberRoleRank(a, settings) - getMemberRoleRank(b, settings);
     if (rr !== 0) return rr;
     return a.name.localeCompare(b.name, "ko");
   });
@@ -969,10 +971,10 @@ export function AttendanceView() {
       variant === "newcomer"
         ? formatNewcomerWeekLabel(weekCount)
         : prevGroup
-        ? `${member.role} · 기존 ${prevGroup}`
+        ? `${formatMemberRole(member)} · 기존 ${prevGroup}`
         : variant === "unassigned" && member.household
-        ? `${member.role} · ${member.household}`
-        : member.role;
+        ? `${formatMemberRole(member)} · ${member.household}`
+        : formatMemberRole(member);
 
     const styleMap = {
       helper: {
@@ -1163,7 +1165,7 @@ export function AttendanceView() {
                   : "text-slate-500"
               }`}
             >
-              {member.role}
+              {formatMemberRole(member)}
             </span>
             {attendedMorning && (
               <span

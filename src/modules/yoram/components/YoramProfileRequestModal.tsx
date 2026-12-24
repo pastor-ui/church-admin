@@ -17,6 +17,7 @@ import { formatPhoneDisplay } from "@/lib/phone-format";
 import { useEscapeKey } from "@/lib/use-escape-key";
 import { MemberAvatar } from "@/modules/members";
 import { formatYoramDateTime, type YoramProfileRequest } from "../types";
+import { formatMemberRole } from "@/modules/members/roles";
 
 interface YoramProfileRequestModalProps {
   open: boolean;
@@ -234,7 +235,7 @@ export function YoramProfileRequestModal({
                       </span>
                       {member?.role && (
                         <span className="text-xs text-slate-500">
-                          {member.role}
+                          {formatMemberRole(member)}
                         </span>
                       )}
                       {req.status === "approved" && (

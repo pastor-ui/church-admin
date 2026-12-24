@@ -805,6 +805,24 @@ $$;
 revoke execute on function public.yoram_cut_member_sessions(text) from public, anon;
 grant execute on function public.yoram_cut_member_sessions(text) to authenticated;
 
+-- 5-2c. 요람 명단에 적는 직분 이름 — 교적 앱에서 은퇴로 표시한 성도만 '은퇴장로' · '은퇴집사'처럼 바뀜
+--   ※ 성도 자료의 직분(role)은 바꾸지 않습니다. 같은 규칙이 교적 앱 src/modules/members/roles.ts 의 formatMemberRole() 에도 있습니다.
+--   ※ 본인에게 인사할 때 쓰는 직분(5-1 · 5-2)은 '장로'처럼 원래 직분 그대로입니다.
+create or replace function public._yoram_position(p_data jsonb)
+returns text
+language sql
+immutable
+as $$
+  select case
+    when p_data -> 'isRetired' = 'true'::jsonb
+      and btrim(coalesce(p_data ->> 'role', '')) not in ('', '사모', '성도', '청년', '학생', '어린이', '새가족')
+      and p_data ->> 'role' !~ '은퇴|원로|명예|공로'
+      then '은퇴' || regexp_replace(btrim(p_data ->> 'role'), '^(시무|안수|서리|담임)\s*(?=\S)', '')
+    else coalesce(p_data ->> 'role', '')
+  end;
+$$;
+revoke execute on function public._yoram_position(jsonb) from public, anon, authenticated;
+
 -- 5-3. 교인 요람 목록 조회 (유효 세션 전용 · 안전한 요람 필드만 반환)
 --   ※ 주민번호·주소·목회노트·심방·재정·보관함·교적 상태·비출석 외부가족(externalFamily) 원천 제외
 --   ※ 전화번호 비공개(yoramPhoneVisible = false) 성도는 번호를 빈 값으로 돌려줍니다. 본인 인증은 그 번호로 그대로 됩니다.
@@ -849,7 +867,7 @@ begin
   select
     vm.id,
     vm.name,
-    coalesce(vm.data ->> 'role', '') as "position",
+    public._yoram_position(vm.data) as "position",
     coalesce(vm.group_id, '') as group_id,
     coalesce(cg.data ->> 'name', '') as group_name,
     coalesce(
@@ -985,7 +1003,7 @@ begin
   select
     m.id,
     m.name,
-    coalesce(m.data ->> 'role', '') as "position",
+    public._yoram_position(m.data) as "position",
     coalesce(cg.data ->> 'name', '') as group_name,
     cast(substring(m.data ->> 'birthDate' from 9 for 2) as integer) as birth_day
   from public.members m
@@ -1027,7 +1045,7 @@ begin
   select
     m.id,
     m.name,
-    coalesce(m.data ->> 'role', '') as "position",
+    public._yoram_position(m.data) as "position",
     coalesce(cg.data ->> 'name', '') as group_name,
     cast(substring(m.data ->> 'birthDate' from 6 for 2) as integer) as birth_month,
     cast(substring(m.data ->> 'birthDate' from 9 for 2) as integer) as birth_day

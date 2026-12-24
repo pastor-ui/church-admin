@@ -65,6 +65,7 @@ import {
   resolveJointMembers,
 } from "../joint-donor";
 import { getOfferingDonorLabel } from "../donor-label";
+import { formatMemberRole } from "@/modules/members/roles";
 
 interface UnifiedDonorCandidate {
   key: string;
@@ -490,7 +491,7 @@ export function OfferingInputTab({
           donorType: "member",
           id: m.id,
           name: m.name,
-          sub: `${m.role} · ${gName}`,
+          sub: `${formatMemberRole(m)} · ${gName}`,
         });
       }
     }

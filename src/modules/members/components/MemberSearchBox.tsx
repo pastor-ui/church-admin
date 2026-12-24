@@ -5,6 +5,7 @@ import { Search, X } from "lucide-react";
 import { filterByTypedName } from "@/lib/korean-search";
 import type { CellGroup } from "@/modules/groups";
 import { STATUS_BADGE_STYLES, getMemberStatusLabel, type Member } from "../types";
+import { formatMemberRole } from "../roles";
 
 interface MemberSearchBoxProps {
   value: string;
@@ -142,7 +143,7 @@ export function MemberSearchBox({
                 {m.status === "소천" ? `故 ${m.name}` : m.name}
               </span>
               <span className="text-xs text-slate-500 truncate">
-                {[m.role, groupName(m)].filter(Boolean).join(" · ")}
+                {[formatMemberRole(m), groupName(m)].filter(Boolean).join(" · ")}
               </span>
               {m.status !== "출석" && (
                 <span
