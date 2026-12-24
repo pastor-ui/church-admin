@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Trash2, UserPlus, X } from "lucide-react";
 import {
   EXTERNAL_FAITH_STATUSES,
@@ -121,7 +122,8 @@ export function ExternalFamilyDialog({
   const inputCls =
     "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500";
 
-  return (
+  // 바탕을 흐리게 한 창 안에서 열리면 위치가 그 창 기준으로 밀리므로 화면에 바로 띄움
+  return createPortal(
     <div
       className="fixed inset-0 lg:left-64 z-[70] flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-[1px]"
       onMouseDown={(e) => {
@@ -278,6 +280,7 @@ export function ExternalFamilyDialog({
           </div>
         </div>
       </form>
-    </div>
+    </div>,
+    document.body
   );
 }
