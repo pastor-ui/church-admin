@@ -72,10 +72,9 @@ function getMonthFromDate(dateStr: string): number {
   return Number(parts[1] || 0);
 }
 
-/** 예산 잔액 표시: 예산이 없으면 "-", 초과 집행은 △ 표시 */
+/** 예산 잔액 표시: 예산이 없으면 "-", 초과 집행은 다른 금액처럼 마이너스 */
 function formatRemaining(budget: number, remaining: number): string {
   if (budget <= 0) return "-";
-  if (remaining < 0) return `△${Math.abs(remaining).toLocaleString("ko-KR")}`;
   return remaining.toLocaleString("ko-KR");
 }
 
@@ -1843,7 +1842,7 @@ export function SettlementReportTab() {
                 )}
                 <th
                   className={`py-3 print:py-1.5 ${sumNumPx} text-right whitespace-nowrap`}
-                  title="연간 예산 − 연초 누계 집행액 (초과 집행은 △)"
+                  title="연간 예산 − 연초 누계 집행액 (초과 집행은 마이너스)"
                 >
                   예산 잔액
                 </th>

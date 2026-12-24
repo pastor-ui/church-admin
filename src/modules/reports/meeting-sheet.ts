@@ -341,7 +341,7 @@ export function estimateTextMm(text: string, pt: number, bold = false): number {
   let em = 0;
   for (const ch of text) {
     if (/[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7af\uff00-\uffef]/.test(ch)) em += 0.9;
-    else if (/[0-9△−–%]/.test(ch)) em += 0.62;
+    else if (/[0-9−–%]/.test(ch)) em += 0.62;
     else if (/[A-Z]/.test(ch)) em += 0.68;
     else if (/[a-z]/.test(ch)) em += 0.56;
     else em += 0.33;
@@ -476,8 +476,8 @@ export function layoutMeetingSheet(
   };
 }
 
-/** 금액 표기: 음수는 △, 해당 없음은 – */
+/** 금액 표기: 음수는 마이너스(−), 해당 없음은 – */
 export function formatSheetAmount(v: number | null): string {
   if (v === null) return "–";
-  return `${v < 0 ? "△" : ""}${Math.abs(v).toLocaleString("ko-KR")}`;
+  return `${v < 0 ? "−" : ""}${Math.abs(v).toLocaleString("ko-KR")}`;
 }
