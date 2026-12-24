@@ -73,6 +73,7 @@ church-admin/
 | `src/lib/church-name.ts` | 프로그램 이름(`PROGRAM_NAME`) · 로그인 전 교회 이름 · 브라우저 탭 제목(교회 이름이 없으면 `반석위 (BanseokWi) · 교회 교적·재정 관리`) |
 | `src/components/ChurchLogo.tsx` | 기본 로고 「모퉁잇돌」 (`public/icon.svg` · PNG 아이콘과 같은 도형) |
 | `src/components/AppShell.tsx` | PC 사이드바 · 모바일 메뉴 · 화면 틀 |
+| `src/components/DemoNotice.tsx` | 체험용 안내 띠 (로컬 체험 모드에만, 인쇄 제외) |
 | `src/components/ProgramInfoModal.tsx` | `프로그램·버전 정보` 버튼과 창 (반석위 이름 · 버전(`package.json`의 `version`) · 제작자 · 저장소 · 사용 원칙 · 인사 안내) |
 | `src/components/DateTextField.tsx` | 숫자만 이어서 치는 날짜 입력칸 (형식·날짜 확인은 `src/lib/date-input.ts`) |
 | `src/lib/form-keys.ts` | 입력칸에서 엔터를 눌러도 저장되며 닫히지 않게 함 (`ignoreEnterSubmit`) |

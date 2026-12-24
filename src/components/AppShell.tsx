@@ -42,6 +42,7 @@ import {
 } from "@/lib/mock-store";
 import { ChurchLogo } from "@/components/ChurchLogo";
 import { CloudSaveBanner } from "@/components/CloudSaveBanner";
+import { DemoNotice } from "@/components/DemoNotice";
 import { ProgramInfoButton, ProgramInfoModal } from "@/components/ProgramInfoModal";
 import { NAV_ITEMS, ZONE_STYLES, type NavItem } from "@/components/nav-config";
 import {
@@ -256,6 +257,7 @@ function LeaderShell() {
           </div>
         </div>
       </header>
+      <DemoNotice />
       <main className="px-4 py-5 pb-10">
         <CloudSaveBanner edgeClassName="-mx-4 px-4" />
         <LeaderHomeView />
@@ -632,6 +634,7 @@ function MainShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content Area */}
       <main className="relative lg:z-0 min-w-0 w-full flex-1 overflow-x-clip lg:pl-64 pb-20 lg:pb-10 print:pl-0 print:pb-0 print:overflow-visible">
+        <DemoNotice />
         <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 print:max-w-none print:px-0 print:py-0">
           <CloudSaveBanner />
           {access.isPreviewing && (

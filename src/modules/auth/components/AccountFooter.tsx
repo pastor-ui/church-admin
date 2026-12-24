@@ -44,7 +44,7 @@ export function SyncStatusLine() {
     return (
       <span className="inline-flex items-center gap-1 truncate">
         <CloudOff className="w-3 h-3 shrink-0" />
-        로컬 자동 저장 중
+        체험용 임시 저장
       </span>
     );
   }
