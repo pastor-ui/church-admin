@@ -99,7 +99,7 @@ export function YoramCertificateSection({ startYear }: { startYear: number }) {
             </div>
             <div className="min-w-0">
               <h3 className="text-base font-bold text-slate-900">
-                8. 완독 인증서 인쇄
+                9. 완독 인증서 인쇄
               </h3>
               <p className="text-xs text-slate-500 break-keep">
                 요람에서 구약이나 신약을 다 읽은 성도가 여기에 나옵니다. 범위를
@@ -218,7 +218,7 @@ export function YoramCertificateSection({ startYear }: { startYear: number }) {
             <Stamp className="w-4 h-4" />
           </div>
           <div className="min-w-0 space-y-2">
-            <h3 className="text-base font-bold text-slate-900">9. 교회 직인</h3>
+            <h3 className="text-base font-bold text-slate-900">10. 교회 직인</h3>
             <p className="text-sm text-slate-600 leading-relaxed break-keep">
               {hasSeal
                 ? "이 화면에서 인쇄하는 인증서에는 등록된 직인이 찍힙니다. 성도가 휴대폰으로 받는 인증서에는 기본으로 넣지 않습니다. 사진 속 직인은 누구나 오려 쓸 수 있고, 기부금 영수증에 찍는 직인과 같은 그림이기 때문입니다."

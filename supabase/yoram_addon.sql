@@ -25,7 +25,7 @@ begin;
 create extension if not exists pgcrypto;
 
 -- =====================================================================
--- 1. 신규 테이블 8종
+-- 1. 신규 테이블 9종
 -- =====================================================================
 
 -- 1-1. 요람 앱 설정 (단일 행: id = 1)
@@ -206,6 +206,16 @@ create index if not exists yoram_auth_attempts_phone_idx
 create index if not exists yoram_auth_attempts_failed_at_idx
   on public.yoram_auth_attempts (failed_at);
 
+-- 1-9. 교회 암호 (처음 인증할 때 이름 · 휴대폰 번호 · 생년월일과 함께 적는 말)
+--   · 줄이 없으면 암호를 묻지 않습니다. 이미 인증을 마친 휴대폰에는 다시 묻지 않습니다.
+--   · 예배나 단체 대화방에서 함께 알리는 말이라 담임목사가 다시 볼 수 있게 그대로 보관하되,
+--     직접 접근은 모두 막고 담임목사 전용 함수로만 읽고 바꿉니다.
+create table if not exists public.yoram_church_password (
+  id integer primary key default 1 check (id = 1),
+  password text not null,
+  updated_at timestamptz not null default now()
+);
+
 -- updated_at 자동 갱신 트리거 (install.sql 의 public.touch_updated_at 재사용)
 drop trigger if exists touch_yoram_settings on public.yoram_settings;
 create trigger touch_yoram_settings
@@ -235,6 +245,19 @@ $$;
 revoke execute on function public.yoram_church_name() from public;
 grant execute on function public.yoram_church_name() to anon, authenticated;
 
+-- 처음 인증할 때 교회 암호를 묻는지 (암호 자체는 내보내지 않음)
+create or replace function public.yoram_password_required()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (select 1 from public.yoram_church_password where id = 1);
+$$;
+revoke execute on function public.yoram_password_required() from public;
+grant execute on function public.yoram_password_required() to anon, authenticated;
+
 create or replace view public.yoram_public_settings
 with (security_invoker = true)
 as
@@ -259,7 +282,8 @@ select
   offering_account_holder,
   offering_note,
   updated_at,
-  public.yoram_church_name() as church_name
+  public.yoram_church_name() as church_name,
+  public.yoram_password_required() as church_password_required
 from public.yoram_settings;
 
 -- =====================================================================
@@ -323,6 +347,7 @@ alter table public.yoram_bible_progress enable row level security;
 alter table public.yoram_prayer_requests enable row level security;
 alter table public.yoram_profile_requests enable row level security;
 alter table public.yoram_auth_attempts enable row level security;
+alter table public.yoram_church_password enable row level security;
 
 -- 4-1. yoram_settings:
 --   · anon 은 아래 GRANT 단계에서 bulletin_drive_api_key 컬럼을 제외한 SELECT 만 부여
@@ -394,7 +419,7 @@ create policy yoram_bulletins_delete_pastor on public.yoram_bulletins
   for delete to authenticated
   using ((select public.app_has_role('pastor')));
 
--- 4-4. yoram_sessions · yoram_auth_attempts: 일반 사용자 전면 차단 (정책 없음 + REVOKE ALL, SECURITY DEFINER RPC 전용)
+-- 4-4. yoram_sessions · yoram_auth_attempts · yoram_church_password: 일반 사용자 전면 차단 (정책 없음 + REVOKE ALL, SECURITY DEFINER RPC 전용)
 
 -- 4-5. yoram_bible_progress: 담임목사 조회·정리만 허용, 교인은 RPC 전용
 drop policy if exists yoram_bible_progress_select_pastor on public.yoram_bible_progress;
@@ -592,13 +617,30 @@ end;
 $$;
 revoke execute on function public._yoram_resolve_session(text) from public, anon, authenticated;
 
--- 5-1. 교인 간편 인증 (이름 + 휴대폰 번호 + 생년월일 6자리 YYMMDD)
---   ※ 같은 휴대폰 번호로 15분에 5번, 하루에 15번 틀리면 잠시 막습니다.
+-- 내부 전용: 교회 암호를 견줄 때 쓰는 모양
+--   띄어쓰기 · 문장 부호 · 대소문자 · 전각과 반각 차이는 없는 것으로 봅니다(휴대폰 자판이 저절로 넣는 경우가 많음).
+create or replace function public._yoram_password_key(p_password text)
+returns text
+language sql
+immutable
+set search_path = public
+as $$
+  select lower(regexp_replace(
+    normalize(coalesce(p_password, ''), NFKC),
+    '[\s.,!?~''"`‘’“”·ㆍ_\-\u200b-\u200d\u2060\ufeff]', '', 'g'
+  ));
+$$;
+revoke execute on function public._yoram_password_key(text) from public, anon, authenticated;
+
+-- 5-1. 교인 간편 인증 (이름 + 휴대폰 번호 + 생년월일 6자리 YYMMDD + 교회 암호)
+--   ※ 교회 암호는 담임목사가 정해 둔 교회에서만 묻습니다.
+--   ※ 같은 휴대폰 번호로 15분에 5번, 하루에 15번 틀리면 잠시 막습니다. 틀린 암호도 함께 셉니다.
 --     이미 인증을 마친 휴대폰의 로그인은 풀리지 않습니다.
-create or replace function public.yoram_verify_member(
+create or replace function public._yoram_verify_member(
   p_name text,
   p_phone text,
-  p_birth6 text
+  p_birth6 text,
+  p_password text
 )
 returns jsonb
 language plpgsql
@@ -614,6 +656,7 @@ declare
     'ok', false,
     'message', '등록된 교인 정보와 일치하지 않습니다. 교회 사무실에 문의해 주세요.'
   );
+  v_password_key text;
   v_phone_hash constant text := encode(sha256(convert_to(v_phone, 'UTF8')), 'hex');
   v_recent_fails integer;
   v_daily_fails integer;
@@ -631,6 +674,20 @@ begin
 
   if v_name = '' or length(v_phone) < 8 or length(v_birth6) <> 6 then
     return v_fail;
+  end if;
+
+  select public._yoram_password_key(password)
+    into v_password_key
+    from public.yoram_church_password
+   where id = 1;
+
+  -- 암호를 적지 않았으면 교인 정보가 맞는지는 알려 주지 않고, 틀린 횟수로도 세지 않습니다.
+  if v_password_key is not null and public._yoram_password_key(p_password) = '' then
+    return jsonb_build_object(
+      'ok', false,
+      'password_required', true,
+      'message', '교회 암호가 필요합니다. 요람을 완전히 닫았다가 다시 열어 주세요. 그래도 암호 칸이 없으면 교회 사무실에 알려 주세요.'
+    );
   end if;
 
   -- 같은 번호로 동시에 여러 번 보내 횟수 제한을 피하지 못하도록 한 번에 하나씩 처리
@@ -681,6 +738,19 @@ begin
     return v_fail;
   end if;
 
+  -- 교인 정보가 맞는 분에게만 암호가 틀렸다고 알려 줍니다.
+  -- 교인 정보까지 틀렸을 때 암호가 맞는지 알려 주면, 아무 번호로나 암호를 맞혀 볼 수 있습니다.
+  if v_password_key is not null
+     and public._yoram_password_key(p_password) <> v_password_key
+  then
+    insert into public.yoram_auth_attempts (phone_hash) values (v_phone_hash);
+    return jsonb_build_object(
+      'ok', false,
+      'password_required', true,
+      'message', '교회 암호가 맞지 않습니다. 교회에서 알려 드린 암호를 다시 확인해 주세요.'
+    );
+  end if;
+
   delete from public.yoram_auth_attempts where phone_hash = v_phone_hash;
 
   -- 만료된 오래된 세션 정리
@@ -703,6 +773,92 @@ begin
   );
 end;
 $$;
+
+revoke execute on function public._yoram_verify_member(text, text, text, text)
+  from public, anon, authenticated;
+
+-- 암호 없이 부르는 인증 (암호를 정하지 않은 교회와 예전 요람 앱)
+create or replace function public.yoram_verify_member(
+  p_name text,
+  p_phone text,
+  p_birth6 text
+)
+returns jsonb
+language sql
+security definer
+set search_path = public, extensions
+as $$
+  select public._yoram_verify_member(p_name, p_phone, p_birth6, null);
+$$;
+
+-- 교회 암호와 함께 부르는 인증
+create or replace function public.yoram_verify_member_with_password(
+  p_name text,
+  p_phone text,
+  p_birth6 text,
+  p_password text
+)
+returns jsonb
+language sql
+security definer
+set search_path = public, extensions
+as $$
+  select public._yoram_verify_member(p_name, p_phone, p_birth6, p_password);
+$$;
+
+-- 5-1a. 교회 암호 보기 (담임목사 전용 · 정하지 않았으면 빈 글자)
+create or replace function public.yoram_get_church_password()
+returns text
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  if not coalesce(public.app_has_role('pastor'), false) then
+    raise exception '담임목사만 교회 암호를 볼 수 있습니다.' using errcode = '42501';
+  end if;
+
+  return coalesce((select password from public.yoram_church_password where id = 1), '');
+end;
+$$;
+revoke execute on function public.yoram_get_church_password() from public, anon;
+grant execute on function public.yoram_get_church_password() to authenticated;
+
+-- 5-1b. 교회 암호 정하기 · 바꾸기 · 없애기 (담임목사 전용 · 빈 글자를 보내면 없앰)
+--   이미 인증을 마친 휴대폰은 그대로 쓸 수 있습니다. 저장한 암호를 돌려줍니다.
+create or replace function public.yoram_set_church_password(p_password text)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_password text := btrim(coalesce(p_password, ''));
+begin
+  if not coalesce(public.app_has_role('pastor'), false) then
+    raise exception '담임목사만 교회 암호를 바꿀 수 있습니다.' using errcode = '42501';
+  end if;
+
+  if v_password = '' then
+    delete from public.yoram_church_password where id = 1;
+    return '';
+  end if;
+
+  if length(public._yoram_password_key(v_password)) not between 4 and 20 then
+    raise exception '띄어쓰기와 문장 부호를 빼고 4자에서 20자 사이로 정해 주세요.' using errcode = '22023';
+  end if;
+
+  insert into public.yoram_church_password (id, password, updated_at)
+  values (1, v_password, now())
+  on conflict (id) do update
+    set password = excluded.password,
+        updated_at = excluded.updated_at;
+  return v_password;
+end;
+$$;
+revoke execute on function public.yoram_set_church_password(text) from public, anon;
+grant execute on function public.yoram_set_church_password(text) to authenticated;
 
 -- 5-2. 세션 유효성 확인 및 기본 프로필 반환
 create or replace function public.yoram_validate_session(p_token text)
@@ -1439,9 +1595,10 @@ revoke all on public.yoram_bulletins from public, anon, authenticated;
 grant select on public.yoram_bulletins to anon;
 grant select, insert, update, delete on public.yoram_bulletins to authenticated;
 
--- 세션·인증 실패 기록 테이블: 직접 접근 전면 차단 (SECURITY DEFINER RPC 전용)
+-- 세션·인증 실패 기록·교회 암호 테이블: 직접 접근 전면 차단 (SECURITY DEFINER RPC 전용)
 revoke all on public.yoram_sessions from public, anon, authenticated;
 revoke all on public.yoram_auth_attempts from public, anon, authenticated;
+revoke all on public.yoram_church_password from public, anon, authenticated;
 
 -- 성경읽기 기록: anon 차단, authenticated 는 RLS(pastor) 범위 내 조회·정리
 revoke all on public.yoram_bible_progress from public, anon, authenticated;
@@ -1454,13 +1611,14 @@ grant select, update, delete on public.yoram_prayer_requests to authenticated;
 revoke all on public.yoram_profile_requests from public, anon, authenticated;
 grant select, update, delete on public.yoram_profile_requests to authenticated;
 
--- 요람 보안 RPC 12종 실행 권한 (anon · authenticated 허용)
+-- 요람 보안 RPC 13종 실행 권한 (anon · authenticated 허용)
 do $$
 declare
   f text;
 begin
   foreach f in array array[
     'yoram_verify_member(text, text, text)',
+    'yoram_verify_member_with_password(text, text, text, text)',
     'yoram_validate_session(text)',
     'yoram_get_directory(text)',
     'yoram_get_directory_list(text)',
@@ -1513,10 +1671,10 @@ commit;
 -- =====================================================================
 select
   case
-    when t.cnt = 8 and p.without_rls = 0 and c.cnt >= 10 then '요람 확장팩 설치 완료'
+    when t.cnt = 9 and p.without_rls = 0 and c.cnt >= 10 then '요람 확장팩 설치 완료'
     else '확인 필요 — 이 파일 전체를 다시 실행해 주세요'
   end as "결과",
-  t.cnt as "신규 테이블 수(8개)",
+  t.cnt as "신규 테이블 수(9개)",
   p.without_rls as "보안 정책이 꺼진 테이블(0개)",
   c.cnt as "기본 카드 수(10개 이상)"
 from
@@ -1525,7 +1683,7 @@ from
       and tablename = any (array[
         'yoram_settings', 'yoram_cards', 'yoram_bulletins', 'yoram_sessions',
         'yoram_bible_progress', 'yoram_prayer_requests', 'yoram_profile_requests',
-        'yoram_auth_attempts'
+        'yoram_auth_attempts', 'yoram_church_password'
       ])) t,
   (select count(*) as without_rls from pg_class cls
      join pg_namespace n on n.oid = cls.relnamespace
@@ -1533,6 +1691,6 @@ from
       and cls.relname = any (array[
         'yoram_settings', 'yoram_cards', 'yoram_bulletins', 'yoram_sessions',
         'yoram_bible_progress', 'yoram_prayer_requests', 'yoram_profile_requests',
-        'yoram_auth_attempts'
+        'yoram_auth_attempts', 'yoram_church_password'
       ])) p,
   (select count(*) as cnt from public.yoram_cards) c;

@@ -127,7 +127,7 @@ export function YoramAuthCheckCard() {
           </div>
           <div className="min-w-0">
             <h3 className="text-base font-bold text-slate-900">
-              6. 교인 요람 인증 사전 점검
+              7. 교인 요람 인증 사전 점검
             </h3>
             <p className="text-xs text-slate-500 break-keep">
               요람 앱은 <strong>이름 · 휴대폰 번호 · 생년월일 6자리</strong>로 성도 본인을 확인합니다.

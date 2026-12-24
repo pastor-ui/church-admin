@@ -40,6 +40,7 @@ interface LocalYoramState {
   bulletins: YoramBulletin[];
   prayers: YoramPrayerRequest[];
   profileRequests: YoramProfileRequest[];
+  churchPassword?: string;
 }
 
 /** 로컬 체험 모드 전용 샘플 (가상 교적 m-01·m-03 연동 · 실제 교회/성도 정보 없음) */
@@ -112,6 +113,7 @@ function readLocalYoram(): LocalYoramState {
       profileRequests: Array.isArray(parsed.profileRequests)
         ? parsed.profileRequests
         : [],
+      churchPassword: parsed.churchPassword,
     };
   } catch {
     return createDemoLocalState();
@@ -1034,6 +1036,38 @@ export async function cutYoramMemberSessions(
   if (error) throw pastorRpcError(error);
   emitYoramDataChanged();
   return Number(data ?? 0);
+}
+
+/** 요람에 처음 인증할 때 묻는 교회 암호. 정하지 않았으면 빈 글자 (담임목사 전용) */
+export async function loadYoramPassword(dataMode: DataMode): Promise<string> {
+  if (dataMode === "local") return readLocalYoram().churchPassword ?? "";
+
+  const client = getSupabaseClient();
+  if (!client) throw new Error("Supabase 연결을 찾을 수 없습니다.");
+
+  const { data, error } = await client.rpc("yoram_get_church_password");
+  if (error) throw pastorRpcError(error);
+  return String(data ?? "");
+}
+
+/** 교회 암호를 바꾸고 저장된 암호를 돌려줌. 빈 글자를 보내면 암호를 없앰 (담임목사 전용) */
+export async function saveYoramPassword(
+  dataMode: DataMode,
+  password: string
+): Promise<string> {
+  if (dataMode === "local") {
+    writeLocalYoram({ ...readLocalYoram(), churchPassword: password });
+    return password;
+  }
+
+  const client = getSupabaseClient();
+  if (!client) throw new Error("Supabase 연결을 찾을 수 없습니다.");
+
+  const { data, error } = await client.rpc("yoram_set_church_password", {
+    p_password: password,
+  });
+  if (error) throw pastorRpcError(error);
+  return String(data ?? "");
 }
 
 /** 그해에 구약이나 신약을 다 읽은 성도 (담임목사 전용) */

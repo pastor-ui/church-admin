@@ -20,7 +20,7 @@ church-admin/
 │   └── update-from-upstream.sh  새 버전 반영 (직접 고친 코드는 건너뜀)
 ├── supabase/
 │   ├── install.sql          통합 설치 SQL (테이블·RLS·트리거·RPC·실시간)
-│   ├── yoram_addon.sql      모바일 요람 확장팩 SQL (테이블 8종·보안 RPC 12종·인증 목록·끊기 RPC 2종·완독 명단 RPC·Storage 버킷)
+│   ├── yoram_addon.sql      모바일 요람 확장팩 SQL (테이블 9종·보안 RPC 13종·인증 목록·끊기 RPC 2종·교회 암호 RPC 2종·완독 명단 RPC·Storage 버킷)
 │   ├── auto_setup.sql       설치 단추로 만든 교회 전용 (첫 담임목사 지정 · 가입 제한)
 │   └── supabase-ca.crt      Supabase 접속 확인용 공개 인증서
 ├── public/                  아이콘 · 웹앱 매니페스트 · 완독 인증서 바탕 그림(certificates/)
@@ -106,7 +106,7 @@ church-admin/
 | `src/modules/receipts/components/ReceiptPreviewModal.tsx` | 영수증 미리보기 · 출력 내용 직접 수정(일련번호 포함) · 이메일 발송 준비 |
 | `src/modules/receipts/components/ManualReceiptModal.tsx` | 수기 영수증 작성 (일련번호 입력 포함) |
 | `src/modules/settings/components/YoramManagementTab.tsx` | `교회 설정 > 요람 앱 관리` 탭(담임목사 전용) — 5개 서브 탭(`기본 · 공지 · 메뉴` · `주보 · 바탕 합성` · `유튜브 · 링크 · 계좌` · `교인 인증 점검` · `완독 인증서`) 및 미저장 변경사항 감지 |
-| `src/modules/yoram/` | 모바일 요람 연동 API(`yoram-api.ts`) · 주보 압축/3면 접지 분할/바탕 합성(`bulletin-upload.ts`) · 실시간 알림 공유 풀 훅(`use-yoram-notifications.ts`) · 서브 탭 패널(`YoramBasicNoticeSection` · `YoramCardsSection` · `YoramBulletinSection` · `YoramTemplateOverlayPanel` · `YoramMediaLinksSection` · `YoramSessionsCard`(인증된 성도 목록) · `YoramSessionCut`(성도 정보 창의 인증 끊기) · `YoramAuthCheckCard` · `YoramCertificateSection`(완독 명단과 직인 설정)) · 완독 인증서 그리기(`certificate-generator.ts`, 요람 앱과 같은 파일)와 인쇄 창(`CertificateModal`) · 기도요청/수정요청 모달 · 리더 기도요청 카드 |
+| `src/modules/yoram/` | 모바일 요람 연동 API(`yoram-api.ts`) · 주보 압축/3면 접지 분할/바탕 합성(`bulletin-upload.ts`) · 실시간 알림 공유 풀 훅(`use-yoram-notifications.ts`) · 서브 탭 패널(`YoramBasicNoticeSection` · `YoramCardsSection` · `YoramBulletinSection` · `YoramTemplateOverlayPanel` · `YoramMediaLinksSection` · `YoramPasswordCard`(처음 인증할 때 묻는 교회 암호) · `YoramSessionsCard`(인증된 성도 목록) · `YoramSessionCut`(성도 정보 창의 인증 끊기) · `YoramAuthCheckCard` · `YoramCertificateSection`(완독 명단과 직인 설정)) · 완독 인증서 그리기(`certificate-generator.ts`, 요람 앱과 같은 파일)와 인쇄 창(`CertificateModal`) · 기도요청/수정요청 모달 · 리더 기도요청 카드 |
 
 ## 4. 지켜야 할 구조
 

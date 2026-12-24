@@ -64,8 +64,8 @@ export function YoramSessionCut({
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 space-y-2.5">
           <p className="text-xs text-rose-900 leading-relaxed break-keep">
             <strong>{memberName} 성도의 요람 인증을 모두 끊을까요?</strong> 지금
-            쓰는 휴대폰도 함께 끊깁니다. 이름 · 휴대폰 번호 · 생년월일로 다시
-            인증하면 바로 쓸 수 있습니다.
+            쓰는 휴대폰도 함께 끊깁니다. 처음처럼 다시 인증하면 바로 쓸 수
+            있습니다.
           </p>
           <div className="flex justify-end gap-2">
             <button

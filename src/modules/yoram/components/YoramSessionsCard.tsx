@@ -57,7 +57,7 @@ export function YoramSessionsCard() {
           </div>
           <div className="min-w-0">
             <h3 className="text-base font-bold text-slate-900">
-              7. 지금 요람에 인증된 성도
+              8. 지금 요람에 인증된 성도
             </h3>
             <p className="text-xs text-slate-500 break-keep">
               휴대폰을 잃어버린 성도는 여기서 인증을 끊어 주세요. 한 휴대폰도 여는
@@ -147,8 +147,8 @@ export function YoramSessionsCard() {
           onConfirm={() => void handleCut()}
           onCancel={() => setTarget(null)}
         >
-          지금 쓰는 휴대폰도 함께 끊깁니다. 이름 · 휴대폰 번호 · 생년월일로 다시
-          인증하면 바로 쓸 수 있습니다.
+          지금 쓰는 휴대폰도 함께 끊깁니다. 처음처럼 다시 인증하면 바로 쓸 수
+          있습니다.
         </ConfirmDialog>
       )}
     </section>

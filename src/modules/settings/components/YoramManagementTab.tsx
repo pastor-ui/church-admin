@@ -40,6 +40,7 @@ import {
   YoramAuthCheckCard,
   countIncompleteYoramAuthMembers,
 } from "@/modules/yoram/components/YoramAuthCheckCard";
+import { YoramPasswordCard } from "@/modules/yoram/components/YoramPasswordCard";
 import { YoramSessionsCard } from "@/modules/yoram/components/YoramSessionsCard";
 import { YoramCertificateSection } from "@/modules/yoram/components/YoramCertificateSection";
 import { YoramInstallCard } from "@/modules/setup/YoramInstallCard";
@@ -539,6 +540,7 @@ export function YoramManagementTab() {
       {/* 서브 탭 4: 교인 인증 점검 */}
       {activeSubTab === "authCheck" && (
         <div className="space-y-5">
+          <YoramPasswordCard />
           <YoramAuthCheckCard />
           <YoramSessionsCard />
         </div>
