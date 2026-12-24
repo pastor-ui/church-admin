@@ -263,14 +263,14 @@ export function AllMembersRosterPanel({
     if (cols.rowNum) headers.push("번호");
     if (cols.name) headers.push("이름");
     if (cols.role) headers.push("직분");
-    if (cols.group) headers.push(tx("소속 목장"));
+    if (cols.group) headers.push(tx("목장"));
     if (cols.phone) headers.push("연락처");
-    if (cols.baptism) headers.push("세례 구분");
+    if (cols.baptism) headers.push("세례");
     if (cols.birthDate) headers.push("생년월일");
     if (cols.address) headers.push("집주소");
     if (cols.teams) headers.push("사역팀");
-    if (cols.checkBox) headers.push("출석 체크");
-    if (cols.noteBlank) headers.push("비고/서명");
+    if (cols.checkBox) headers.push("출석");
+    if (cols.noteBlank) headers.push("서명");
 
     const lines = [headers.map(esc).join(",")];
     filteredAndSorted.forEach((m, idx) => {
@@ -374,7 +374,7 @@ export function AllMembersRosterPanel({
           )}
           {cols.noteBlank && (
             <th className="border border-slate-400 py-1.5 px-2 text-center w-24 whitespace-nowrap">
-              비고 · 서명
+              서명
             </th>
           )}
         </tr>
@@ -485,15 +485,15 @@ export function AllMembersRosterPanel({
   const COLUMN_OPTIONS: { key: keyof ColumnSelection; label: string }[] = [
     { key: "name", label: "이름" },
     { key: "role", label: "직분" },
-    { key: "checkBox", label: "출석 체크칸(빈칸)" },
-    { key: "rowNum", label: "번호(연번)" },
-    { key: "group", label: tx("소속 목장") },
+    { key: "checkBox", label: "출석칸" },
+    { key: "rowNum", label: "번호" },
+    { key: "group", label: tx("목장") },
     { key: "phone", label: "연락처" },
-    { key: "baptism", label: "세례 구분" },
+    { key: "baptism", label: "세례" },
     { key: "birthDate", label: "생년월일" },
     { key: "address", label: "집주소" },
     { key: "teams", label: "사역팀" },
-    { key: "noteBlank", label: "비고/서명란(빈칸)" },
+    { key: "noteBlank", label: "서명란" },
   ];
 
   const isModal = mode === "modal";
@@ -738,7 +738,7 @@ export function AllMembersRosterPanel({
           )}
 
           {/* 2줄: 인쇄할 열 체크박스 */}
-          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 pt-2 border-t border-slate-200">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-2 border-t border-slate-200">
             <span className="font-bold text-slate-600">출력 항목:</span>
             {COLUMN_OPTIONS.map((item) => (
               <label
