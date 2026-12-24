@@ -68,6 +68,11 @@ import {
   externalFamilyLabel,
 } from "./ExternalFamilyEditor";
 import {
+  FamilyAddressDialog,
+  getFamilyAddressChoices,
+  type FamilyAddressChoice,
+} from "./FamilyAddressDialog";
+import {
   formatResidentIdInput,
   isValidResidentIdInput,
   maskResidentId,
@@ -180,7 +185,11 @@ export function MemberFormModal({
   const [newTrainingYear, setNewTrainingYear] = useState(
     String(new Date().getFullYear())
   );
-  const [syncFamilyAddress, setSyncFamilyAddress] = useState(true);
+  // 집주소를 바꿔 저장할 때 가족 주소도 바꿀지 묻는 동안, 저장할 내용을 잠시 들고 있음
+  const [addressConfirm, setAddressConfirm] = useState<{
+    payload: MemberUpsertPayload;
+    choices: FamilyAddressChoice[];
+  } | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   // 저장을 막은 이유 (저장 버튼 바로 위에 표시)
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -265,7 +274,7 @@ export function MemberFormModal({
     setFamilyQuery("");
     setFamilySuggestOpen(false);
     setNewTrainingTitle("");
-    setSyncFamilyAddress(true);
+    setAddressConfirm(null);
     setShowDeleteConfirm(false);
     setSaveError(null);
     setReferrerFocused(false);
@@ -457,63 +466,74 @@ export function MemberFormModal({
       normalizeResidentId(residentIdDraft) ||
       normalizeResidentId(storedResidentId);
 
-    onSave(
-      {
-        name: name.trim(),
-        gender,
-        phone: phone.trim(),
-        role,
-        // 은퇴 표시: 체크한 성도만 저장 (은퇴가 없는 직분이면 남기지 않음)
-        isRetired: isRetired && canRetireFromRole(role) ? true : undefined,
-        // 날짜를 지우면 빈 값 그대로 저장 → 로컬·클라우드 모두 비워짐
-        registeredDate: nextRegisteredDate,
-        referrer: referrer.trim() || undefined,
-        status,
-        newcomerStage: status === "새가족" ? newcomerStage : undefined,
-        cellGroupId:
-          status === "출석" && !isClergyRole(role, settings) ? cellGroupId : "",
-        previousGroupId:
-          status === "장결자" && !isClergyRole(role, settings)
-            ? cellGroupId // 장결자도 소속 목장 지정·유지 (빈 값 = 소속 목장 없음)
-            : status === "장결자" ||
-              status === "해외·기타" ||
-              status === "소천" ||
-              status === "이명/휴적"
-            ? editingMember?.previousGroupId ||
-              editingMember?.cellGroupId ||
-              cellGroupId
-            : editingMember?.previousGroupId,
-        ministryTeamIds,
-        // 소천일: 비운 값은 그대로 빈 값 저장 (오늘·기존 날짜로 되살리지 않음, 4-2.35)
-        //  — 새로 소천으로 바꿀 때는 상태 버튼을 누르는 순간 오늘 날짜를 미리 채워 둠
-        deceasedDate: status === "소천" ? nextDeceasedDate || undefined : undefined,
-        photoDataUrl,
-        yoramVisible: yoramValue(editingMember?.yoramVisible, yoram.visible),
-        yoramPhotoVisible: yoramValue(editingMember?.yoramPhotoVisible, yoram.photo),
-        yoramPhoneVisible: yoramValue(editingMember?.yoramPhoneVisible, yoram.phone),
-        yoramAddressVisible: yoramValue(
-          editingMember?.yoramAddressVisible,
-          yoram.address
-        ),
-        household: household.trim() || `${name.trim()} 가정`,
-        birthDate: nextBirthDate || undefined,
-        birthCalendar,
-        email: email.trim() || undefined,
-        address: address.trim() || undefined,
-        residentId: nextResidentId,
-        baptismType,
-        baptismDate: baptismDate.trim() || undefined,
-        familyLinks,
-        manualTrainings,
-        externalFamily: externalFamily.length > 0 ? externalFamily : undefined,
-      },
-      editingMember?.id
+    const payload: MemberUpsertPayload = {
+      name: name.trim(),
+      gender,
+      phone: phone.trim(),
+      role,
+      // 은퇴 표시: 체크한 성도만 저장 (은퇴가 없는 직분이면 남기지 않음)
+      isRetired: isRetired && canRetireFromRole(role) ? true : undefined,
+      // 날짜를 지우면 빈 값 그대로 저장 → 로컬·클라우드 모두 비워짐
+      registeredDate: nextRegisteredDate,
+      referrer: referrer.trim() || undefined,
+      status,
+      newcomerStage: status === "새가족" ? newcomerStage : undefined,
+      cellGroupId:
+        status === "출석" && !isClergyRole(role, settings) ? cellGroupId : "",
+      previousGroupId:
+        status === "장결자" && !isClergyRole(role, settings)
+          ? cellGroupId // 장결자도 소속 목장 지정·유지 (빈 값 = 소속 목장 없음)
+          : status === "장결자" ||
+            status === "해외·기타" ||
+            status === "소천" ||
+            status === "이명/휴적"
+          ? editingMember?.previousGroupId ||
+            editingMember?.cellGroupId ||
+            cellGroupId
+          : editingMember?.previousGroupId,
+      ministryTeamIds,
+      // 소천일: 비운 값은 그대로 빈 값 저장 (오늘·기존 날짜로 되살리지 않음, 4-2.35)
+      //  — 새로 소천으로 바꿀 때는 상태 버튼을 누르는 순간 오늘 날짜를 미리 채워 둠
+      deceasedDate: status === "소천" ? nextDeceasedDate || undefined : undefined,
+      photoDataUrl,
+      yoramVisible: yoramValue(editingMember?.yoramVisible, yoram.visible),
+      yoramPhotoVisible: yoramValue(editingMember?.yoramPhotoVisible, yoram.photo),
+      yoramPhoneVisible: yoramValue(editingMember?.yoramPhoneVisible, yoram.phone),
+      yoramAddressVisible: yoramValue(
+        editingMember?.yoramAddressVisible,
+        yoram.address
+      ),
+      household: household.trim() || `${name.trim()} 가정`,
+      birthDate: nextBirthDate || undefined,
+      birthCalendar,
+      email: email.trim() || undefined,
+      address: address.trim() || undefined,
+      residentId: nextResidentId,
+      baptismType,
+      baptismDate: baptismDate.trim() || undefined,
+      familyLinks,
+      manualTrainings,
+      externalFamily: externalFamily.length > 0 ? externalFamily : undefined,
+    };
+
+    const choices = getFamilyAddressChoices(
+      editingMember,
+      address,
+      familyLinks,
+      allMembers
     );
-    if (syncFamilyAddress && familyLinks.length > 0) {
-      onSyncFamilyAddress?.(
-        familyLinks.map((fl) => fl.memberId),
-        address.trim()
-      );
+    if (choices.length > 0) {
+      setAddressConfirm({ payload, choices });
+      return;
+    }
+    finishSave(payload, []);
+  };
+
+  /** 저장하고 닫기. 가족 주소는 확인 창에서 고른 사람만 함께 바꿉니다. */
+  const finishSave = (payload: MemberUpsertPayload, familyIds: string[]) => {
+    onSave(payload, editingMember?.id);
+    if (familyIds.length > 0) {
+      onSyncFamilyAddress?.(familyIds, payload.address ?? "");
     }
     onClose();
   };
@@ -1018,19 +1038,9 @@ export function MemberFormModal({
                       className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
                     />
                     {familyLinks.length > 0 && (
-                      <label className="mt-2 inline-flex items-center gap-2 text-xs font-semibold text-teal-800 bg-teal-50/70 border border-teal-200 rounded-lg px-2.5 py-1.5 cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={syncFamilyAddress}
-                          onChange={(e) =>
-                            setSyncFamilyAddress(e.target.checked)
-                          }
-                          className="rounded border-slate-300 text-teal-700 focus:ring-teal-500 w-4 h-4"
-                        />
-                        <span>
-                          연동된 가족({familyLinks.length}명)의 집주소도 함께 변경
-                        </span>
-                      </label>
+                      <p className="mt-1.5 text-xs text-slate-500">
+                        주소를 바꾸면 저장할 때 가족 주소도 함께 바꿀지 물어봅니다.
+                      </p>
                     )}
                   </div>
 
@@ -1742,6 +1752,15 @@ export function MemberFormModal({
         onDelete={(id) => {
           setExternalFamily((prev) => prev.filter((x) => x.id !== id));
           setExternalDialog(null);
+        }}
+      />
+      <FamilyAddressDialog
+        choices={addressConfirm?.choices ?? null}
+        memberName={addressConfirm?.payload.name ?? ""}
+        nextAddress={addressConfirm?.payload.address ?? ""}
+        onClose={() => setAddressConfirm(null)}
+        onConfirm={(familyIds) => {
+          if (addressConfirm) finishSave(addressConfirm.payload, familyIds);
         }}
       />
     </div>
