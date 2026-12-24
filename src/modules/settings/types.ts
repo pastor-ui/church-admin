@@ -110,6 +110,8 @@ export interface ChurchSettings {
   birthdayMessageTemplate?: string;
   sealImageDataUrl?: string;
   sealFileName?: string;
+  /** 성도가 휴대폰으로 받는 완독 인증서에도 직인을 넣을지 (기본 꺼짐, yoram_get_certificate 가 읽음) */
+  certificateSealOnPhone?: boolean;
   supportingDocuments: SupportingDocumentSlot[];
   bankAccounts: BankAccount[];
   offeringCategories: OfferingCategoryItem[];

@@ -7,6 +7,8 @@ interface PrintPortalProps {
   /** PDF로 저장할 때 기본 파일 이름 */
   title: string;
   orientation?: "portrait" | "landscape";
+  /** 종이 여백. 종이 끝까지 그림을 채울 때는 "0" */
+  margin?: string;
   onDone: () => void;
   children: React.ReactNode;
 }
@@ -20,6 +22,7 @@ interface PrintPortalProps {
 export function PrintPortal({
   title,
   orientation = "portrait",
+  margin = "10mm",
   onDone,
   children,
 }: PrintPortalProps) {
@@ -59,7 +62,7 @@ export function PrintPortal({
   if (!mounted) return null;
   return createPortal(
     <div className="print-portal">
-      <style>{`@media print { @page { size: A4 ${orientation}; margin: 10mm; } }`}</style>
+      <style>{`@media print { @page { size: A4 ${orientation}; margin: ${margin}; } }`}</style>
       {children}
     </div>,
     document.body

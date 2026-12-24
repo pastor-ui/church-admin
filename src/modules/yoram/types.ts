@@ -447,3 +447,10 @@ export interface YoramMemberSession {
   created_at: string;
   last_used_at: string;
 }
+
+/** 한 해에 구약 · 신약을 다 읽은 성도. 다 읽지 않은 쪽은 null, 읽었으면 마지막 장을 읽은 때 */
+export interface YoramBibleFinisher {
+  member_id: string;
+  ot_done_at: string | null;
+  nt_done_at: string | null;
+}

@@ -1166,6 +1166,131 @@ begin
 end;
 $$;
 
+-- 5-6b. 한 해에 구약(929장) · 신약(260장)을 다 읽은 성도와 마지막 장을 읽은 때 (다 읽지 않았으면 빈 값)
+create or replace function public._yoram_bible_finishers(p_year integer)
+returns table (
+  member_id text,
+  ot_done_at timestamptz,
+  nt_done_at timestamptz
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  with read_chapters as (
+    select
+      bp.member_id,
+      bp.checked_at,
+      case
+        when split_part(bp.chapter_key, '-', 1) = any (array[
+        'GEN', 'EXO', 'LEV', 'NUM', 'DEU', 'JOS', 'JDG', 'RUT', '1SA', '2SA', '1KI', '2KI', '1CH',
+        '2CH', 'EZR', 'NEH', 'EST', 'JOB', 'PSA', 'PRO', 'ECC', 'SNG', 'ISA', 'JER', 'LAM', 'EZK',
+        'DAN', 'HOS', 'JOL', 'AMO', 'OBA', 'JON', 'MIC', 'NAM', 'HAB', 'ZEP', 'HAG', 'ZEC', 'MAL'
+        ]) then 'OT'
+        when split_part(bp.chapter_key, '-', 1) = any (array[
+        'MAT', 'MRK', 'LUK', 'JHN', 'ACT', 'ROM', '1CO', '2CO', 'GAL', 'EPH', 'PHP', 'COL', '1TH',
+        '2TH', '1TI', '2TI', 'TIT', 'PHM', 'HEB', 'JAS', '1PE', '2PE', '1JN', '2JN', '3JN', 'JUD',
+        'REV'
+        ]) then 'NT'
+      end as testament
+    from public.yoram_bible_progress bp
+   where bp.plan_year = p_year
+  ), counted as (
+    select
+      rc.member_id,
+      count(*) filter (where rc.testament = 'OT') as ot_count,
+      count(*) filter (where rc.testament = 'NT') as nt_count,
+      max(rc.checked_at) filter (where rc.testament = 'OT') as ot_last,
+      max(rc.checked_at) filter (where rc.testament = 'NT') as nt_last
+    from read_chapters rc
+   group by rc.member_id
+  )
+  select
+    c.member_id,
+    case when c.ot_count >= 929 then c.ot_last end,
+    case when c.nt_count >= 260 then c.nt_last end
+  from counted c
+ where c.ot_count >= 929 or c.nt_count >= 260;
+$$;
+revoke execute on function public._yoram_bible_finishers(integer) from public, anon, authenticated;
+
+-- 5-6c. 완독 인증서에 적을 담임목사 이름과 직인 (유효 세션 전용)
+--   ※ 그 범위(OT 구약 · NT 신약 · ALL 전체)를 다 읽은 본인에게만 내어 줍니다.
+--   ※ 직인은 교적 앱의 요람 앱 관리에서 "휴대폰 인증서에도 직인 넣기"를 켠 교회만 내보냅니다(기본은 꺼짐).
+create or replace function public.yoram_get_certificate(
+  p_token text,
+  p_year integer,
+  p_scope text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_member_id text;
+  v_done record;
+  v_church jsonb;
+begin
+  v_member_id := public._yoram_resolve_session(p_token);
+  if v_member_id is null then
+    return jsonb_build_object('ok', false, 'message', '인증 세션이 만료되었습니다.');
+  end if;
+
+  select f.ot_done_at, f.nt_done_at into v_done
+    from public._yoram_bible_finishers(p_year) f
+   where f.member_id = v_member_id;
+
+  if not coalesce(
+    case p_scope
+      when 'OT' then v_done.ot_done_at is not null
+      when 'NT' then v_done.nt_done_at is not null
+      when 'ALL' then v_done.ot_done_at is not null and v_done.nt_done_at is not null
+    end,
+    false
+  ) then
+    return jsonb_build_object('ok', false, 'message', '읽은 기록을 아직 확인하지 못했습니다. 잠시 후 다시 눌러 주세요.');
+  end if;
+
+  select data into v_church from public.church_meta where id = 'settings';
+
+  return jsonb_build_object(
+    'ok', true,
+    'pastor_name', coalesce(v_church ->> 'representativeName', ''),
+    'pastor_title', coalesce(v_church ->> 'representativeTitle', ''),
+    'seal', case
+      when v_church -> 'certificateSealOnPhone' = 'true'::jsonb
+        then v_church ->> 'sealImageDataUrl'
+    end
+  );
+end;
+$$;
+
+-- 5-6d. 한 해에 다 읽은 성도 명단 (담임목사 전용 · 교적 앱에서 인증서를 인쇄할 때)
+create or replace function public.yoram_list_bible_finishers(p_year integer)
+returns table (
+  member_id text,
+  ot_done_at timestamptz,
+  nt_done_at timestamptz
+)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+#variable_conflict use_column
+begin
+  if not coalesce(public.app_has_role('pastor'), false) then
+    raise exception '담임목사만 완독 명단을 볼 수 있습니다.' using errcode = '42501';
+  end if;
+
+  return query select * from public._yoram_bible_finishers(p_year);
+end;
+$$;
+revoke execute on function public.yoram_list_bible_finishers(integer) from public, anon;
+grant execute on function public.yoram_list_bible_finishers(integer) to authenticated;
+
 -- 5-7. 실시간 기도요청 제출
 create or replace function public.yoram_submit_prayer(
   p_token text,
@@ -1329,7 +1454,7 @@ grant select, update, delete on public.yoram_prayer_requests to authenticated;
 revoke all on public.yoram_profile_requests from public, anon, authenticated;
 grant select, update, delete on public.yoram_profile_requests to authenticated;
 
--- 요람 보안 RPC 11종 실행 권한 (anon · authenticated 허용)
+-- 요람 보안 RPC 12종 실행 권한 (anon · authenticated 허용)
 do $$
 declare
   f text;
@@ -1344,6 +1469,7 @@ begin
     'yoram_get_lunar_birthdays(text)',
     'yoram_get_bible_progress(text, integer)',
     'yoram_toggle_bible_chapters(text, text[], boolean, integer)',
+    'yoram_get_certificate(text, integer, text)',
     'yoram_submit_prayer(text, text, text)',
     'yoram_submit_profile_request(text, text, text, text)'
   ]

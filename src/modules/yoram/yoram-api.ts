@@ -10,6 +10,7 @@ import {
   normalizeTemplateOverlay,
   parseBulletinSplitConfig,
   serializeBulletinSplitConfig,
+  type YoramBibleFinisher,
   type YoramBulletin,
   type YoramBulletinCoverSheet,
   type YoramBulletinSplitMode,
@@ -993,8 +994,8 @@ export async function reviewYoramProfileRequest(
   emitYoramDataChanged();
 }
 
-/** 인증 목록·끊기 RPC 오류를 화면에 보일 문장으로 바꿈 */
-function sessionRpcError(error: { code?: string; message: string }): Error {
+/** 담임목사 전용 RPC 오류를 화면에 보일 문장으로 바꿈 */
+function pastorRpcError(error: { code?: string; message: string }): Error {
   // PGRST202: 이 기능이 들어간 yoram_addon.sql 을 아직 실행하지 않음
   return new Error(
     error.code === "PGRST202"
@@ -1013,7 +1014,7 @@ export async function loadYoramSessions(
   if (!client) throw new Error("Supabase 연결을 찾을 수 없습니다.");
 
   const { data, error } = await client.rpc("yoram_list_sessions");
-  if (error) throw sessionRpcError(error);
+  if (error) throw pastorRpcError(error);
   return (data ?? []) as YoramMemberSession[];
 }
 
@@ -1030,7 +1031,30 @@ export async function cutYoramMemberSessions(
   const { data, error } = await client.rpc("yoram_cut_member_sessions", {
     p_member_id: memberId,
   });
-  if (error) throw sessionRpcError(error);
+  if (error) throw pastorRpcError(error);
   emitYoramDataChanged();
   return Number(data ?? 0);
+}
+
+/** 그해에 구약이나 신약을 다 읽은 성도 (담임목사 전용) */
+export async function loadBibleFinishers(
+  dataMode: DataMode,
+  year: number
+): Promise<YoramBibleFinisher[]> {
+  if (dataMode === "local") {
+    const now = new Date().toISOString();
+    return [
+      { member_id: "m-01", ot_done_at: now, nt_done_at: now },
+      { member_id: "m-02", ot_done_at: null, nt_done_at: now },
+    ];
+  }
+
+  const client = getSupabaseClient();
+  if (!client) throw new Error("Supabase 연결을 찾을 수 없습니다.");
+
+  const { data, error } = await client.rpc("yoram_list_bible_finishers", {
+    p_year: year,
+  });
+  if (error) throw pastorRpcError(error);
+  return (data ?? []) as YoramBibleFinisher[];
 }

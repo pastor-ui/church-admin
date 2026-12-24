@@ -41,6 +41,7 @@ import {
   countIncompleteYoramAuthMembers,
 } from "@/modules/yoram/components/YoramAuthCheckCard";
 import { YoramSessionsCard } from "@/modules/yoram/components/YoramSessionsCard";
+import { YoramCertificateSection } from "@/modules/yoram/components/YoramCertificateSection";
 import { YoramInstallCard } from "@/modules/setup/YoramInstallCard";
 import {
   YoramPrayerModal,
@@ -48,13 +49,19 @@ import {
   useYoramNotifications,
 } from "@/modules/yoram";
 
-type YoramSubTabKey = "basic" | "bulletin" | "media" | "authCheck";
+type YoramSubTabKey =
+  | "basic"
+  | "bulletin"
+  | "media"
+  | "authCheck"
+  | "certificate";
 
 const YORAM_SUB_TABS: { key: YoramSubTabKey; label: string }[] = [
   { key: "basic", label: "기본 · 공지 · 메뉴" },
   { key: "bulletin", label: "주보 · 바탕 합성" },
   { key: "media", label: "유튜브 · 링크 · 계좌" },
   { key: "authCheck", label: "교인 인증 점검" },
+  { key: "certificate", label: "완독 인증서" },
 ];
 
 /** 변경사항 비교용 정규화 직렬화 (updated_at 제외) */
@@ -332,7 +339,7 @@ export function YoramManagementTab() {
         </div>
       </div>
 
-      {/* 4개 서브 탭 (기존 교회 설정 목장·재정 서브 탭과 동일한 디자인) */}
+      {/* 5개 서브 탭 (기존 교회 설정 목장·재정 서브 탭과 동일한 디자인) */}
       <div
         role="tablist"
         aria-label="요람 앱 관리 세부 메뉴"
@@ -535,6 +542,11 @@ export function YoramManagementTab() {
           <YoramAuthCheckCard />
           <YoramSessionsCard />
         </div>
+      )}
+
+      {/* 서브 탭 5: 완독 인증서 */}
+      {activeSubTab === "certificate" && (
+        <YoramCertificateSection startYear={settings.bible_plan_year} />
       )}
 
       <YoramPrayerModal
