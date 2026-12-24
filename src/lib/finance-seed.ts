@@ -16,6 +16,8 @@ import {
   CONFIRMED_EXPENSE_CATEGORIES,
   CONFIRMED_OFFERING_CATEGORIES,
 } from "@/modules/settings/account-structure";
+import { addDaysISO } from "./church-week";
+import { nearestSunday, sampleSeasons, sampleShiftDays } from "./sample-calendar";
 
 /** 새로 설치한 교회의 기본 통장 — 은행·계좌번호·이월금은 빈 값으로 시작 (재정 기준 설정에서 입력) */
 export const INITIAL_BANK_ACCOUNTS: BankAccount[] = [
@@ -57,9 +59,9 @@ export const DEMO_BANK_ACCOUNTS: BankAccount[] = [
 
 
 // 기본 계정 구조(수입 20 · 지출 8관 60) — 새로 설치할 때의 기본값 (예산은 0원에서 시작)
-// 아래 예산 숫자는 로컬 체험 화면 전용 가상 예산 (재적 55명 · 주일 출석 40~48명 규모 교회 가정)
+// 아래 예산 숫자는 로컬 체험 화면 전용 가상 예산 (재적 30명 · 주일 출석 20~26명 교회 가정)
 //  - 수입 예산 합계 89,600,000원 · 지출 예산 합계 79,800,000원
-const DEMO_OFFERING_BUDGETS: Record<string, number> = {
+export const DEMO_OFFERING_BUDGETS: Record<string, number> = {
   "off-tithe": 48000000,
   "off-sunday": 18000000,
   "off-thanks": 10000000,
@@ -73,7 +75,7 @@ const DEMO_OFFERING_BUDGETS: Record<string, number> = {
   "off-interest": 200000,
 };
 
-const DEMO_EXPENSE_BUDGETS: Record<string, number> = {
+export const DEMO_EXPENSE_BUDGETS: Record<string, number> = {
   // 목회비 39,600,000
   "exp-past-01": 33600000,
   "exp-past-05": 6000000,
@@ -221,22 +223,18 @@ export const INITIAL_RECURRING_TEMPLATES: RecurringExpenseTemplate[] = [
 ];
 
 /* ------------------------------------------------------------------ */
-/* 체험용 가상 거래 — 2026-01-01 ~ 2026-12-20 (주일 51번) 1년치            */
-/*  - 고정 시드 난수라 새로고침·재설치해도 항상 같은 숫자가 나옵니다.        */
+/* 체험용 가상 거래 — 지난해 1월 1일부터 가장 최근 주일까지 (2026년이 첫 해)  */
+/*  - 고정 시드 난수라 같은 주간에는 새로고침·재설치해도 같은 숫자가 나옵니다. */
 /*  - 성도 ID(m-01 …)·외부 헌금자 ID(ext-01 …)는 체험용 가상 교적과 같습니다. */
 /* ------------------------------------------------------------------ */
 
-/**
- * 체험용 샘플 재정 자료 버전
- *  - 1: 10~12월 일부만 있던 첫 샘플 (연간 -14,827,600원으로 보이던 자료)
- *  - 2: 1월 1일 ~ 12월 20일 1년치 현실형 흑자 샘플
- * 샘플을 다시 바꿀 때는 숫자를 올리고, 지금 샘플의 지문(sampleFinanceFingerprint)을
- * LEGACY_SAMPLE_FINANCE 에 추가하면 손대지 않은 체험 장부가 새 샘플로 자동 교체됩니다.
- */
-export const SAMPLE_FINANCE_VERSION = 2;
+const SAMPLE_FIRST_YEAR = 2026;
 
-const SAMPLE_YEAR = 2026;
-const SAMPLE_LAST_SUNDAY = "2026-12-20";
+/** 자료를 만들 해 — 지난해와 올해 (지난해 귀속 기부금 영수증도 볼 수 있게) */
+function sampleYears(lastSunday: string): number[] {
+  const year = Number(lastSunday.slice(0, 4));
+  return year > SAMPLE_FIRST_YEAR ? [year - 1, year] : [SAMPLE_FIRST_YEAR];
+}
 
 /** 고정 시드 난수 (mulberry32) — 같은 시드면 항상 같은 순서의 값 */
 function createSeededRandom(seed: number): () => number {
@@ -251,23 +249,16 @@ function createSeededRandom(seed: number): () => number {
 }
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
-const isoOf = (month: number, day: number) => `${SAMPLE_YEAR}-${pad2(month)}-${pad2(day)}`;
 const monthOf = (iso: string) => Number(iso.slice(5, 7));
+const byDate = (a: { date: string; createdAt: string }, b: { date: string; createdAt: string }) =>
+  a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt);
 
-function addDays(iso: string, days: number): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d + days));
-  return dt.toISOString().slice(0, 10);
-}
+/** 거래 ID — 2026년은 `of-1220-01`, 그 뒤로는 `of-270103-01` (실제 장부의 ID와 겹치지 않는 꼴) */
+const sampleId = (prefix: "of" | "ex", date: string, seq: number) =>
+  `${prefix}-${date.startsWith(String(SAMPLE_FIRST_YEAR)) ? "" : date.slice(2, 4)}${date.slice(5, 7)}${date.slice(8, 10)}-${pad2(seq)}`;
 
-/** 2026-01-04 ~ 2026-12-20 의 모든 주일 (51번) */
-function listSampleSundays(): string[] {
-  const out: string[] = [];
-  for (let d = "2026-01-04"; d <= SAMPLE_LAST_SUNDAY; d = addDays(d, 7)) out.push(d);
-  return out;
-}
-
-const SAMPLE_SUNDAYS = listSampleSundays();
+/** 체험용 헌금 ID인지 (실제 교회 장부에 올라가지 않게 막을 때 씀) */
+export const isSampleOfferingId = (id: string) => /^of-(\d{2})?\d{4}-\d{2}$/.test(id);
 
 const MEMBER_NAMES: Record<string, string> = {
   "m-01": "김민수",
@@ -288,6 +279,15 @@ const MEMBER_NAMES: Record<string, string> = {
   "m-16": "유나영",
   "m-18": "한지훈",
   "m-19": "김서준",
+  "m-20": "강요한",
+  "m-21": "문사라",
+  "m-22": "백승호",
+  "m-23": "노은숙",
+  "m-24": "고순자",
+  "m-25": "황인철",
+  "m-26": "양지영",
+  "m-31": "권태호",
+  "m-32": "홍정애",
 };
 
 const EXTERNAL_NAMES: Record<string, string> = {
@@ -306,22 +306,28 @@ const COUPLE_BULLETIN: Record<string, string> = {
   "m-10": "윤태영·서지혜",
   "m-13": "조현우·배소연",
   "m-14": "조현우·배소연",
+  "m-20": "강요한·문사라",
+  "m-21": "강요한·문사라",
+  "m-22": "백승호·노은숙",
+  "m-23": "백승호·노은숙",
+  "m-25": "황인철·양지영",
+  "m-26": "황인철·양지영",
 };
 
-/** 헌금할 수 있는 기간 (등록 · 이명 · 장기 결석 반영) */
+/** 헌금할 수 있는 기간 (등록 · 이명 · 장기 결석 반영) — 기준 주일에 맞춘 날짜라 교적과 함께 옮겨 씀 */
 const MEMBER_ACTIVE_RANGE: Record<string, { from?: string; to?: string }> = {
-  "m-07": { to: "2026-11-22" }, // 11월 말 허리 시술 후 장기 결석
+  "m-07": { to: "2026-11-22" }, // 허리 시술 후 장기 결석
   "m-08": { from: "2026-11-22" }, // 새가족 등록
   "m-16": { from: "2026-11-29" }, // 새가족 등록
-  "m-18": { to: "2026-08-31" }, // 9월 지방 이명
+  "m-18": { to: "2026-08-31" }, // 지방 이명
   "m-19": { from: "2026-10-04", to: "2026-10-11" }, // 2주 방문 후 정착 종료
 };
 
-function isMemberActive(memberId: string, date: string): boolean {
+function isMemberActive(memberId: string, date: string, shiftDays: number): boolean {
   const r = MEMBER_ACTIVE_RANGE[memberId];
   if (!r) return true;
-  if (r.from && date < r.from) return false;
-  if (r.to && date > r.to) return false;
+  if (r.from && date < addDaysISO(r.from, shiftDays)) return false;
+  if (r.to && date > addDaysISO(r.to, shiftDays)) return false;
   return true;
 }
 
@@ -340,8 +346,12 @@ const EXPENSE_CATEGORY_BY_ID = new Map(
   INITIAL_EXPENSE_CATEGORIES.map((c) => [c.id, c])
 );
 
-function buildSampleOfferings(): OfferingRecord[] {
-  const rand = createSeededRandom(20260104);
+function buildYearOfferings(year: number, lastSunday: string): OfferingRecord[] {
+  const rand = createSeededRandom(20260104 + (year - SAMPLE_FIRST_YEAR));
+  const shiftDays = sampleShiftDays(lastSunday);
+  const isActive = (id: string, date: string) => isMemberActive(id, date, shiftDays);
+  const isFirstYear = year === SAMPLE_FIRST_YEAR;
+  const season = sampleSeasons(year);
   const pick = <T,>(list: readonly T[]): T => list[Math.floor(rand() * list.length)];
   const vary = (base: number, spread: number, unit: number) =>
     Math.round((base * (1 + (rand() * 2 - 1) * spread)) / unit) * unit;
@@ -361,7 +371,7 @@ function buildSampleOfferings(): OfferingRecord[] {
     perDay.set(date, seq);
     const minutes = 9 * 60 + 20 + seq * 3;
     const base = {
-      id: `of-${date.slice(5, 7)}${date.slice(8, 10)}-${pad2(seq)}`,
+      id: sampleId("of", date, seq),
       date,
       categoryId,
       categoryName: OFFERING_CATEGORY_NAME.get(categoryId) ?? categoryId,
@@ -400,10 +410,10 @@ function buildSampleOfferings(): OfferingRecord[] {
   const ANON: SampleDonor = { kind: "anonymous" };
   const BANK: SampleDonor = { kind: "bank" };
 
-  // 1) 송구영신예배 (2026-01-01, 12/31 밤 예배 헌금)
+  // 1) 송구영신예배 (1월 1일, 12/31 밤 예배 헌금)
   const NEW_YEAR: [string, number, SampleMethod, string?][] = [
-    ["m-05", 200000, "성전", "새해 첫 예배 감사"],
-    ["m-01", 150000, "성전"],
+    ["m-05", 150000, "성전", "새해 첫 예배 감사"],
+    ["m-01", 100000, "성전"],
     ["m-09", 100000, "계좌"],
     ["m-13", 100000, "성전"],
     ["m-03", 50000, "성전"],
@@ -411,25 +421,36 @@ function buildSampleOfferings(): OfferingRecord[] {
     ["m-04", 30000, "성전"],
     ["m-12", 30000, "성전"],
     ["m-07", 30000, "성전"],
+    ["m-20", 50000, "성전"],
+    ["m-22", 50000, "성전"],
+    ["m-25", 50000, "계좌"],
+    ["m-32", 30000, "성전"],
   ];
   for (const [id, amount, method, memo] of NEW_YEAR) {
-    add("2026-01-01", member(id), "off-newyear", amount, method, { bulletin: true, memo });
+    if (!isActive(id, `${year}-01-01`)) continue;
+    add(`${year}-01-01`, member(id), "off-newyear", amount, method, { bulletin: true, memo });
   }
-  add("2026-01-01", ANON, "off-newyear", 118000, "성전");
+  add(`${year}-01-01`, ANON, "off-newyear", 68000, "성전");
 
-  // 2) 절기 주일 (부활절 4/5 · 맥추감사 7/5 · 추수감사 11/15)
+  // 2) 절기 주일 (부활절 · 맥추감사 7월 첫 주일 · 추수감사 11월 셋째 주일)
   const SEASONAL: Record<
     string,
     { categoryId: string; gifts: [SampleDonor, number, SampleMethod, string?][]; anonymous: number }
   > = {
-    "2026-04-05": {
+    [season.easter]: {
       categoryId: "off-easter",
       gifts: [
-        [member("m-05"), 200000, "성전"],
-        [member("m-01"), 150000, "계좌"],
-        [member("m-09"), 100000, "성전"],
-        [member("m-13"), 100000, "계좌"],
-        [member("m-15"), 100000, "성전", "부활주일 세례 감사"],
+        [member("m-05"), 150000, "성전"],
+        [member("m-01"), 100000, "계좌"],
+        [member("m-20"), 100000, "성전"],
+        [member("m-22"), 100000, "성전"],
+        [member("m-09"), 70000, "성전"],
+        [member("m-13"), 50000, "계좌"],
+        [member("m-25"), 50000, "계좌"],
+        [member("m-24"), 30000, "성전"],
+        [member("m-31"), 30000, "계좌"],
+        [member("m-32"), 30000, "성전"],
+        [member("m-15"), 100000, "성전", isFirstYear ? "부활주일 세례 감사" : undefined],
         [member("m-03"), 70000, "성전"],
         [member("m-07"), 50000, "성전"],
         [member("m-11"), 50000, "계좌"],
@@ -438,12 +459,18 @@ function buildSampleOfferings(): OfferingRecord[] {
         [member("m-18"), 30000, "계좌"],
         [external("ext-01"), 100000, "계좌", "부활절 감사 후원"],
       ],
-      anonymous: 136000,
+      anonymous: 76000,
     },
-    "2026-07-05": {
+    [season.barley]: {
       categoryId: "off-barley",
       gifts: [
-        [member("m-05"), 200000, "성전"],
+        [member("m-05"), 150000, "성전"],
+        [member("m-20"), 50000, "성전"],
+        [member("m-22"), 50000, "성전"],
+        [member("m-25"), 50000, "계좌"],
+        [member("m-32"), 30000, "성전"],
+        [member("m-24"), 20000, "성전"],
+        [member("m-31"), 20000, "계좌"],
         [member("m-01"), 100000, "계좌"],
         [member("m-09"), 100000, "성전"],
         [member("m-13"), 100000, "계좌"],
@@ -455,16 +482,22 @@ function buildSampleOfferings(): OfferingRecord[] {
         [member("m-18"), 30000, "계좌"],
         [external("ext-01"), 50000, "계좌"],
       ],
-      anonymous: 192000,
+      anonymous: 102000,
     },
-    "2026-11-15": {
+    [season.harvest]: {
       categoryId: "off-harvest",
       gifts: [
-        [member("m-05"), 200000, "성전", "한 해 결실에 감사"],
-        [member("m-01"), 150000, "계좌"],
-        [member("m-13"), 150000, "계좌"],
+        [member("m-05"), 150000, "성전", "한 해 결실에 감사"],
+        [member("m-01"), 100000, "계좌"],
+        [member("m-13"), 100000, "계좌"],
+        [member("m-20"), 100000, "성전"],
+        [member("m-22"), 100000, "성전"],
+        [member("m-25"), 100000, "계좌"],
         [member("m-09"), 100000, "성전"],
-        [member("m-03"), 100000, "계좌"],
+        [member("m-03"), 70000, "계좌"],
+        [member("m-32"), 50000, "성전"],
+        [member("m-24"), 30000, "성전"],
+        [member("m-31"), 30000, "계좌"],
         [member("m-15"), 50000, "성전"],
         [member("m-07"), 50000, "성전"],
         [member("m-04"), 50000, "성전"],
@@ -472,7 +505,7 @@ function buildSampleOfferings(): OfferingRecord[] {
         [external("ext-01"), 100000, "계좌"],
         [external("ext-03"), 50000, "성전", "추수감사절 방문 감사"],
       ],
-      anonymous: 204000,
+      anonymous: 84000,
     },
   };
 
@@ -491,38 +524,46 @@ function buildSampleOfferings(): OfferingRecord[] {
     memo?: string;
   };
   const MONTHLY: MonthlyPlan[] = [
-    // 십일조 — 네 가정은 부부 공동명의
-    { donor: member("m-05"), categoryId: "off-tithe", monthly: 600000, week: 1, method: "계좌", bulletin: true },
-    { donor: member("m-01"), categoryId: "off-tithe", monthly: 520000, week: 1, method: "계좌", bulletin: true, bonus: { 2: 1.6, 9: 1.6 } },
-    { donor: member("m-13"), categoryId: "off-tithe", monthly: 470000, week: 1, method: "계좌", bulletin: true, variable: 0.12 },
-    { donor: member("m-09"), categoryId: "off-tithe", monthly: 450000, week: 2, method: "계좌", bulletin: true },
-    { donor: member("m-12"), categoryId: "off-tithe", monthly: 200000, week: 2, method: "계좌", variable: 0.15 },
-    { donor: member("m-07"), categoryId: "off-tithe", monthly: 250000, week: 2, method: "성전" },
-    { donor: member("m-03"), categoryId: "off-tithe", monthly: 400000, week: 3, method: "계좌", bonus: { 7: 1.5 } },
-    { donor: member("m-15"), categoryId: "off-tithe", monthly: 330000, week: 3, method: "계좌" },
-    { donor: member("m-11"), categoryId: "off-tithe", monthly: 200000, week: 3, method: "계좌", months: [1, 2, 3, 5, 6, 8, 9, 10, 12] },
+    // 십일조 — 일곱 가정은 부부 공동명의
+    { donor: member("m-05"), categoryId: "off-tithe", monthly: 480000, week: 1, method: "계좌", bulletin: true },
+    { donor: member("m-01"), categoryId: "off-tithe", monthly: 400000, week: 1, method: "계좌", bulletin: true, bonus: { 2: 1.6, 9: 1.6 } },
+    { donor: member("m-13"), categoryId: "off-tithe", monthly: 360000, week: 1, method: "계좌", bulletin: true, variable: 0.12 },
+    { donor: member("m-09"), categoryId: "off-tithe", monthly: 360000, week: 2, method: "계좌", bulletin: true },
+    { donor: member("m-12"), categoryId: "off-tithe", monthly: 150000, week: 2, method: "계좌", variable: 0.15 },
+    { donor: member("m-07"), categoryId: "off-tithe", monthly: 180000, week: 2, method: "성전" },
+    { donor: member("m-03"), categoryId: "off-tithe", monthly: 300000, week: 3, method: "계좌", bonus: { 7: 1.5 } },
+    { donor: member("m-15"), categoryId: "off-tithe", monthly: 250000, week: 3, method: "계좌" },
+    { donor: member("m-11"), categoryId: "off-tithe", monthly: 150000, week: 3, method: "계좌", months: [1, 2, 3, 5, 6, 8, 9, 10, 12] },
     { donor: member("m-08"), categoryId: "off-tithe", monthly: 150000, week: 3, method: "성전" },
     { donor: member("m-16"), categoryId: "off-tithe", monthly: 120000, week: 3, method: "성전" },
-    { donor: member("m-04"), categoryId: "off-tithe", monthly: 260000, week: 4, method: "번갈아" },
-    { donor: member("m-18"), categoryId: "off-tithe", monthly: 200000, week: 4, method: "계좌" },
+    { donor: member("m-04"), categoryId: "off-tithe", monthly: 200000, week: 4, method: "번갈아" },
+    { donor: member("m-18"), categoryId: "off-tithe", monthly: 150000, week: 4, method: "계좌" },
+    { donor: member("m-20"), categoryId: "off-tithe", monthly: 250000, week: 1, method: "성전", bulletin: true },
+    { donor: member("m-24"), categoryId: "off-tithe", monthly: 50000, week: 1, method: "성전" },
+    { donor: member("m-22"), categoryId: "off-tithe", monthly: 300000, week: 2, method: "계좌", bulletin: true },
+    { donor: member("m-32"), categoryId: "off-tithe", monthly: 80000, week: 2, method: "성전" },
+    { donor: member("m-25"), categoryId: "off-tithe", monthly: 260000, week: 3, method: "계좌", bulletin: true },
+    { donor: member("m-31"), categoryId: "off-tithe", monthly: 130000, week: 4, method: "계좌" },
     // 선교헌금
-    { donor: member("m-14"), categoryId: "off-mission", monthly: 100000, week: 1, method: "계좌" },
+    { donor: member("m-14"), categoryId: "off-mission", monthly: 70000, week: 1, method: "계좌" },
     { donor: member("m-10"), categoryId: "off-mission", monthly: 20000, week: 1, method: "계좌" },
     { donor: member("m-06"), categoryId: "off-mission", monthly: 50000, week: 2, method: "성전" },
     { donor: member("m-07"), categoryId: "off-mission", monthly: 30000, week: 2, method: "성전", memo: "라면사역 후원" },
     { donor: member("m-02"), categoryId: "off-mission", monthly: 50000, week: 3, method: "성전" },
+    { donor: member("m-23"), categoryId: "off-mission", monthly: 30000, week: 2, method: "성전" },
     { donor: external("ext-01"), categoryId: "off-mission", monthly: 200000, week: 3, method: "계좌", from: "2026-03-15", memo: "선교 정기 후원" },
     { donor: external("ext-02"), categoryId: "off-mission", monthly: 100000, week: 2, method: "계좌", from: "2026-09-20", memo: "지역 라면사역 후원" },
     // 건축헌금 (모든 헌금은 주통장으로 합산)
-    { donor: member("m-05"), categoryId: "off-building", monthly: 100000, week: 1, method: "계좌", bulletin: true },
-    { donor: member("m-01"), categoryId: "off-building", monthly: 50000, week: 1, method: "계좌", bulletin: true },
+    { donor: member("m-05"), categoryId: "off-building", monthly: 80000, week: 1, method: "계좌", bulletin: true },
+    { donor: member("m-01"), categoryId: "off-building", monthly: 40000, week: 1, method: "계좌", bulletin: true },
     { donor: member("m-13"), categoryId: "off-building", monthly: 40000, week: 1, method: "계좌", bulletin: true },
     { donor: member("m-09"), categoryId: "off-building", monthly: 30000, week: 2, method: "계좌", bulletin: true },
+    { donor: member("m-22"), categoryId: "off-building", monthly: 30000, week: 2, method: "계좌", bulletin: true },
     { donor: member("m-03"), categoryId: "off-building", monthly: 20000, week: 3, method: "계좌" },
   ];
 
   // 4) 감사헌금 — 매주 2~4가정 + 생일 감사 + 가끔 무명
-  const THANKS_POOL = ["m-01", "m-02", "m-03", "m-04", "m-05", "m-06", "m-07", "m-09", "m-10", "m-11", "m-12", "m-13", "m-14", "m-15", "m-18", "m-08", "m-16"];
+  const THANKS_POOL = ["m-01", "m-02", "m-03", "m-04", "m-05", "m-06", "m-07", "m-09", "m-10", "m-11", "m-12", "m-13", "m-14", "m-15", "m-18", "m-08", "m-16", "m-20", "m-21", "m-22", "m-23", "m-24", "m-25", "m-26", "m-31", "m-32"];
   const THANKS_AMOUNTS = [20000, 30000, 30000, 50000, 50000, 50000, 50000, 100000, 100000, 100000] as const;
   const THANKS_MEMOS = [
     "가정 평안 감사",
@@ -552,38 +593,46 @@ function buildSampleOfferings(): OfferingRecord[] {
     "m-11": "10-25",
     "m-09": "11-02",
     "m-04": "12-16",
+    "m-22": "01-11",
+    "m-31": "02-14",
+    "m-25": "03-27",
+    "m-20": "06-03",
+    "m-26": "07-05",
+    "m-21": "09-17",
+    "m-23": "10-02",
   };
 
   // 5) 주정헌금(주일 총액 · 성전) — 명절 · 휴가철 리듬
   const SUNDAY_FACTOR: Record<string, number> = {
-    "2026-01-04": 1.05,
-    "2026-02-15": 0.78, // 설 연휴
-    "2026-04-05": 1.15, // 부활주일
-    "2026-07-05": 1.1, // 맥추감사주일
-    "2026-07-26": 0.9,
-    "2026-08-02": 0.86,
-    "2026-08-09": 0.88,
-    "2026-08-16": 0.9,
-    "2026-09-27": 0.84, // 추석 연휴 다음 주일
-    "2026-11-15": 1.15, // 추수감사주일
-    "2026-12-20": 1.08, // 성탄 앞 주일
+    [season.firstSunday]: 1.05,
+    [nearestSunday(season.seollal)]: 0.78, // 설 연휴
+    [season.easter]: 1.15, // 부활주일
+    [season.barley]: 1.1, // 맥추감사주일
+    [nearestSunday(`${year}-07-26`)]: 0.9,
+    [nearestSunday(`${year}-08-02`)]: 0.86,
+    [nearestSunday(`${year}-08-09`)]: 0.88,
+    [nearestSunday(`${year}-08-16`)]: 0.9,
+    [nearestSunday(season.chuseok)]: 0.84, // 추석 연휴
+    [season.harvest]: 1.15, // 추수감사주일
+    [season.beforeChristmas]: 1.08, // 성탄 앞 주일
   };
 
-  for (const sunday of SAMPLE_SUNDAYS) {
+  for (const sunday of season.sundays) {
     const month = monthOf(sunday);
-    const weekOfMonth = SAMPLE_SUNDAYS.filter((d) => monthOf(d) === month).indexOf(sunday) + 1;
-    const weekStart = addDays(sunday, -6);
+    const weekOfMonth = season.sundays.filter((d) => monthOf(d) === month).indexOf(sunday) + 1;
+    const weekStart = addDaysISO(sunday, -6);
 
     // 주정헌금 총액
     add(sunday, ANON, "off-sunday", vary(336000 * (SUNDAY_FACTOR[sunday] ?? 1), 0.08, 1000), "성전");
 
     // 절기헌금
-    const season = SEASONAL[sunday];
-    if (season) {
-      for (const [donor, amount, method, memo] of season.gifts) {
-        add(sunday, donor, season.categoryId, amount, method, { bulletin: true, memo });
+    const seasonal = SEASONAL[sunday];
+    if (seasonal) {
+      for (const [donor, amount, method, memo] of seasonal.gifts) {
+        if (donor.kind === "member" && !isActive(donor.id, sunday)) continue;
+        add(sunday, donor, seasonal.categoryId, amount, method, { bulletin: true, memo });
       }
-      add(sunday, ANON, season.categoryId, season.anonymous, "성전");
+      add(sunday, ANON, seasonal.categoryId, seasonal.anonymous, "성전");
     }
 
     // 정기 헌금
@@ -591,7 +640,7 @@ function buildSampleOfferings(): OfferingRecord[] {
       if (plan.week !== weekOfMonth) continue;
       if (plan.months && !plan.months.includes(month)) continue;
       if (plan.from && sunday < plan.from) continue;
-      if (plan.donor.kind === "member" && !isMemberActive(plan.donor.id, sunday)) continue;
+      if (plan.donor.kind === "member" && !isActive(plan.donor.id, sunday)) continue;
       let amount = plan.monthly * (plan.bonus?.[month] ?? 1);
       if (plan.variable) amount = vary(amount, plan.variable, 1000);
       const method: SampleMethod =
@@ -604,8 +653,8 @@ function buildSampleOfferings(): OfferingRecord[] {
 
     // 생일 감사 (생일이 든 주간의 주일)
     for (const [id, mmdd] of Object.entries(BIRTHDAYS)) {
-      const birthday = `${SAMPLE_YEAR}-${mmdd}`;
-      if (birthday < weekStart || birthday > sunday || !isMemberActive(id, sunday)) continue;
+      const birthday = `${year}-${mmdd}`;
+      if (birthday < weekStart || birthday > sunday || !isActive(id, sunday)) continue;
       add(sunday, member(id), "off-thanks", id === "m-01" || id === "m-09" ? 100000 : 50000, rand() < 0.5 ? "계좌" : "성전", {
         memo: "생일 감사",
       });
@@ -613,7 +662,7 @@ function buildSampleOfferings(): OfferingRecord[] {
 
     // 감사헌금 2~4가정
     const count = 2 + (rand() < 0.4 ? 1 : 0) + (rand() < 0.1 ? 1 : 0);
-    const pool = THANKS_POOL.filter((id) => isMemberActive(id, sunday));
+    const pool = THANKS_POOL.filter((id) => isActive(id, sunday));
     const chosen = new Set<string>();
     while (chosen.size < count && chosen.size < pool.length) chosen.add(pick(pool));
     for (const id of chosen) {
@@ -627,25 +676,28 @@ function buildSampleOfferings(): OfferingRecord[] {
   }
 
   // 6) 개별 특별 헌금 · 헌물 · 방문자
-  add("2026-04-05", member("m-06"), "off-sacred", 0, "성전", { memo: "부활절 강단 백합 화분 (헌물 봉헌)" });
-  add("2026-06-14", member("m-12"), "off-mission", 50000, "계좌", { memo: "여름 단기선교 후원" });
-  add("2026-09-20", external("ext-02"), "off-mission", 100000, "계좌", { memo: "지역 라면사역 첫 후원" });
-  add("2026-10-04", member("m-19"), "off-thanks", 30000, "성전", { memo: "첫 방문 감사" });
-  add("2026-11-15", external("ext-01"), "off-mission", 300000, "계좌", { memo: "추수감사 선교 특별 후원", highlight: true });
-  add("2026-11-15", external("ext-03"), "off-thanks", 100000, "성전", { memo: "방문 감사" });
-  add("2026-12-13", member("m-02"), "off-sacred", 0, "성전", { memo: "강단 꽃꽂이 (헌물 봉헌)" });
+  add(season.easter, member("m-06"), "off-sacred", 0, "성전", { memo: "부활절 강단 백합 화분 (헌물 봉헌)" });
+  add(nearestSunday(`${year}-06-14`), member("m-12"), "off-mission", 50000, "계좌", { memo: "여름 단기선교 후원" });
+  if (isFirstYear) add("2026-09-20", external("ext-02"), "off-mission", 100000, "계좌", { memo: "지역 라면사역 첫 후원" });
+  const firstVisit = addDaysISO("2026-10-04", shiftDays);
+  if (firstVisit.startsWith(String(year))) add(firstVisit, member("m-19"), "off-thanks", 30000, "성전", { memo: "첫 방문 감사" });
+  add(season.harvest, external("ext-01"), "off-mission", 300000, "계좌", { memo: "추수감사 선교 특별 후원", highlight: true });
+  add(season.harvest, external("ext-03"), "off-thanks", 100000, "성전", { memo: "방문 감사" });
+  add(nearestSunday(`${year}-12-13`), member("m-02"), "off-sacred", 0, "성전", { memo: "강단 꽃꽂이 (헌물 봉헌)" });
 
   // 7) 예금 결산이자 (기타 수입 · 영수증 제외)
-  add("2026-03-20", BANK, "off-interest", 38700, "계좌", { memo: "1분기 주통장 예금 결산이자" });
-  add("2026-06-19", BANK, "off-interest", 41200, "계좌", { memo: "2분기 주통장 예금 결산이자" });
-  add("2026-09-18", BANK, "off-interest", 45900, "계좌", { memo: "3분기 주통장 예금 결산이자" });
-  add("2026-12-18", BANK, "off-interest", 47600, "계좌", { memo: "4분기 주통장 예금 결산이자" });
+  add(`${year}-03-20`, BANK, "off-interest", 38700, "계좌", { memo: "1분기 주통장 예금 결산이자" });
+  add(`${year}-06-19`, BANK, "off-interest", 41200, "계좌", { memo: "2분기 주통장 예금 결산이자" });
+  add(`${year}-09-18`, BANK, "off-interest", 45900, "계좌", { memo: "3분기 주통장 예금 결산이자" });
+  add(`${year}-12-18`, BANK, "off-interest", 47600, "계좌", { memo: "4분기 주통장 예금 결산이자" });
 
-  return list.sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
+  return list;
 }
 
-function buildSampleExpenses(): ExpenseRecord[] {
-  const rand = createSeededRandom(20261220);
+function buildYearExpenses(year: number, lastSunday: string): ExpenseRecord[] {
+  const rand = createSeededRandom(20261220 + (year - SAMPLE_FIRST_YEAR));
+  const season = sampleSeasons(year);
+  const isoOf = (month: number, day: number) => `${year}-${pad2(month)}-${pad2(day)}`;
   const vary = (base: number, spread: number, unit: number) =>
     Math.round((base * (1 + (rand() * 2 - 1) * spread)) / unit) * unit;
   const list: ExpenseRecord[] = [];
@@ -658,7 +710,7 @@ function buildSampleExpenses(): ExpenseRecord[] {
     perDay.set(date, seq);
     const minutes = 10 * 60 + seq * 7;
     list.push({
-      id: `ex-${date.slice(5, 7)}${date.slice(8, 10)}-${pad2(seq)}`,
+      id: sampleId("ex", date, seq),
       date,
       categoryId: cat.id,
       groupName: cat.groupName,
@@ -678,13 +730,11 @@ function buildSampleExpenses(): ExpenseRecord[] {
   const BULLETIN_PER_WEEK = 22000;
 
   for (let m = 1; m <= 12; m++) {
-    const sundays = SAMPLE_SUNDAYS.filter((d) => monthOf(d) === m);
+    const sundays = season.sundays.filter((d) => monthOf(d) === m);
     const heating = m <= 2 || m === 12;
-    // 목회비 (매월 25일 — 12월분은 25일 지급 예정이라 아직 없음)
-    if (m <= 11) {
-      add(isoOf(m, 25), "exp-past-01", 2800000, `${m}월 담임목사 사례비 지급`);
-      add(isoOf(m, 25), "exp-past-05", 500000, `${m}월 심방·도서·목회활동비`);
-    }
+    // 목회비 (매월 25일)
+    add(isoOf(m, 25), "exp-past-01", 2800000, `${m}월 담임목사 사례비 지급`);
+    add(isoOf(m, 25), "exp-past-05", 500000, `${m}월 심방·도서·목회활동비`);
     // 관리비
     add(isoOf(m, 5), "exp-mng-10", 1100000, `${m}월 예배당 임대료·건물 관리비`);
     add(isoOf(m, 10), "exp-mng-08", WATER_GAS[m - 1], `${m}월 수도·도시가스 요금${heating ? " (난방)" : ""}`);
@@ -694,7 +744,7 @@ function buildSampleExpenses(): ExpenseRecord[] {
       ELECTRIC[m - 1],
       `${m}월 예배당 전기요금${m === 7 || m === 8 ? " (냉방)" : heating ? " (난방)" : ""}`
     );
-    if (m <= 11) add(isoOf(m, 23), "exp-mng-09", 49500, `${m}월 인터넷·전화 요금`);
+    add(isoOf(m, 23), "exp-mng-09", 49500, `${m}월 인터넷·전화 요금`);
     // 선교구제 — 매월 정기 선교 송금 (미자립교회 10일 · 협력 선교사 15일)
     add(isoOf(m, 10), "exp-mis-03", 200000, `${m}월 미자립교회 정기 후원`);
     add(isoOf(m, 15), "exp-mis-03", 300000, `${m}월 협력 선교사 정기 후원`);
@@ -702,7 +752,7 @@ function buildSampleExpenses(): ExpenseRecord[] {
     if (m <= 11) {
       add(isoOf(m, 27), "exp-adm-07", sundays.length * BULLETIN_PER_WEEK, `${m}월 주보 인쇄 (${sundays.length}주분)`);
     } else {
-      add("2026-12-18", "exp-adm-07", 132000, "12월 주보 인쇄 (성탄·송구영신 특별호 포함)");
+      add(isoOf(12, 18), "exp-adm-07", 132000, "12월 주보 인쇄 (성탄·송구영신 특별호 포함)");
     }
     // 친교실 커피 · 다과 (둘째 주일)
     add(sundays[1], "exp-adm-02", vary(46000, 0.25, 100), "친교실 커피 원두·다과 구입");
@@ -710,236 +760,89 @@ function buildSampleExpenses(): ExpenseRecord[] {
     add(isoOf(m, 12), "exp-adm-08", vary(70000, 0.15, 100), "교회 승합차 주유 (심방·차량 운행)");
     // 주일학교 간식 (1월 · 수련회 달 8월 제외)
     if (m !== 1 && m !== 8) {
-      const day = m === 12 ? "2026-12-13" : sundays[sundays.length - 1];
+      const day = m === 12 ? nearestSunday(isoOf(12, 13)) : sundays[sundays.length - 1];
       add(day, "exp-edu-02", vary(31000, 0.2, 100), m === 12 ? "주일학교 성탄 발표회 연습 간식" : "주일학교 간식");
     }
   }
 
   // 주일 점심 식사비 (매주)
   const MEAL_SPECIAL: Record<string, [number, string]> = {
-    "2026-01-04": [98500, "신년 첫 주일 떡국 식재료"],
-    "2026-04-05": [176800, "부활주일 공동 애찬 식재료·떡"],
-    "2026-07-05": [142300, "맥추감사주일 애찬 식재료·수박"],
-    "2026-11-15": [198500, "추수감사주일 공동 애찬 및 과일·떡 준비"],
-    "2026-12-20": [86400, "주일 점심 식재료 (성탄 앞 주일)"],
+    [season.firstSunday]: [98500, "신년 첫 주일 떡국 식재료"],
+    [season.easter]: [176800, "부활주일 공동 애찬 식재료·떡"],
+    [season.barley]: [142300, "맥추감사주일 애찬 식재료·수박"],
+    [season.harvest]: [198500, "추수감사주일 공동 애찬 및 과일·떡 준비"],
+    [season.beforeChristmas]: [86400, "주일 점심 식재료 (성탄 앞 주일)"],
   };
-  for (const sunday of SAMPLE_SUNDAYS) {
+  for (const sunday of season.sundays) {
     const special = MEAL_SPECIAL[sunday];
     if (special) add(sunday, "exp-adm-01", special[0], special[1]);
     else add(sunday, "exp-adm-01", vary(58000, 0.2, 100), "주일 점심 식재료 구입");
   }
 
   // 사무비 (복사지 · 토너)
-  add("2026-02-24", "exp-adm-07", 52000, "복사지 A4 2박스");
-  add("2026-03-17", "exp-adm-07", 98000, "복사기 토너 교체");
-  add("2026-06-23", "exp-adm-07", 52000, "복사지 A4 2박스");
-  add("2026-07-14", "exp-adm-07", 98000, "복사기 토너 교체");
-  add("2026-10-20", "exp-adm-07", 52000, "복사지 A4 2박스");
-  add("2026-11-17", "exp-adm-07", 98000, "복사기 토너 교체");
+  add(isoOf(2, 24), "exp-adm-07", 52000, "복사지 A4 2박스");
+  add(isoOf(3, 17), "exp-adm-07", 98000, "복사기 토너 교체");
+  add(isoOf(6, 23), "exp-adm-07", 52000, "복사지 A4 2박스");
+  add(isoOf(7, 14), "exp-adm-07", 98000, "복사기 토너 교체");
+  add(isoOf(10, 20), "exp-adm-07", 52000, "복사지 A4 2박스");
+  add(isoOf(11, 17), "exp-adm-07", 98000, "복사기 토너 교체");
   // 업무상경비 (노회 · 차량 점검)
-  add("2026-04-14", "exp-adm-08", 58000, "봄 노회 정기회 참석 교통비");
-  add("2026-06-09", "exp-adm-08", 148000, "교회 승합차 정기점검·엔진오일 교환");
-  add("2026-10-13", "exp-adm-08", 62000, "가을 노회 정기회 참석 교통비");
+  add(isoOf(4, 14), "exp-adm-08", 58000, "봄 노회 정기회 참석 교통비");
+  add(isoOf(6, 9), "exp-adm-08", 148000, "교회 승합차 정기점검·엔진오일 교환");
+  add(isoOf(10, 13), "exp-adm-08", 62000, "가을 노회 정기회 참석 교통비");
 
-  // 관리비 — 비품 · 수리 (고액)
-  add("2026-03-24", "exp-mng-02", 164000, "본당 LED 조명 4개 교체");
-  add("2026-06-16", "exp-mng-02", 1380000, "예배당 냉난방기 점검 및 수리 (실외기 2대 냉매 충전·부품 교체)", true);
-  add("2026-11-22", "exp-mng-02", 680000, "예배당 무선 마이크 2채널 교체 (노후 장비 교체)", true);
+  // 관리비 — 비품 · 수리 (고액, 두 해가 번갈아 나옴)
+  if (year % 2 === 0) {
+    add(isoOf(3, 24), "exp-mng-02", 164000, "본당 LED 조명 4개 교체");
+    add(isoOf(6, 16), "exp-mng-02", 1380000, "예배당 냉난방기 점검 및 수리 (실외기 2대 냉매 충전·부품 교체)", true);
+    add(nearestSunday(isoOf(11, 22)), "exp-mng-02", 680000, "예배당 무선 마이크 2채널 교체 (노후 장비 교체)", true);
+  } else {
+    add(isoOf(3, 23), "exp-mng-02", 186000, "교육관 출입문 잠금장치 교체");
+    add(isoOf(5, 18), "exp-mng-02", 1240000, "예배당 옥상 방수 보수 공사", true);
+    add(isoOf(10, 19), "exp-mng-02", 790000, "본당 빔프로젝터 교체 (노후 장비 교체)", true);
+  }
 
   // 선교구제 — 라면사역 · 구제 · 애경사
-  add("2026-01-24", "exp-mis-02", 150000, "지역 독거어르신 라면·생필품 전달 (겨울)");
-  add("2026-03-28", "exp-mis-02", 140000, "지역 라면사역 라면 8박스 구입");
-  add("2026-05-30", "exp-mis-02", 130000, "지역 라면사역 라면·음료 구입");
-  add("2026-07-25", "exp-mis-02", 120000, "여름 무더위 이웃 라면·생수 나눔");
-  add("2026-09-19", "exp-mis-02", 130000, "추석 맞이 지역 라면사역 물품");
-  add("2026-11-29", "exp-mis-02", 160000, "지역 독거어르신 라면 10박스 및 생필품 전달");
-  add("2026-12-10", "exp-mis-02", 220000, "성탄 맞이 지역 이웃 라면·김장 나눔 물품 구입");
-  add("2026-02-12", "exp-mis-01", 220000, "설 명절 독거어르신 쌀·생필품 지원");
-  add("2026-09-22", "exp-mis-01", 240000, "추석 명절 이웃 생필품 나눔");
-  add("2026-12-16", "exp-mis-01", 500000, "성탄 맞이 지역 한부모 가정 긴급 생계 특별지원", true);
-  add("2026-03-09", "exp-mis-05", 100000, "교우 부친상 조화");
-  add("2026-05-16", "exp-mis-05", 100000, "교우 자녀 결혼 축의");
-  add("2026-08-21", "exp-mis-05", 100000, "협력교회 목사님 모친상 조의");
-  add("2026-10-24", "exp-mis-05", 100000, "교우 자녀 결혼 축의");
-  add("2026-11-06", "exp-mis-05", 80000, "지역 협력교회 임직식 축하 화환");
+  add(isoOf(1, 24), "exp-mis-02", 150000, "지역 독거어르신 라면·생필품 전달 (겨울)");
+  add(isoOf(3, 28), "exp-mis-02", 140000, "지역 라면사역 라면 8박스 구입");
+  add(isoOf(5, 30), "exp-mis-02", 130000, "지역 라면사역 라면·음료 구입");
+  add(isoOf(7, 25), "exp-mis-02", 120000, "여름 무더위 이웃 라면·생수 나눔");
+  add(addDaysISO(season.chuseok, -6), "exp-mis-02", 130000, "추석 맞이 지역 라면사역 물품");
+  add(isoOf(11, 29), "exp-mis-02", 160000, "지역 독거어르신 라면 10박스 및 생필품 전달");
+  add(isoOf(12, 10), "exp-mis-02", 220000, "성탄 맞이 지역 이웃 라면·김장 나눔 물품 구입");
+  add(addDaysISO(season.seollal, -5), "exp-mis-01", 220000, "설 명절 독거어르신 쌀·생필품 지원");
+  add(addDaysISO(season.chuseok, -3), "exp-mis-01", 240000, "추석 명절 이웃 생필품 나눔");
+  add(isoOf(12, 16), "exp-mis-01", 500000, "성탄 맞이 지역 한부모 가정 긴급 생계 특별지원", true);
+  add(isoOf(3, 9), "exp-mis-05", 100000, "교우 부친상 조화");
+  add(isoOf(5, 16), "exp-mis-05", 100000, "교우 자녀 결혼 축의");
+  add(isoOf(8, 21), "exp-mis-05", 100000, "협력교회 목사님 모친상 조의");
+  add(isoOf(10, 24), "exp-mis-05", 100000, "교우 자녀 결혼 축의");
+  add(isoOf(11, 6), "exp-mis-05", 80000, "지역 협력교회 임직식 축하 화환");
 
   // 교육비 — 교재 · 여름 수련회
-  add("2026-01-11", "exp-edu-07", 120000, "성경통독 30일 과정 교재 15권");
-  add("2026-03-08", "exp-edu-07", 96000, "새가족 양육 교재 (4주 과정) 10권");
-  add("2026-09-06", "exp-edu-07", 180000, "제자훈련 교재 12권");
-  add("2026-11-08", "exp-edu-07", 240000, "기독교 세계관 10주 과정 교재 20권 구입");
-  add("2026-07-24", "exp-edu-05", 880000, "여름 성경학교·수련회 숙박비 (수련원 1박 2일, 28명)", true);
-  add("2026-07-25", "exp-edu-05", 186400, "여름 수련회 식재료·간식");
-
-  return list.sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
-}
-
-export const INITIAL_OFFERINGS: OfferingRecord[] = buildSampleOfferings();
-export const INITIAL_EXPENSES: ExpenseRecord[] = buildSampleExpenses();
-
-/* ------------------------------------------------------------------ */
-/* 이전 버전 체험 샘플 → 새 샘플 자동 교체 (로컬 체험 모드 전용)           */
-/* ------------------------------------------------------------------ */
-
-function fnv1a(text: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
+  add(isoOf(1, 11), "exp-edu-07", 120000, "성경통독 30일 과정 교재 15권");
+  add(isoOf(3, 8), "exp-edu-07", 96000, "새가족 양육 교재 (4주 과정) 10권");
+  add(isoOf(9, 6), "exp-edu-07", 180000, "제자훈련 교재 12권");
+  // 세계관 과정 교재는 1강이 있던 주일에 (교적의 오후 과정 날짜와 함께 옮겨 감)
+  const lessonOne = addDaysISO("2026-11-08", sampleShiftDays(lastSunday));
+  if (lessonOne.startsWith(String(year))) {
+    add(lessonOne, "exp-edu-07", 240000, "기독교 세계관 10주 과정 교재 20권 구입");
   }
-  return h.toString(16).padStart(8, "0");
+  add(isoOf(7, 24), "exp-edu-05", 880000, "여름 성경학교·수련회 숙박비 (수련원 1박 2일, 28명)", true);
+  add(isoOf(7, 25), "exp-edu-05", 186400, "여름 수련회 식재료·간식");
+
+  return list;
 }
 
-/** 기록 목록의 지문 `건수:해시` — ID · 날짜 · 금액만 비교 (이름·메모 정리와 무관) */
-export function sampleFinanceFingerprint(
-  list: readonly { id: string; date: string; amount: number }[]
-): string {
-  const rows = list.map((r) => `${r.id}|${r.date}|${r.amount}`).sort();
-  return `${rows.length}:${fnv1a(rows.join("\n"))}`;
-}
-
-/** 이전 버전 체험 샘플의 지문과 예산 — 그대로 남아 있으면 손대지 않은 체험 장부로 판단 */
-const LEGACY_SAMPLE_FINANCE: {
-  version: number;
-  offerings: string;
-  expenses: string;
-  templates: string;
-  offeringBudgets: Record<string, number>;
-  expenseBudgets: Record<string, number>;
-  previousOfferingBudgets: Record<string, number>;
-  previousExpenseBudgets: Record<string, number>;
-}[] = [
-  {
-    version: 1,
-    offerings: "39:09b64472",
-    expenses: "34:5fe67290",
-    templates: "4:372f98e1",
-    offeringBudgets: {
-      "off-tithe": 48000000,
-      "off-sunday": 18000000,
-      "off-thanks": 10000000,
-      "off-mission": 6000000,
-      "off-building": 3000000,
-      "off-interest": 800000,
-    },
-    expenseBudgets: {
-      "exp-past-01": 33600000,
-      "exp-past-05": 6000000,
-      "exp-mng-10": 18000000,
-      "exp-mis-03": 6000000,
-      "exp-mis-02": 3000000,
-      "exp-adm-01": 7200000,
-      "exp-mng-02": 3600000,
-      "exp-edu-07": 2400000,
-    },
-    previousOfferingBudgets: {
-      "off-tithe": 45000000,
-      "off-sunday": 17000000,
-      "off-thanks": 9500000,
-      "off-mission": 5500000,
-      "off-harvest": 4800000,
-      "off-building": 3000000,
-    },
-    previousExpenseBudgets: {
-      "exp-mng-02": 3200000,
-      "exp-edu-07": 2200000,
-      "exp-mis-03": 5600000,
-      "exp-mis-02": 2800000,
-      "exp-mng-10": 17400000,
-      "exp-past-01": 32400000,
-      "exp-past-05": 6000000,
-      "exp-adm-01": 6800000,
-    },
-  },
-];
-
-const templateFingerprint = (list: readonly RecurringExpenseTemplate[]) =>
-  sampleFinanceFingerprint(
-    list.map((t) => ({ id: t.id, date: String(t.dayOfMonth), amount: t.amount }))
-  );
-
-function sameBudgetMap(a: Record<string, number> | undefined, b: Record<string, number>): boolean {
-  const entries = (m: Record<string, number> | undefined) =>
-    Object.entries(m ?? {})
-      .filter(([, v]) => v)
-      .sort(([x], [y]) => x.localeCompare(y));
-  return JSON.stringify(entries(a)) === JSON.stringify(entries(b));
-}
-
-function categoryBudgetMap(list: readonly { id: string; annualBudget?: number }[]) {
-  return Object.fromEntries(list.map((c) => [c.id, c.annualBudget ?? 0]));
-}
-
-export interface SampleFinanceState {
+/** 지난해 1월 1일부터 마지막 주일(`lastSunday`)까지의 체험용 헌금 · 지출 */
+export function buildSampleFinance(lastSunday: string): {
   offerings: OfferingRecord[];
   expenses: ExpenseRecord[];
-  recurringExpenseTemplates: RecurringExpenseTemplate[];
-  settings: ChurchSettings;
-}
-
-/**
- * 이전 버전 체험 샘플이 손대지 않은 채 남아 있으면 새 샘플로 바꾼 값을, 아니면 null 을 돌려줍니다.
- *  - 헌금·지출 기록의 ID·날짜·금액이 이전 샘플과 완전히 같을 때만 교체 (한 건이라도 추가·수정·삭제했으면 그대로 둠)
- *  - 예산 · 전년도 예산 · 고정 지출 템플릿도 이전 샘플 값 그대로일 때만 새 값으로 바꿈
- *  - 로컬 체험 모드에서만 부릅니다 (클라우드 장부에는 쓰지 않음)
- */
-export function upgradeLegacySampleFinance(state: SampleFinanceState): SampleFinanceState | null {
-  const offeringFp = sampleFinanceFingerprint(state.offerings);
-  const expenseFp = sampleFinanceFingerprint(state.expenses);
-  const legacy = LEGACY_SAMPLE_FINANCE.find(
-    (l) => l.offerings === offeringFp && l.expenses === expenseFp
-  );
-  if (!legacy) return null;
-
-  let settings = state.settings;
-  if (
-    sameBudgetMap(categoryBudgetMap(settings.offeringCategories), legacy.offeringBudgets) &&
-    sameBudgetMap(categoryBudgetMap(settings.expenseCategories), legacy.expenseBudgets)
-  ) {
-    settings = {
-      ...settings,
-      offeringCategories: settings.offeringCategories.map((c) => ({
-        ...c,
-        annualBudget: DEMO_OFFERING_BUDGETS[c.id] ?? 0,
-      })),
-      expenseCategories: settings.expenseCategories.map((c) => ({
-        ...c,
-        annualBudget: DEMO_EXPENSE_BUDGETS[c.id] ?? 0,
-      })),
-    };
-  }
-  const isLegacyPrevious = (o?: Record<string, number>, e?: Record<string, number>) =>
-    sameBudgetMap(o, legacy.previousOfferingBudgets) &&
-    sameBudgetMap(e, legacy.previousExpenseBudgets);
-  if (isLegacyPrevious(settings.previousYearOfferingBudgets, settings.previousYearExpenseBudgets)) {
-    settings = {
-      ...settings,
-      previousYearOfferingBudgets: { ...DEMO_PREVIOUS_YEAR_OFFERING_BUDGETS },
-      previousYearExpenseBudgets: { ...DEMO_PREVIOUS_YEAR_EXPENSE_BUDGETS },
-    };
-  }
-  if (settings.budgetsByYear) {
-    const next = { ...settings.budgetsByYear };
-    let changed = false;
-    for (const [year, b] of Object.entries(next)) {
-      if (!isLegacyPrevious(b.offering, b.expense)) continue;
-      next[year] = {
-        ...b,
-        offering: { ...DEMO_PREVIOUS_YEAR_OFFERING_BUDGETS },
-        expense: { ...DEMO_PREVIOUS_YEAR_EXPENSE_BUDGETS },
-      };
-      changed = true;
-    }
-    if (changed) settings = { ...settings, budgetsByYear: next };
-  }
-
+} {
+  const years = sampleYears(lastSunday);
+  const untilLast = (r: { date: string }) => r.date <= lastSunday;
   return {
-    offerings: INITIAL_OFFERINGS,
-    expenses: INITIAL_EXPENSES,
-    recurringExpenseTemplates:
-      templateFingerprint(state.recurringExpenseTemplates) === legacy.templates
-        ? INITIAL_RECURRING_TEMPLATES
-        : state.recurringExpenseTemplates,
-    settings,
+    offerings: years.flatMap((y) => buildYearOfferings(y, lastSunday)).filter(untilLast).sort(byDate),
+    expenses: years.flatMap((y) => buildYearExpenses(y, lastSunday)).filter(untilLast).sort(byDate),
   };
 }

@@ -156,13 +156,15 @@ import {
   DEMO_PREVIOUS_YEAR_OFFERING_BUDGETS,
   INITIAL_BANK_ACCOUNTS,
   INITIAL_EXPENSE_CATEGORIES,
-  INITIAL_EXPENSES,
   INITIAL_EXTERNAL_DONORS,
   INITIAL_OFFERING_CATEGORIES,
-  INITIAL_OFFERINGS,
   INITIAL_RECURRING_TEMPLATES,
-  upgradeLegacySampleFinance,
+  buildSampleFinance,
+  isSampleOfferingId,
 } from "./finance-seed";
+import { SAMPLE_MEMBER_IDS, buildSamplePeople } from "./people-seed";
+import { sampleLastSunday } from "./sample-calendar";
+import { isLegacySample, sampleMark, upgradeSampleBudgets } from "./sample-upgrade";
 import {
   ACCOUNT_STRUCTURE_VERSION,
   migrateCategoriesToConfirmedStructure,
@@ -395,944 +397,80 @@ export const INITIAL_PROGRAMS: Program[] = [
   },
 ];
 
-export const INITIAL_MEMBERS: Member[] = [
-  {
-    id: "m-01",
-    name: "김민수",
-    gender: "남",
-    role: "안수집사",
-    phone: "010-0000-1001",
-    registeredDate: "2019-03-10",
-    household: "김민수 가정",
-    cellGroupId: "cg-1",
-    ministryTeamIds: ["mt-praise", "mt-aivideo"],
-    status: "출석",
-    birthDate: "1979-05-14",
-    birthCalendar: "양력",
-    email: "minsu.kim@example.com",
-    address: "서울 ○○구 ○○동 00아파트 101동",
-    baptismType: "세례",
-    baptismDate: "2008",
-    familyLinks: [{ memberId: "m-02", relation: "배우자" }],
-    manualTrainings: [
-      { id: "tr-01", title: "제자훈련 1기 수료", year: "2024", note: "목장 리더 과정 연계" },
-    ],
-    pastoralNote:
-      "1목장 리더로 섬김. 최근 회사 부서 이동으로 야근이 잦아 체력 관리 기도 필요. 첫째(초5) 사춘기 대화 지혜를 위해 기도 중.",
-    pastoralNoteUpdatedAt: "2026-12-11",
-  },
-  {
-    id: "m-02",
-    name: "이은정",
-    gender: "여",
-    role: "권사",
-    phone: "010-0000-1002",
-    registeredDate: "2019-03-10",
-    household: "김민수 가정",
-    cellGroupId: NEWCOMER_TEAM_GROUP_ID, // 새가족 섬김이 (새가족팀 전용 목장)
-    ministryTeamIds: ["mt-kitchen"],
-    status: "출석",
-    birthDate: "1981-12-21",
-    birthCalendar: "양력",
-    email: "eunjung.lee@example.com",
-    address: "서울 ○○구 ○○동 00아파트 101동",
-    baptismType: "세례",
-    baptismDate: "2009-04-12",
-    familyLinks: [{ memberId: "m-01", relation: "배우자" }],
-    manualTrainings: [
-      { id: "tr-02", title: "새가족 섬김이 교육 수료", year: "2025" },
-    ],
-    pastoralNote:
-      "새가족팀 리더로 새가족 정착을 따뜻하게 섬기심. 친정 어머니 무릎 수술 회복을 위해 지속적인 중보기도 요청.",
-    pastoralNoteUpdatedAt: "2026-12-08",
-  },
-  {
-    id: "m-03",
-    name: "박도현",
-    gender: "남",
-    role: "서리집사",
-    phone: "010-0000-1003",
-    registeredDate: "2021-06-20",
-    household: "박도현 가정",
-    cellGroupId: "cg-1",
-    ministryTeamIds: ["mt-usher", "mt-ramen"],
-    status: "출석",
-    birthDate: "1984-08-03",
-    birthCalendar: "양력",
-    email: "dohyun.park@example.com",
-    address: "서울 ○○구 ○○동 00빌라",
-    baptismType: "세례",
-    baptismDate: "2022",
-    familyLinks: [],
-    manualTrainings: [],
-    pastoralNote:
-      "연말 프로젝트 마감으로 2주 연속 지방 출장 및 주말 근무 중. 피로가 많이 누적되어 주중 안부 전화와 격려 필요.",
-    pastoralNoteUpdatedAt: "2026-12-13",
-  },
-  {
-    id: "m-04",
-    name: "최하은",
-    gender: "여",
-    role: "청년",
-    phone: "010-0000-1004",
-    registeredDate: "2023-02-05",
-    household: "최하은(청년)",
-    cellGroupId: "cg-1",
-    ministryTeamIds: ["mt-praise", "mt-aivideo"],
-    status: "출석",
-    birthDate: "1998-12-16",
-    birthCalendar: "양력",
-    email: "haeun.choi@example.com",
-    address: "서울 ○○구 ○○동",
-    baptismType: "입교",
-    baptismDate: "2016",
-    familyLinks: [],
-    manualTrainings: [
-      { id: "tr-03", title: "청년 성경통독반 수료", year: "2025" },
-    ],
-    pastoralNote:
-      "찬양팀 건반 및 AI영상팀 자막·편집 섬김. 내년 상반기 이직 포트폴리오 준비 중 — 진로 인도하심 기도.",
-    pastoralNoteUpdatedAt: "2026-12-10",
-  },
-  {
-    id: "m-05",
-    name: "정성훈",
-    gender: "남",
-    role: "장로",
-    phone: "010-0000-2001",
-    registeredDate: "2017-01-08",
-    household: "정성훈 가정",
-    cellGroupId: "cg-2",
-    ministryTeamIds: ["mt-usher"],
-    status: "출석",
-    birthDate: "1964-04-22",
-    birthCalendar: "음력",
-    email: "sunghoon.jung@example.com",
-    address: "서울 ○○구 ○○동",
-    baptismType: "세례",
-    baptismDate: "1995",
-    familyLinks: [
-      { memberId: "m-06", relation: "배우자" },
-      { memberId: "m-17", relation: "부친" },
-    ],
-    manualTrainings: [
-      { id: "tr-04", title: "제자훈련 1기 수료", year: "2024" },
-      { id: "tr-05", title: "장로 임직 세미나", year: "2022" },
-    ],
-    pastoralNote:
-      "2목장 리더. 교회 행정과 시설 관리에 늘 든든히 협력해 주심. 곧 부친(故 정영철 장로님) 1주기 추모예배가 다가와 위로와 기도 필요.",
-    pastoralNoteUpdatedAt: "2026-12-12",
-  },
-  {
-    id: "m-06",
-    name: "한미숙",
-    gender: "여",
-    role: "권사",
-    phone: "010-0000-2002",
-    registeredDate: "2017-01-08",
-    household: "정성훈 가정",
-    cellGroupId: NEWCOMER_TEAM_GROUP_ID, // 새가족 섬김이
-    ministryTeamIds: ["mt-kitchen"],
-    status: "출석",
-    birthDate: "1966-09-08",
-    birthCalendar: "음력",
-    email: "misook.han@example.com",
-    address: "서울 ○○구 ○○동",
-    baptismType: "세례",
-    baptismDate: "1996",
-    familyLinks: [
-      { memberId: "m-05", relation: "배우자" },
-      { memberId: "m-17", relation: "기타" },
-    ],
-    manualTrainings: [
-      { id: "tr-06", title: "중보기도 학교 수료", year: "2023" },
-    ],
-    pastoralNote:
-      "새가족 섬김이 및 주일 애찬 주방 총괄 섬김. 둘째 아드님 해외 유학 생활 적응과 건강을 위해 매일 기도 중.",
-    pastoralNoteUpdatedAt: "2026-12-05",
-  },
-  {
-    id: "m-07",
-    name: "오재현",
-    gender: "남",
-    role: "성도",
-    phone: "010-0000-2003",
-    registeredDate: "2022-09-18",
-    household: "오재현 가정",
-    cellGroupId: "",
-    previousGroupId: "cg-2",
-    ministryTeamIds: ["mt-ramen"],
-    status: "장결자",
-    birthDate: "1977-03-19",
-    birthCalendar: "양력",
-    address: "서울 ○○구 ○○동",
-    baptismType: "세례",
-    baptismDate: "2023",
-    familyLinks: [],
-    manualTrainings: [],
-    pastoralNote:
-      "11월 말 허리 디스크 시술 후 자택 안정 및 통원 물리치료 중. 장시간 앉아 있기 어려워 장기 결석 중. 이번 주 가정 심방 예정.",
-    pastoralNoteUpdatedAt: "2026-12-12",
-  },
-  {
-    id: "m-08",
-    name: "강수빈",
-    gender: "여",
-    role: "새가족",
-    phone: "010-0000-2004",
-    registeredDate: "2026-11-22",
-    household: "강수빈(청년)",
-    cellGroupId: "",
-    ministryTeamIds: [],
-    status: "새가족",
-    newcomerStage: "진행중", // 누적 3주차 (11/22, 12/06, 12/13)
-    birthDate: "1996-07-12",
-    birthCalendar: "양력",
-    email: "subin.kang@example.com",
-    address: "서울 ○○구 ○○동",
-    baptismType: "유아세례",
-    baptismDate: "1997",
-    familyLinks: [],
-    manualTrainings: [],
-    pastoralNote:
-      "교회 인근으로 이사 오며 등록. 차분한 예배 분위기와 기독교 세계관 강의에 큰 은혜를 받고 있음. 현재 새가족 3주차 진행 중.",
-    pastoralNoteUpdatedAt: "2026-12-13",
-  },
-  {
-    id: "m-09",
-    name: "윤태영",
-    gender: "남",
-    role: "안수집사",
-    phone: "010-0000-3001",
-    registeredDate: "2018-05-13",
-    household: "윤태영 가정",
-    cellGroupId: "cg-3",
-    ministryTeamIds: ["mt-aivideo", "mt-usher"],
-    status: "출석",
-    birthDate: "1976-11-02",
-    birthCalendar: "양력",
-    email: "taeyoung.yoon@example.com",
-    address: "서울 ○○구 ○○동",
-    baptismType: "세례",
-    baptismDate: "2010",
-    familyLinks: [{ memberId: "m-10", relation: "배우자" }],
-    manualTrainings: [
-      { id: "tr-07", title: "제자훈련 1기 수료", year: "2024" },
-    ],
-    pastoralNote:
-      "3목장 리더, AI영상팀 음향·송출 담당. 고2 딸 진학 준비와 가정 예배 정착을 위해 함께 기도 중.",
-    pastoralNoteUpdatedAt: "2026-12-09",
-  },
-  {
-    id: "m-10",
-    name: "서지혜",
-    gender: "여",
-    role: "서리집사",
-    phone: "010-0000-3002",
-    registeredDate: "2018-05-13",
-    household: "윤태영 가정",
-    cellGroupId: "cg-3",
-    ministryTeamIds: ["mt-praise", "mt-kitchen"],
-    status: "출석",
-    birthDate: "1978-02-18",
-    birthCalendar: "양력",
-    email: "jihye.seo@example.com",
-    address: "서울 ○○구 ○○동",
-    baptismType: "세례",
-    baptismDate: "2011",
-    familyLinks: [{ memberId: "m-09", relation: "배우자" }],
-    manualTrainings: [],
-    pastoralNote:
-      "찬양팀 보컬 및 주방 섬김. 최근 직장 업무 부담이 커졌지만 목장 모임에서 큰 위로를 얻고 있음.",
-    pastoralNoteUpdatedAt: "2026-12-07",
-  },
-  {
-    id: "m-11",
-    name: "임준호",
-    gender: "남",
-    role: "성도",
-    phone: "010-0000-3003",
-    registeredDate: "2022-04-10",
-    household: "임준호 가정",
-    cellGroupId: "",
-    previousGroupId: "cg-3",
-    ministryTeamIds: ["mt-ramen"],
-    status: "장결자",
-    birthDate: "1983-10-25",
-    birthCalendar: "양력",
-    address: "서울 ○○구 ○○동",
-    baptismType: "미세례",
-    familyLinks: [],
-    manualTrainings: [],
-    pastoralNote:
-      "어린 자녀 독감 간호와 주말 교대근무가 겹쳐 결석이 길어짐. 다음 주일에는 꼭 출석하겠다고 연락 옴.",
-    pastoralNoteUpdatedAt: "2026-12-13",
-  },
-  {
-    id: "m-12",
-    name: "송예린",
-    gender: "여",
-    role: "청년",
-    phone: "010-0000-3004",
-    registeredDate: "2024-03-03",
-    household: "송예린(청년)",
-    cellGroupId: "cg-3",
-    ministryTeamIds: ["mt-praise"],
-    status: "출석",
-    birthDate: "1999-06-15",
-    birthCalendar: "양력",
-    email: "yerin.song@example.com",
-    baptismType: "세례",
-    baptismDate: "2018",
-    familyLinks: [],
-    manualTrainings: [],
-    pastoralNote:
-      "대학원 석사 논문 심사 통과 감사! 12월 말 졸업 준비 중이며 라면사역에도 관심 표현.",
-    pastoralNoteUpdatedAt: "2026-12-11",
-  },
-  {
-    id: "m-13",
-    name: "조현우",
-    gender: "남",
-    role: "서리집사",
-    phone: "010-0000-4001",
-    registeredDate: "2020-08-16",
-    household: "조현우 가정",
-    cellGroupId: "cg-4",
-    ministryTeamIds: ["mt-ramen", "mt-aivideo"],
-    status: "출석",
-    birthDate: "1980-01-29",
-    birthCalendar: "양력",
-    email: "hyunwoo.jo@example.com",
-    address: "서울 ○○구 ○○동",
-    baptismType: "세례",
-    baptismDate: "2015",
-    familyLinks: [{ memberId: "m-14", relation: "배우자" }],
-    manualTrainings: [
-      { id: "tr-08", title: "제자훈련 1기 수료", year: "2024" },
-    ],
-    pastoralNote:
-      "4목장 리더, 지역 이웃 라면사역 실무 담당. 개인 사업장 연말 매출과 직원들과의 화목을 위해 기도 요청.",
-    pastoralNoteUpdatedAt: "2026-12-12",
-  },
-  {
-    id: "m-14",
-    name: "배소연",
-    gender: "여",
-    role: "권사",
-    phone: "010-0000-4002",
-    registeredDate: "2020-08-16",
-    household: "조현우 가정",
-    cellGroupId: NEWCOMER_TEAM_GROUP_ID, // 새가족 섬김이
-    ministryTeamIds: ["mt-kitchen"],
-    status: "출석",
-    birthDate: "1982-04-07",
-    birthCalendar: "양력",
-    email: "soyeon.bae@example.com",
-    address: "서울 ○○구 ○○동",
-    baptismType: "세례",
-    baptismDate: "2015",
-    familyLinks: [{ memberId: "m-13", relation: "배우자" }],
-    manualTrainings: [],
-    pastoralNote:
-      "새가족팀 섬김이로 새가족 가정을 세심하게 돌봄. 환절기 기관지 건강 관리 필요.",
-    pastoralNoteUpdatedAt: "2026-12-06",
-  },
-  {
-    id: "m-15",
-    name: "신동민",
-    gender: "남",
-    role: "성도",
-    phone: "010-0000-4003",
-    registeredDate: "2025-02-02",
-    household: "신동민 가정",
-    cellGroupId: "cg-4",
-    ministryTeamIds: ["mt-usher"],
-    status: "출석",
-    birthDate: "1986-10-11",
-    birthCalendar: "양력",
-    baptismType: "세례",
-    baptismDate: "2026-04-05",
-    familyLinks: [],
-    manualTrainings: [],
-    pastoralNote:
-      "올봄 세례 이후 꾸준히 출석 중이었으나 최근 2주간 가족 행사 및 출장으로 결석. 성탄절에 배우자와 함께 참석할 수 있도록 기도 중.",
-    pastoralNoteUpdatedAt: "2026-12-10",
-  },
-  {
-    id: "m-16",
-    name: "유나영",
-    gender: "여",
-    role: "새가족",
-    phone: "010-0000-4004",
-    registeredDate: "2026-11-29",
-    household: "유나영 가정",
-    cellGroupId: "",
-    ministryTeamIds: [],
-    status: "새가족",
-    newcomerStage: "보류·중단", // 누적 2주차 (11/29, 12/06), 현재 보류·중단
-    birthDate: "1985-08-19",
-    birthCalendar: "양력",
-    address: "서울 ○○구 ○○동",
-    baptismType: "미세례",
-    familyLinks: [],
-    manualTrainings: [],
-    pastoralNote:
-      "2주차까지 즐겁게 참석했으나 최근 가족 일정과 자녀 건강 문제로 잠시 보류 중. 연초에 다시 연락해 재방문 안내 예정.",
-    pastoralNoteUpdatedAt: "2026-12-13",
-  },
-  {
-    id: "m-17",
-    name: "정영철",
-    gender: "남",
-    role: "장로",
-    phone: "",
-    registeredDate: "2017-01-08",
-    household: "정성훈 가정",
-    cellGroupId: "",
-    previousGroupId: "cg-2",
-    ministryTeamIds: [],
-    status: "소천",
-    deceasedDate: "2025-12-18",
-    birthDate: "1938-03-04",
-    birthCalendar: "음력",
-    baptismType: "세례",
-    baptismDate: "1972",
-    familyLinks: [
-      { memberId: "m-05", relation: "자녀" },
-      { memberId: "m-06", relation: "기타" },
-    ],
-    manualTrainings: [],
-    pastoralNote:
-      "평생 새벽기도로 교회를 섬기시던 어르신. 2025년 12월 18일 평안히 하나님의 부르심을 받으심. 매년 기일에 유가족(정성훈 장로 가정) 위로 기도.",
-    pastoralNoteUpdatedAt: "2025-12-20",
-  },
-  {
-    id: "m-18",
-    name: "한지훈",
-    gender: "남",
-    role: "청년",
-    phone: "010-0000-5001",
-    registeredDate: "2023-05-07",
-    household: "한지훈(청년)",
-    cellGroupId: "",
-    previousGroupId: "cg-1",
-    ministryTeamIds: [],
-    status: "이명/휴적",
-    birthDate: "1995-04-28",
-    birthCalendar: "양력",
-    baptismType: "세례",
-    baptismDate: "2019",
-    familyLinks: [],
-    manualTrainings: [],
-    pastoralNote:
-      "2026년 9월 대전 연구소 발령으로 지역 교회로 이명. 명절에 서울 방문 시 인사하기로 함.",
-    pastoralNoteUpdatedAt: "2026-09-20",
-  },
-  {
-    id: "m-19",
-    name: "김서준",
-    gender: "남",
-    role: "새가족",
-    phone: "010-0000-6001",
-    registeredDate: "2026-10-04",
-    household: "김서준(청년)",
-    cellGroupId: "",
-    ministryTeamIds: [],
-    status: "미정착(방문종료)",
-    birthDate: "1994-03-11",
-    birthCalendar: "양력",
-    baptismType: "미세례",
-    familyLinks: [],
-    manualTrainings: [],
-    pastoralNote:
-      "10월 초 2주 방문 후 타 지역 직장 이동으로 정착 종료. 필요 시 언제든 환영 인사 남김.",
-    pastoralNoteUpdatedAt: "2026-11-01",
-  },
-];
-
-export const INITIAL_VISITATIONS: VisitationRecord[] = [
-  {
-    id: "v-01",
-    memberId: "m-07",
-    date: "2026-12-12",
-    type: "전화",
-    memo: "허리 시술 경과 확인 및 통화 기도. 통증이 많이 줄어 이번 주 목요일 오후 가정 심방 약속.",
-    createdAt: "2026-12-12T14:20:00",
-  },
-  {
-    id: "v-02",
-    memberId: "m-07",
-    date: "2026-11-28",
-    type: "병원",
-    memo: "시술 직후 병실 심방. 회복과 평안을 위해 함께 기도하고 죽 전달.",
-    createdAt: "2026-11-28T15:30:00",
-  },
-  {
-    id: "v-03",
-    memberId: "m-03",
-    date: "2026-12-13",
-    type: "전화",
-    memo: "지방 출장 중 안부 통화. 연말 프로젝트 마무리 잘 되도록 축복 기도.",
-    createdAt: "2026-12-13T18:10:00",
-  },
-  {
-    id: "v-04",
-    memberId: "m-11",
-    date: "2026-12-11",
-    type: "전화",
-    memo: "자녀 독감 열이 내렸다고 함. 주말 교대근무 마치고 다음 주일 출석 예정.",
-    createdAt: "2026-12-11T11:00:00",
-  },
-  {
-    id: "v-05",
-    memberId: "m-08",
-    date: "2026-12-06",
-    type: "교회",
-    memo: "오후 과정 후 목양실 새가족 면담. 신앙 배경 나누고 4주 수료 후 목장 배정 안내.",
-    createdAt: "2026-12-06T16:00:00",
-  },
-  {
-    id: "v-06",
-    memberId: "m-16",
-    date: "2026-12-09",
-    type: "밖",
-    memo: "교회 인근 카페에서 새가족팀 권사님과 함께 티타임 심방. 자녀 회복 기도.",
-    createdAt: "2026-12-09T11:30:00",
-  },
-  {
-    id: "v-07",
-    memberId: "m-01",
-    date: "2026-12-04",
-    type: "가정",
-    memo: "1목장 가정 심방. 자녀 방에서 축복 기도 및 연말 목장 사역 방향 논의.",
-    createdAt: "2026-12-04T19:40:00",
-  },
-  {
-    id: "v-08",
-    memberId: "m-05",
-    date: "2026-12-10",
-    type: "교회",
-    memo: "故 정영철 장로님 1주기 추모예배 일정 상의 및 가정 위로 기도.",
-    createdAt: "2026-12-10T17:00:00",
-  },
-];
-
-// 2025년 지난 목장 편성 샘플 스냅샷 (매년 개편 이력 조회용)
-export const INITIAL_GROUP_SNAPSHOTS: CellGroupYearSnapshot[] = [
-  {
-    id: "snap-2025",
-    year: 2025,
-    savedAt: "2025-12-28",
-    groups: [
-      {
-        groupId: NEWCOMER_TEAM_GROUP_ID,
-        groupName: "새가족팀",
-        leaderName: "한미숙",
-        color: "amber",
-        isNewcomerTeam: true,
-        memberIds: ["m-06", "m-02"],
-        memberNames: ["한미숙", "이은정"],
-      },
-      {
-        groupId: "cg-1",
-        groupName: "1목장",
-        leaderName: "정성훈",
-        color: "teal",
-        memberIds: ["m-05", "m-03", "m-13"],
-        memberNames: ["정성훈", "박도현", "조현우"],
-      },
-      {
-        groupId: "cg-2",
-        groupName: "2목장",
-        leaderName: "윤태영",
-        color: "blue",
-        memberIds: ["m-09", "m-10", "m-07"],
-        memberNames: ["윤태영", "서지혜", "오재현"],
-      },
-      {
-        groupId: "cg-3",
-        groupName: "3목장",
-        leaderName: "김민수",
-        color: "indigo",
-        memberIds: ["m-01", "m-04", "m-12", "m-11"],
-        memberNames: ["김민수", "최하은", "송예린", "임준호"],
-      },
-      {
-        groupId: "cg-4",
-        groupName: "4목장",
-        leaderName: "배소연",
-        color: "emerald",
-        memberIds: ["m-14", "m-15"],
-        memberNames: ["배소연", "신동민"],
-      },
-    ],
-  },
-];
-
-// 최근 12주 주일 오전 출석 (2026-09-27 ~ 2026-12-13)
-// 강수빈(m-08): 3회 출석 (11/22, 12/06, 12/13) -> 새가족 3주차
-// 유나영(m-16): 2회 출석 (11/29, 12/06) -> 새가족 2주차 (보류·중단)
-export const INITIAL_SUNDAY_MORNING: SundayMorningAttendance[] = [
-  {
-    date: "2026-09-27",
-    memberIds: ["m-01", "m-02", "m-03", "m-04", "m-05", "m-06", "m-07", "m-09", "m-10", "m-12", "m-13", "m-14"],
-  },
-  {
-    date: "2026-10-04",
-    memberIds: ["m-01", "m-02", "m-03", "m-04", "m-05", "m-06", "m-07", "m-09", "m-10", "m-11", "m-13", "m-14", "m-15"],
-  },
-  {
-    date: "2026-10-11",
-    memberIds: ["m-01", "m-02", "m-04", "m-05", "m-06", "m-09", "m-10", "m-11", "m-12", "m-13", "m-14"],
-  },
-  {
-    date: "2026-10-18",
-    memberIds: ["m-01", "m-02", "m-03", "m-04", "m-05", "m-06", "m-07", "m-09", "m-10", "m-11", "m-12", "m-13", "m-14", "m-15"],
-  },
-  {
-    date: "2026-10-25",
-    memberIds: ["m-01", "m-02", "m-03", "m-05", "m-06", "m-07", "m-09", "m-10", "m-12", "m-13", "m-14", "m-15"],
-  },
-  {
-    date: "2026-11-01",
-    memberIds: ["m-01", "m-02", "m-03", "m-04", "m-05", "m-06", "m-07", "m-09", "m-10", "m-11", "m-13", "m-14", "m-15"],
-  },
-  {
-    date: "2026-11-08",
-    memberIds: ["m-01", "m-02", "m-03", "m-04", "m-05", "m-06", "m-07", "m-09", "m-10", "m-11", "m-12", "m-13", "m-14", "m-15"],
-  },
-  {
-    date: "2026-11-15",
-    memberIds: ["m-01", "m-02", "m-03", "m-04", "m-05", "m-06", "m-07", "m-09", "m-10", "m-11", "m-13", "m-14", "m-15"],
-  },
-  {
-    date: "2026-11-22",
-    memberIds: [
-      "m-01",
-      "m-02",
-      "m-03",
-      "m-04",
-      "m-05",
-      "m-06",
-      "m-08",
-      "m-09",
-      "m-10",
-      "m-11",
-      "m-12",
-      "m-13",
-      "m-14",
-      "m-15",
-    ],
-  },
-  {
-    date: "2026-11-29",
-    memberIds: [
-      "m-01",
-      "m-02",
-      "m-03",
-      "m-04",
-      "m-05",
-      "m-06",
-      "m-09",
-      "m-10",
-      "m-11",
-      "m-12",
-      "m-13",
-      "m-14",
-      "m-15",
-      "m-16",
-    ],
-  },
-  {
-    date: "2026-12-06",
-    memberIds: [
-      "m-01",
-      "m-02",
-      "m-04",
-      "m-05",
-      "m-06",
-      "m-08",
-      "m-09",
-      "m-10",
-      "m-13",
-      "m-14",
-      "m-16",
-    ],
-  },
-  {
-    date: "2026-12-13",
-    memberIds: [
-      "m-01",
-      "m-02",
-      "m-04",
-      "m-05",
-      "m-06",
-      "m-08",
-      "m-09",
-      "m-10",
-      "m-12",
-      "m-13",
-      "m-14",
-    ],
-  },
-];
-
-export const INITIAL_AFTERNOON_SESSIONS: AfternoonAttendanceSession[] = [
-  {
-    id: "af-general-2026-09-27",
-    date: "2026-09-27",
-    type: "general",
-    title: "일반 오후예배",
-    memberIds: ["m-01", "m-02", "m-04", "m-05", "m-06", "m-09", "m-10", "m-13", "m-14"],
-  },
-  {
-    id: "af-general-2026-10-04",
-    date: "2026-10-04",
-    type: "general",
-    title: "일반 오후예배",
-    memberIds: ["m-01", "m-02", "m-03", "m-04", "m-05", "m-06", "m-09", "m-10", "m-13", "m-14"],
-  },
-  {
-    id: "af-general-2026-10-11",
-    date: "2026-10-11",
-    type: "general",
-    title: "일반 오후예배",
-    memberIds: ["m-01", "m-02", "m-05", "m-06", "m-09", "m-10", "m-12", "m-13", "m-14"],
-  },
-  {
-    id: "af-general-2026-10-18",
-    date: "2026-10-18",
-    type: "general",
-    title: "일반 오후예배",
-    memberIds: ["m-01", "m-02", "m-03", "m-04", "m-05", "m-06", "m-09", "m-10", "m-12", "m-13", "m-14"],
-  },
-  {
-    id: "af-general-2026-10-25",
-    date: "2026-10-25",
-    type: "general",
-    title: "추수감사 찬양예배",
-    memberIds: ["m-01", "m-02", "m-05", "m-06", "m-09", "m-10", "m-12", "m-13", "m-14", "m-15"],
-  },
-  {
-    id: "af-general-2026-11-01",
-    date: "2026-11-01",
-    type: "general",
-    title: "일반 오후예배",
-    memberIds: [
-      "m-01",
-      "m-02",
-      "m-04",
-      "m-05",
-      "m-06",
-      "m-09",
-      "m-10",
-      "m-13",
-      "m-14",
-      "m-15",
-    ],
-  },
-  {
-    id: "af-wv-1",
-    date: "2026-11-08",
-    type: "program",
-    programId: "prog-worldview",
-    lessonNumber: 1,
-    memberIds: [
-      "m-01",
-      "m-02",
-      "m-03",
-      "m-04",
-      "m-05",
-      "m-06",
-      "m-08",
-      "m-09",
-      "m-10",
-      "m-12",
-      "m-13",
-      "m-14",
-    ],
-  },
-  {
-    id: "af-wv-2",
-    date: "2026-11-15",
-    type: "program",
-    programId: "prog-worldview",
-    lessonNumber: 2,
-    memberIds: [
-      "m-01",
-      "m-02",
-      "m-03",
-      "m-04",
-      "m-05",
-      "m-06",
-      "m-08",
-      "m-09",
-      "m-10",
-      "m-11",
-      "m-13",
-      "m-14",
-      "m-15",
-    ],
-  },
-  {
-    id: "af-wv-3",
-    date: "2026-11-22",
-    type: "program",
-    programId: "prog-worldview",
-    lessonNumber: 3,
-    memberIds: [
-      "m-01",
-      "m-02",
-      "m-04",
-      "m-05",
-      "m-06",
-      "m-08",
-      "m-09",
-      "m-10",
-      "m-12",
-      "m-13",
-      "m-14",
-      "m-15",
-    ],
-  },
-  {
-    id: "af-wv-4",
-    date: "2026-11-29",
-    type: "program",
-    programId: "prog-worldview",
-    lessonNumber: 4,
-    memberIds: [
-      "m-01",
-      "m-02",
-      "m-03",
-      "m-04",
-      "m-05",
-      "m-06",
-      "m-09",
-      "m-10",
-      "m-12",
-      "m-13",
-      "m-14",
-      "m-16",
-    ],
-  },
-  {
-    id: "af-wv-5",
-    date: "2026-12-06",
-    type: "program",
-    programId: "prog-worldview",
-    lessonNumber: 5,
-    memberIds: [
-      "m-01",
-      "m-02",
-      "m-04",
-      "m-05",
-      "m-06",
-      "m-08",
-      "m-09",
-      "m-10",
-      "m-13",
-      "m-14",
-      "m-16",
-    ],
-  },
-  {
-    id: "af-wv-6",
-    date: "2026-12-13",
-    type: "program",
-    programId: "prog-worldview",
-    lessonNumber: 6,
-    memberIds: [
-      "m-01",
-      "m-02",
-      "m-04",
-      "m-05",
-      "m-06",
-      "m-08",
-      "m-09",
-      "m-10",
-      "m-12",
-      "m-13",
-      "m-14",
-    ],
-  },
-];
-
-function seedMemberGroupHistory(
-  members: Member[],
-  snapshots: CellGroupYearSnapshot[]
-): Member[] {
-  return members.map((member) => {
-    const history: MemberGroupHistoryEntry[] = [];
-    for (const snap of snapshots) {
-      const matched = snap.groups.find((g) => g.memberIds.includes(member.id));
-      if (matched) {
-        history.push({
-          year: snap.year,
-          groupName: matched.groupName,
-          leaderName: matched.leaderName,
-          color: matched.color,
-        });
-      }
-    }
-    return {
-      ...member,
-      groupHistory: history.sort((a, b) => b.year - a.year),
-    };
-  });
-}
-
-export function createInitialData(): ChurchStoreData {
+/** 비어 있는 장부 (클라우드 모드에서 불러오기 전 · 저장본에 빠진 항목) */
+function createEmptyData(): ChurchStoreData {
   return {
     schemaVersion: CURRENT_SCHEMA_VERSION,
-    cellGroups: INITIAL_CELL_GROUPS,
-    groupSnapshots: INITIAL_GROUP_SNAPSHOTS,
-    ministryTeams: INITIAL_MINISTRY_TEAMS,
-    members: seedMemberGroupHistory(INITIAL_MEMBERS, INITIAL_GROUP_SNAPSHOTS),
-    visitations: INITIAL_VISITATIONS,
-    programs: INITIAL_PROGRAMS,
-    sundayMorningAttendance: INITIAL_SUNDAY_MORNING,
-    afternoonSessions: INITIAL_AFTERNOON_SESSIONS,
+    cellGroups: [],
+    groupSnapshots: [],
+    ministryTeams: [],
+    members: [],
+    visitations: [],
+    programs: [],
+    sundayMorningAttendance: [],
+    afternoonSessions: [],
     attendanceVisitors: [],
-    externalDonors: INITIAL_EXTERNAL_DONORS,
-    offerings: INITIAL_OFFERINGS,
+    externalDonors: [],
+    offerings: [],
     deletedOfferings: [],
-    expenses: INITIAL_EXPENSES,
+    expenses: [],
     deletedExpenses: [],
-    recurringExpenseTemplates: INITIAL_RECURRING_TEMPLATES,
+    recurringExpenseTemplates: [],
     receiptIssuances: [],
     verifiedOfferingDates: {},
     leaderReports: [],
     attendanceLocks: [],
     financeMonthLocks: [],
+    settings: INITIAL_SETTINGS,
+  };
+}
+
+/** 로컬 체험 모드의 가상 교인 · 출석 · 재정 (가장 최근 주일까지) */
+export function createInitialData(lastSunday: string = sampleLastSunday()): ChurchStoreData {
+  return {
+    ...createEmptyData(),
+    ...buildSamplePeople(lastSunday),
+    ...buildSampleFinance(lastSunday),
+    cellGroups: INITIAL_CELL_GROUPS,
+    ministryTeams: INITIAL_MINISTRY_TEAMS,
+    programs: INITIAL_PROGRAMS,
+    externalDonors: INITIAL_EXTERNAL_DONORS,
+    recurringExpenseTemplates: INITIAL_RECURRING_TEMPLATES,
     settings: DEMO_SETTINGS,
   };
 }
 
 /**
- * 로컬 체험 모드 전용: 이 브라우저에 이전 버전 체험 샘플(재정)이 손대지 않은 채 남아 있으면 새 샘플로 교체
- *  - 헌금·지출 기록이 이전 샘플과 한 건도 다르지 않고, 휴지통·월별 잠금이 비어 있을 때만 바꿈
- *  - 클라우드 모드에서는 아무것도 하지 않음 (운영 장부 보호)
+ * 아직 불러오기 전이거나 저장본에 빠진 항목을 채우는 값
+ *  - 로컬 체험 모드: 가상 교인·출석·재정 샘플
+ *  - 클라우드 모드: 빈 목록 (체험용 가상 자료가 실제 교회 자료에 섞이지 않게 함)
+ */
+export function createFallbackData(mode: DataMode = DATA_MODE): ChurchStoreData {
+  return mode === "local" ? createInitialData() : createEmptyData();
+}
+
+/** 이 브라우저에 넣어 둔 체험 샘플의 지문 (다음에 열 때 손댔는지 확인) */
+const SAMPLE_MARK_KEY = "church-admin-sample-mark";
+
+/** 오늘 날짜에 맞춘 체험 샘플을 만들고 지문을 저장 (로컬 체험 모드 전용) */
+function loadFreshSample(): ChurchStoreData {
+  const fresh = normalizeStoreData(createInitialData());
+  safeSetLocalItem(SAMPLE_MARK_KEY, sampleMark(fresh));
+  return fresh;
+}
+
+/**
+ * 로컬 체험 모드 전용: 저장된 자료 읽기
+ *  - 체험 샘플을 한 건도 고치지 않았으면 오늘 날짜에 맞춘 새 샘플로 바꾸고, 교회 설정(이름 등)은 그대로 둠
  *  - 직접 고친 체험 자료는 그대로 두며, 새 샘플은 교회 설정 > 백업 · 자료의 초기화로 받을 수 있음
  */
-function upgradeLegacyLocalSample(data: ChurchStoreData): ChurchStoreData {
-  if (DATA_MODE !== "local") return data;
-  if (
-    data.deletedOfferings.length > 0 ||
-    data.deletedExpenses.length > 0 ||
-    data.financeMonthLocks.length > 0
-  ) {
-    return data;
-  }
-  const upgraded = upgradeLegacySampleFinance({
-    offerings: data.offerings,
-    expenses: data.expenses,
-    recurringExpenseTemplates: data.recurringExpenseTemplates,
-    settings: data.settings,
-  });
-  if (!upgraded) return data;
-  return normalizeStoreData({ ...data, ...upgraded });
+function loadLocalData(saved: string | null): ChurchStoreData {
+  if (!saved) return loadFreshSample();
+  const raw = JSON.parse(saved) as ChurchStoreData;
+  const mark = window.localStorage.getItem(SAMPLE_MARK_KEY);
+  const data = normalizeStoreData(raw);
+  if (!(mark ? sampleMark(raw) === mark : isLegacySample(data))) return data;
+  return { ...loadFreshSample(), settings: upgradeSampleBudgets(data.settings, DEMO_SETTINGS) };
 }
 
 function migrateStatus(rawStatus: string | undefined): MemberStatus {
@@ -1408,7 +546,7 @@ function renameLegacySundayOffering(name: string, keep = false): string {
 }
 
 export function normalizeStoreData(raw: unknown): ChurchStoreData {
-  const fallback = createInitialData();
+  const fallback = createFallbackData();
   if (!raw || typeof raw !== "object") return fallback;
 
   const obj = raw as Record<string, unknown>;
@@ -2622,12 +1760,11 @@ export function readLocalStoreSnapshot(): ChurchStoreData | null {
  *  - 실데이터 ID(다른 프로그램에서 옮긴 자료 등)는 샘플 ID(m-01, ext-01, 시드 헌금 ID)와 겹치지 않음
  */
 export function snapshotContainsSampleData(data: ChurchStoreData): boolean {
-  const memberIds = new Set(INITIAL_MEMBERS.map((m) => m.id));
-  const offeringIds = new Set(INITIAL_OFFERINGS.map((o) => o.id));
+  const memberIds = new Set(SAMPLE_MEMBER_IDS);
   const donorIds = new Set(INITIAL_EXTERNAL_DONORS.map((d) => d.id));
   return (
     data.members.some((m) => memberIds.has(m.id)) ||
-    data.offerings.some((o) => offeringIds.has(o.id)) ||
+    data.offerings.some((o) => isSampleOfferingId(o.id)) ||
     data.externalDonors.some((d) => donorIds.has(d.id))
   );
 }
@@ -3253,7 +2390,7 @@ export function ChurchStoreProvider({
   children: React.ReactNode;
 }) {
   const auth = useAuth();
-  const [data, setDataRaw] = useState<ChurchStoreData>(createInitialData);
+  const [data, setDataRaw] = useState<ChurchStoreData>(() => createFallbackData());
   const [isLocalHydrated, setIsLocalHydrated] = useState(false);
   const [autoBackups, setAutoBackups] = useState<AutoBackupEntry[]>([]);
 
@@ -3411,15 +2548,10 @@ export function ChurchStoreProvider({
   useEffect(() => {
     if (!isLocalMode) return; // 클라우드 모드: 로컬 데이터는 건드리지 않고 보존(마이그레이션용)
     try {
-      const savedV3 = window.localStorage.getItem(STORAGE_KEY);
-      if (savedV3) {
-        setDataRaw(upgradeLegacyLocalSample(normalizeStoreData(JSON.parse(savedV3))));
-      } else {
-        setDataRaw(createInitialData());
-      }
+      setDataRaw(loadLocalData(window.localStorage.getItem(STORAGE_KEY)));
       setAutoBackups(loadAutoBackups());
     } catch {
-      setDataRaw(createInitialData());
+      setDataRaw(loadFreshSample());
     } finally {
       setIsLocalHydrated(true);
     }
@@ -6784,7 +5916,7 @@ export function ChurchStoreProvider({
   const resetSampleData = useCallback(() => {
     // 클라우드 모드에서는 샘플 초기화가 실제 운영 데이터 삭제로 이어질 수 있어 차단
     if (!isLocalMode || !isAdminRef.current) return;
-    const fresh = createInitialData();
+    const fresh = loadFreshSample();
     setData(fresh);
     safeSetLocalItem(STORAGE_KEY, JSON.stringify(fresh));
   }, [isLocalMode, setData]);

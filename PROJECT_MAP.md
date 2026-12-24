@@ -66,7 +66,10 @@ church-admin/
 | `src/lib/supabase/use-cloud-sync.ts` | 변경분 저장 · 실시간 수신 · 저장 실패 시 임시 보관 |
 | `src/lib/supabase/restore-merge.ts` | 백업 복원 전 서버 자료와 비교 · 병합 |
 | `src/lib/mock-store.ts` | 앱 전체 상태와 기능. `INITIAL_SETTINGS`(설치 기본값), `DEMO_SETTINGS`(체험용) |
-| `src/lib/finance-seed.ts` | 기본 통장·계정과 체험용 가상 재정 자료(2026-01-01 ~ 12-20 1년치, 고정 시드 생성 · 예산), 예전 체험 샘플 자동 교체(`SAMPLE_FINANCE_VERSION` · `upgradeLegacySampleFinance`, 호출은 `mock-store.ts`의 `upgradeLegacyLocalSample`) |
+| `src/lib/people-seed.ts` | 체험용 가상 교적 (재적 30명 · 보관함 3명 · 출석 13주 · 심방 · 목장 리더 보고). `buildSamplePeople`은 로컬 체험 모드에만 쓰임 |
+| `src/lib/finance-seed.ts` | 기본 통장·계정과 체험용 가상 재정 자료(`buildSampleFinance`, 지난해 1월 1일 ~ 최근 주일, 고정 시드 생성 · 예산) |
+| `src/lib/sample-calendar.ts` | 체험용 샘플의 마지막 주일과 그해 절기 · 명절 날짜 |
+| `src/lib/sample-upgrade.ts` | 저장된 체험 샘플을 손대지 않았는지 지문으로 확인 (`sampleMark` · `isLegacySample` · `upgradeSampleBudgets`, 호출은 `mock-store.ts`의 `loadLocalData`) |
 | `src/lib/church-name.ts` | 프로그램 이름(`PROGRAM_NAME`) · 로그인 전 교회 이름 · 브라우저 탭 제목(교회 이름이 없으면 `반석위 (BanseokWi) · 교회 교적·재정 관리`) |
 | `src/components/ChurchLogo.tsx` | 기본 로고 「모퉁잇돌」 (`public/icon.svg` · PNG 아이콘과 같은 도형) |
 | `src/components/AppShell.tsx` | PC 사이드바 · 모바일 메뉴 · 화면 틀 |
