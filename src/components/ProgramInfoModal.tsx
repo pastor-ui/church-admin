@@ -7,6 +7,9 @@ import { APP_VERSION, fetchLatestVersion, isNewerVersion } from "@/lib/latest-ve
 
 const MAKER = "돈암우리교회 남태웅 목사";
 const MAKER_EMAIL = "pastor@donamwoori.org";
+/** 사용법 안내서를 읽고 답하는 공개 AI 노트북 (링크가 있으면 누구나) */
+const AI_HELP_URL =
+  "https://notebook.google.com/notebook/bc374636-fe57-48f4-a939-a85e385c93db/preview";
 const SOURCE_URL = "https://github.com/pastor-ui/church-admin";
 const UPDATE_GUIDE_URL = `${SOURCE_URL}#새-기능-업데이트-받기`;
 
@@ -175,7 +178,22 @@ export function ProgramInfoModal({ onClose }: { onClose: () => void }) {
                   <Mail className="w-3.5 h-3.5 self-center" />
                   문의
                 </dt>
-                <dd className="min-w-0">
+                <dd className="min-w-0 space-y-1.5">
+                  <div>
+                    <a
+                      href={AI_HELP_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={linkClass}
+                    >
+                      AI에게 먼저 물어보기
+                    </a>
+                    <p className="text-xs leading-relaxed text-slate-500 break-keep">
+                      사용법을 바로 알려 줍니다.
+                      <br />
+                      성도 이름, 연락처, 금액, 비밀번호는 적지 마세요.
+                    </p>
+                  </div>
                   <a href={`mailto:${MAKER_EMAIL}`} className={linkClass}>
                     {MAKER_EMAIL}
                   </a>
