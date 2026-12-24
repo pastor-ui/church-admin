@@ -52,6 +52,8 @@ const EMPTY_DRAFT: Draft = { offering: {}, expense: {} };
 /**
  * 재정 · 예산 설정 > 연간 예산 편성
  *  - 평소에는 숫자만 보이는 읽기 전용, [예산 수정하기]를 눌러야 입력칸이 열림
+ *  - 수정 모드에서는 [예산 수정하기]가 있던 바로 그 자리에 같은 크기의 [취소 (원래대로)]가 옴
+ *    (그 자리에 [YYYY년 예산 복사]가 밀려오면 취소하려다 잘못 누르게 됨)
  *  - 수정 중인 금액은 이 화면의 임시 상태(draft)로만 두고, [변경사항 저장]에서 한 번에 저장·이력 기록
  */
 export function BudgetPlanPanel({ onNotice }: { onNotice: (msg: string) => void }) {
@@ -242,6 +244,8 @@ export function BudgetPlanPanel({ onNotice }: { onNotice: (msg: string) => void 
   const tableProps = { editing, changedIds, baseOf, valueOf, isShown, setAmount, revertOne };
   const btn =
     "inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors disabled:opacity-45 disabled:pointer-events-none";
+  /** [예산 수정하기]와 [취소 (원래대로)]의 폭을 같게 해 옆 버튼이 움직이지 않게 함 */
+  const editSlot = "w-34 justify-center";
 
   return (
     <section className="bg-white rounded-2xl border border-slate-300 shadow-sm p-4 sm:p-5 space-y-4">
@@ -316,13 +320,22 @@ export function BudgetPlanPanel({ onNotice }: { onNotice: (msg: string) => void 
                   {year - 1}년 예산 복사
                 </button>
               </span>
-              {!editing && (
+              {editing ? (
+                <button
+                  type="button"
+                  onClick={handleCancel}
+                  className={`${btn} ${editSlot} border border-amber-300 bg-white text-slate-700 hover:bg-amber-100`}
+                >
+                  <X className="w-3.5 h-3.5" />
+                  취소 (원래대로)
+                </button>
+              ) : (
                 <span title={locked ? LOCKED_HINT : undefined} className="inline-flex">
                   <button
                     type="button"
                     onClick={() => setDraft(EMPTY_DRAFT)}
                     disabled={locked}
-                    className={`${btn} bg-teal-700 text-white hover:bg-teal-800`}
+                    className={`${btn} ${editSlot} bg-teal-700 text-white hover:bg-teal-800`}
                   >
                     <Pencil className="w-3.5 h-3.5" />
                     예산 수정하기
@@ -342,25 +355,15 @@ export function BudgetPlanPanel({ onNotice }: { onNotice: (msg: string) => void 
               수입 {formatKRW(totalOffering)} · 지출 {formatKRW(totalExpense)}
             </span>
           </p>
-          <div className="flex items-center gap-2 ml-auto">
-            <button
-              type="button"
-              onClick={handleCancel}
-              className={`${btn} border border-amber-300 bg-white text-slate-700 hover:bg-amber-100`}
-            >
-              <X className="w-3.5 h-3.5" />
-              취소 (원래대로)
-            </button>
-            <button
-              type="button"
-              onClick={() => setDialog({ type: "save" })}
-              disabled={!canSave}
-              className={`${btn} bg-teal-700 text-white hover:bg-teal-800`}
-            >
-              <Save className="w-3.5 h-3.5" />
-              변경사항 저장
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setDialog({ type: "save" })}
+            disabled={!canSave}
+            className={`${btn} ml-auto bg-teal-700 text-white hover:bg-teal-800`}
+          >
+            <Save className="w-3.5 h-3.5" />
+            변경사항 저장
+          </button>
         </div>
       )}
 
