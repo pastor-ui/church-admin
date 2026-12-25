@@ -21,6 +21,7 @@ import {
   ArrowLeftRight,
 } from "lucide-react";
 import {
+  formatDateWithWeekday,
   formatDotDate,
   formatKRW,
   formatShortDate,
@@ -65,6 +66,11 @@ import {
   resolveJointMembers,
 } from "../joint-donor";
 import { getOfferingDonorLabel } from "../donor-label";
+import {
+  buildBulletinList,
+  getBulletinPeriod,
+  type BulletinList,
+} from "../bulletin-list";
 import { formatMemberRole } from "@/modules/members/roles";
 
 interface UnifiedDonorCandidate {
@@ -375,7 +381,7 @@ export function OfferingInputTab({
   const [isCsvOpen, setIsCsvOpen] = useState(false);
   const [isExternalModalOpen, setIsExternalModalOpen] = useState(false);
   const [copiedBulletin, setCopiedBulletin] = useState(false);
-  const [bulletinPreview, setBulletinPreview] = useState<string | null>(null);
+  const [bulletinPreview, setBulletinPreview] = useState<BulletinList | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   // Refs for rapid keyboard Enter flow
@@ -1320,72 +1326,19 @@ export function OfferingInputTab({
     showToast("비고가 즉시 저장되었습니다.");
   };
 
-  // 주보용 헌금자 명단 복사 (기타 수입 100% 제외 · 삭제된 구 헌금 항목 & 성물 품목 포함)
+  // 주보용 헌금자 명단 복사 — 고른 날짜의 지난 주일~토요일 헌금을 한 번에 (기간·표기 규칙은 bulletin-list.ts)
   const handleCopyBulletinList = async () => {
-    if (dateOfferings.length === 0) {
-      showToast(`${formatDotDate(date)}에 입력된 내역이 없습니다.`);
+    const list = buildBulletinList(offerings, settings.offeringCategories, date);
+    if (!list) {
+      const { startISO, endISO } = getBulletinPeriod(date);
+      showToast(
+        `${formatShortDate(startISO)}~${formatShortDate(endISO)}에 입력된 헌금이 없습니다.`
+      );
       return;
     }
-    const lines: string[] = [`[${formatDotDate(date)} 주일 헌금하신 분들]`];
-    const allOfferingCats = [
-      ...settings.offeringCategories.map((c) => ({
-        id: c.id,
-        name: c.name,
-        kind: getOfferingCategoryKind(c),
-      })),
-      ...legacyCategoriesForDate,
-    ];
-    for (const cat of allOfferingCats) {
-      if (cat.kind === "non_donation") continue;
-
-      const catRecs = dateOfferings.filter((r) => r.categoryId === cat.id);
-      if (catRecs.length === 0) continue;
-
-      if (cat.kind === "sacred_item") {
-        const sacredEntries = catRecs.map((r) => {
-          const baseName =
-            r.donorType === "anonymous"
-              ? "무명"
-              : (r.bulletinName?.trim() || r.donorName).trim();
-          const itemNote = r.memo?.trim();
-          return itemNote ? `${baseName} (${itemNote})` : baseName;
-        });
-        lines.push(`• ${cat.name}: ${sacredEntries.join(", ")}`);
-        continue;
-      }
-
-      const rawNames = catRecs
-        .filter((r) => r.donorType !== "anonymous")
-        .map((r) => (r.bulletinName?.trim() || r.donorName).trim());
-
-      const uniqueNames: string[] = [];
-      const jointTokens = new Set<string>();
-      for (const n of rawNames) {
-        if (n.includes("·")) {
-          n.split("·").forEach((tok) => jointTokens.add(tok.trim()));
-        }
-      }
-      for (const n of rawNames) {
-        if (uniqueNames.includes(n)) continue;
-        if (!n.includes("·") && jointTokens.has(n)) continue;
-        uniqueNames.push(n);
-      }
-
-      // 상단 총액(주정헌금·교회학교)은 무명 합산 1건이므로 이름이 있는 경우만 표기
-      const isLumpSumCat = lumpSumCategories.some((c) => c.id === cat.id);
-      const anonCount = isLumpSumCat
-        ? 0
-        : catRecs.filter((r) => r.donorType === "anonymous").length;
-      const parts = [...uniqueNames];
-      if (anonCount > 0) parts.push(`무명(${anonCount}명)`);
-      if (parts.length === 0) continue;
-      lines.push(`• ${cat.name}: ${parts.join(", ")}`);
-    }
-
-    const text = lines.join("\n");
-    setBulletinPreview(text);
+    setBulletinPreview(list);
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(list.text);
       setCopiedBulletin(true);
       setTimeout(() => setCopiedBulletin(false), 2500);
       showToast("주보용 헌금자 명단(기타수입·금액 제외)이 복사되었습니다.");
@@ -2053,21 +2006,33 @@ export function OfferingInputTab({
       {/* 주보용 명단 복사 미리보기 */}
       {bulletinPreview && (
         <div className="rounded-2xl bg-slate-50 border border-slate-300 p-4 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-900">
-              주보 편집용 헌금자 명단 (공동명의·성물 품목 포함 / 금액·기타수입
-              자동 제외)
-            </span>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-sm font-bold text-slate-900">
+                {formatShortDate(bulletinPreview.period.bulletinISO)} 주보에 실을 명단
+                <span className="font-semibold text-slate-600">
+                  {" "}
+                  ({formatShortDate(bulletinPreview.period.startISO)} 주일 ~{" "}
+                  {formatShortDate(bulletinPreview.period.endISO)} 토요일 헌금)
+                </span>
+              </p>
+              <p className="text-xs text-slate-600">
+                {bulletinPreview.days
+                  .map((d) => `${formatDateWithWeekday(d.date).slice(5)} ${d.count}건`)
+                  .join(" + ")}
+                {" · "}공동명의·성물 품목 포함, 금액·기타 수입 제외
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => setBulletinPreview(null)}
-              className="text-xs font-bold text-teal-800 hover:underline"
+              className="shrink-0 text-xs font-bold text-teal-800 hover:underline"
             >
               닫기
             </button>
           </div>
           <pre className="text-sm text-slate-800 bg-white rounded-xl p-3.5 border border-slate-200 whitespace-pre-wrap font-sans leading-relaxed">
-            {bulletinPreview}
+            {bulletinPreview.text}
           </pre>
         </div>
       )}
