@@ -53,7 +53,7 @@ function FinanceReportsContent() {
       <div className="no-print flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <PageTitle
           href="/finance-reports"
-          subtitle="주간 결산(주계표)과 월·분기·반기·연간 결산 보고서, 예산 대비 실적과 차기 예산안을 작성합니다."
+          subtitle="일계표·주계표와 월·분기·반기·연간 결산 보고서, 예산 대비 실적과 차기 예산안을 작성합니다."
         />
         <div
           role="tablist"

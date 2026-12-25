@@ -49,6 +49,8 @@ import {
   WeeklyFinanceReportSheet,
   type WeeklyFinanceReportHandle,
 } from "./WeeklyFinanceReportSheet";
+import { DailyFinanceReportSheet } from "./DailyFinanceReportSheet";
+import { datesWithEntries } from "../daily-ledger";
 import {
   collectBudgetYears,
   getBudgetSource,
@@ -59,7 +61,7 @@ import {
 import { getOfferingDonorLabel } from "@/modules/offerings/donor-label";
 import { getExpenseSubItem } from "@/modules/expenses/memo";
 
-type ReportGranularity = "weekly" | "monthly" | "quarterly" | "half" | "annual";
+type ReportGranularity = "daily" | "weekly" | "monthly" | "quarterly" | "half" | "annual";
 
 interface BucketColumn {
   key: string;
@@ -115,6 +117,16 @@ export function SettlementReportTab() {
     "settlement:weeklySunday",
     () => availableSundays[0] || defaultChurchSunday()
   );
+  // 일계표 날짜: 처음에는 수입이나 지출이 적힌 가장 최근 날
+  const entryDates = useMemo(
+    () => datesWithEntries(offerings, expenses, getTodayISO()),
+    [offerings, expenses]
+  );
+  const [pickedDailyDate, setPickedDailyDate] = useRememberedState<string>(
+    "settlement:dailyDate",
+    ""
+  );
+  const dailyDate = pickedDailyDate || entryDates[0] || getTodayISO();
   const [selectedYear, setSelectedYear] = useRememberedState<number>(
     "settlement:year",
     2026
@@ -944,6 +956,9 @@ export function SettlementReportTab() {
     return st ? EXEC_TEXT[st] : fallback;
   };
 
+  // 일계표·주계표는 날짜로 고르고 전용 인쇄 서식을 씀
+  const isDateSheet = granularity === "daily" || granularity === "weekly";
+
   return (
     <div className="space-y-5 print-report-root">
       {toast && (
@@ -954,14 +969,14 @@ export function SettlementReportTab() {
       )}
 
       {/* 반기 보고서(12열)는 A4 가로(landscape) 자동 인쇄 · 월간/분기/연간은 A4 세로 인쇄 */}
-      {granularity !== "weekly" && (
+      {!isDateSheet && (
         <style>{`@media print { @page { size: A4 ${
           granularity === "half" ? "landscape" : "portrait"
         }; margin: ${granularity === "half" ? "8mm" : "10mm"}; } }`}</style>
       )}
 
       {/* A4 인쇄 전용 공식 보고서 헤더 (월간·분기·반기·연간 전용) */}
-      {granularity !== "weekly" && (
+      {!isDateSheet && (
         <div className="hidden print:block border-b-2 border-slate-900 pb-2.5 mb-3">
           <div className="flex items-end justify-between gap-3">
             <div>
@@ -1002,13 +1017,14 @@ export function SettlementReportTab() {
         </div>
       )}
 
-      {/* 상단 5종 기간 보고서 통합 카드 — 1행: 기간 탭 + 출력 버튼 / 2행: 세부 기간 선택 + 안내 */}
+      {/* 상단 6종 기간 보고서 통합 카드 — 1행: 기간 탭 + 출력 버튼 / 2행: 세부 기간 선택 + 안내 */}
       <div className="no-print bg-white rounded-2xl border border-slate-300 shadow-sm px-4 py-3 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-            {/* 5종 기간 구분 버튼 (44px) */}
+            {/* 6종 기간 구분 버튼 (44px) */}
             <div className={UI_SEGMENT_GROUP}>
               {(
                 [
+                  { id: "daily", label: "일일" },
                   { id: "weekly", label: "주간" },
                   { id: "monthly", label: "월간" },
                   { id: "quarterly", label: "분기" },
@@ -1032,7 +1048,17 @@ export function SettlementReportTab() {
             </div>
 
           {/* 우측 출력 · 도구 버튼 (공통 44px · 1줄 유지) */}
-          {granularity === "weekly" ? (
+          {granularity === "daily" ? (
+            <button
+              type="button"
+              onClick={() => window.print()}
+              title="A4 세로 1장 일계표 인쇄"
+              className={`${UI_TOOLBAR_BTN} bg-slate-900 hover:bg-slate-800 text-white`}
+            >
+              <Printer className={UI_TOOLBAR_ICON} />
+              일계표 인쇄
+            </button>
+          ) : granularity === "weekly" ? (
             <div className="flex flex-wrap md:flex-nowrap items-center gap-2 min-w-0 max-w-full md:shrink-0 whitespace-nowrap">
               <button
                 type="button"
@@ -1094,7 +1120,33 @@ export function SettlementReportTab() {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-2.5 border-t border-slate-200">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             {/* 주간 선택 시: 날짜 배지 피커(44px) + 최근 주일 단축 버튼(44px) */}
-            {granularity === "weekly" ? (
+            {granularity === "daily" ? (
+              <>
+                <DateBadgePicker
+                  value={dailyDate}
+                  onChange={setPickedDailyDate}
+                  ariaLabel="일계표 날짜"
+                  tone="teal"
+                  fixedWidth
+                />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {entryDates.slice(0, 4).map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setPickedDailyDate(d)}
+                      className={`${UI_DATE_SHORTCUT_BTN} ${
+                        dailyDate === d
+                          ? "bg-teal-700 text-white"
+                          : "bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200"
+                      }`}
+                    >
+                      {formatShortDate(d)}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : granularity === "weekly" ? (
               <>
                 <DateBadgePicker
                   value={weeklyRange.sundayISO}
@@ -1199,7 +1251,12 @@ export function SettlementReportTab() {
             )}
           </div>
             {/* 기준 주일 / 선택 기간 안내 (2행 우측) */}
-          {granularity === "weekly" ? (
+          {granularity === "daily" ? (
+            <p className="text-xs text-slate-600 flex items-center gap-1.5 min-w-0 lg:ml-auto lg:text-right">
+              <Info className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+              고른 날짜로 입력된 수입·지출만 모읍니다.
+            </p>
+          ) : granularity === "weekly" ? (
             <p className="text-xs text-slate-600 flex items-center gap-1.5 tabular-nums min-w-0 lg:ml-auto lg:text-right">
               <Info className="w-3.5 h-3.5 text-teal-600 shrink-0" />
               <span>
@@ -1235,8 +1292,10 @@ export function SettlementReportTab() {
         </div>
       </div>
 
-      {/* 주간 선택 시 통일 웹 폼 + 전용 A4 인쇄 서식 */}
-      {granularity === "weekly" ? (
+      {/* 일일·주간 선택 시 전용 화면 + A4 인쇄 서식 */}
+      {granularity === "daily" ? (
+        <DailyFinanceReportSheet date={dailyDate} />
+      ) : granularity === "weekly" ? (
         <WeeklyFinanceReportSheet
           ref={weeklyFinanceRef}
           sundayDate={weeklySundayDate}

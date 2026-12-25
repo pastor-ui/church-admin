@@ -42,7 +42,7 @@ church-admin/
 | `/pastoral` | 심방 관리 |
 | `/attendance-reports` | 출석 통계 분석 · 주일 출석 현황(`?tab=sunday`) · 명단 · 연락망 출력(`?tab=print`) |
 | `/finance` | 수입 · 지출 입력 |
-| `/finance-reports` | 결산 · 예산 · 회의용 양식 |
+| `/finance-reports` | 일계표 · 주계표 · 결산 · 예산 · 회의용 양식 |
 | `/tax-receipts` | 기부금 영수증 · 홈택스 |
 | `/settings` | 교회 설정 |
 | `/my-group` | 소그룹 리더 화면 |
@@ -97,6 +97,7 @@ church-admin/
 | `src/modules/members/components/EmergencyDirectoryModal.tsx` | 소그룹별 연락망 인쇄 · CSV |
 | `src/modules/attendance/components/MemberYearTable.tsx` | 개인별 연간 출석표. 조회·인쇄 틀은 `MemberYearAttendancePanel`, 팝업은 `MemberYearAttendanceModal` |
 | `src/modules/groups/affiliation.ts` | 성도의 소속 판정 (목회자 · 소그룹 · 새가족 · 미배정) |
+| `src/modules/reports/daily-ledger.ts` · `components/DailyFinanceReportSheet.tsx` | 일계표 계산(하루치 이월·수입·지출·잔액)과 화면·A4 인쇄 |
 | `src/modules/reports/sunday-attendance.ts` | 주일 출석 현황의 기간 · 필터 · 정렬 · 합계 · CSV, 직분별 비교 |
 | `src/modules/reports/components/attendance/` | 주일 출석 현황 탭 · 도장표 · A4 가로 인쇄, 소그룹별·직분별 비교 카드와 상세 팝업 |
 | `src/components/PrintPortal.tsx` | 팝업 안에서 쓰는 인쇄 전용 서식 |
