@@ -98,6 +98,7 @@ church-admin/
 | `src/modules/attendance/components/MemberYearTable.tsx` | 개인별 연간 출석표. 조회·인쇄 틀은 `MemberYearAttendancePanel`, 팝업은 `MemberYearAttendanceModal` |
 | `src/modules/groups/affiliation.ts` | 성도의 소속 판정 (목회자 · 소그룹 · 새가족 · 미배정) |
 | `src/modules/reports/daily-ledger.ts` · `components/DailyFinanceReportSheet.tsx` | 일계표 계산(하루치 이월·수입·지출·잔액)과 화면·A4 인쇄 |
+| `src/modules/reports/ledger-budget.ts` · `components/LedgerBudgetSummary.tsx` | 상세 내역 검색 목록 위의 예산 대비 요약(항목별 예산·지출·남은 예산·집행률) |
 | `src/modules/reports/sunday-attendance.ts` | 주일 출석 현황의 기간 · 필터 · 정렬 · 합계 · CSV, 직분별 비교 |
 | `src/modules/reports/components/attendance/` | 주일 출석 현황 탭 · 도장표 · A4 가로 인쇄, 소그룹별·직분별 비교 카드와 상세 팝업 |
 | `src/components/PrintPortal.tsx` | 팝업 안에서 쓰는 인쇄 전용 서식 |

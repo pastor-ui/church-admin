@@ -29,6 +29,12 @@ import {
 } from "@/lib/ui-tokens";
 import { getOfferingDonorLabel } from "@/modules/offerings/donor-label";
 import { getExpenseSubItem } from "@/modules/expenses/memo";
+import {
+  getBudgetSource,
+  getBudgetYear,
+} from "@/modules/settings/year-budgets";
+import { buildLedgerBudget } from "../ledger-budget";
+import { LedgerBudgetSummary } from "./LedgerBudgetSummary";
 
 type PeriodPreset = "this_year" | "last_30d" | "last_year" | "custom";
 type KindFilter = "all" | "income" | "expense";
@@ -70,6 +76,7 @@ export function LedgerSearchTab() {
   const [kindFilter, setKindFilter] = useState<KindFilter>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [keyword, setKeyword] = useState<string>("");
+  const [pickedBudgetYear, setPickedBudgetYear] = useState<number | null>(null);
 
   // 재정 관리 메인 상세 모달의 `상세 내역 검색에서 전체 보기` 연동:
   // ?year=YYYY&kind=income|expense&group=<지출 대분류>&cat=<수입 항목 ID>
@@ -281,6 +288,39 @@ export function LedgerSearchTab() {
       displayTotal,
     };
   }, [filteredRows, kindFilter]);
+
+  // 예산과 비교할 해: 고른 기간에 든 해. 기간이 두 해에 걸치면 내역이 있는 해 중에서 고름 (최근 해 먼저)
+  const budgetYears = useMemo(() => {
+    const startYear = Number(activeRange.start.slice(0, 4));
+    if (startYear === Number(activeRange.end.slice(0, 4))) return [startYear];
+    const years = new Set<number>();
+    for (const r of allRows) {
+      if (r.date >= activeRange.start && r.date <= activeRange.end) {
+        years.add(Number(r.date.slice(0, 4)));
+      }
+    }
+    return Array.from(years).sort((a, b) => b - a);
+  }, [allRows, activeRange]);
+  const budgetYear =
+    pickedBudgetYear !== null && budgetYears.includes(pickedBudgetYear)
+      ? pickedBudgetYear
+      : budgetYears[0];
+
+  const ledgerBudget = useMemo(
+    () =>
+      budgetYear === undefined
+        ? null
+        : buildLedgerBudget({
+            settings,
+            year: budgetYear,
+            records: allRows,
+            foundRecords: filteredRows,
+            kindFilter,
+            categoryFilter,
+            hasKeyword: keyword.trim() !== "",
+          }),
+    [settings, budgetYear, allRows, filteredRows, kindFilter, categoryFilter, keyword]
+  );
 
   const handleKindChange = (next: KindFilter) => {
     setKindFilter(next);
@@ -590,6 +630,31 @@ export function LedgerSearchTab() {
           </button>
         </div>
       </div>
+
+      {/* 고른 항목의 예산 대비 상태 (인쇄에도 나옴) */}
+      {ledgerBudget && (
+        <LedgerBudgetSummary
+          data={ledgerBudget}
+          budgetNote={
+            getBudgetSource(settings, ledgerBudget.year) === "carryover"
+              ? ` (${ledgerBudget.year}년 예산을 아직 편성하지 않아 ${getBudgetYear(
+                  settings
+                )}년 예산과 비교)`
+              : ""
+          }
+          isPartialSearch={
+            keyword.trim() !== "" ||
+            activeRange.start > `${ledgerBudget.year}-01-01` ||
+            activeRange.end < `${ledgerBudget.year}-12-31`
+          }
+          years={budgetYears}
+          onYearChange={setPickedBudgetYear}
+          onSelect={(filterKey) => {
+            setCategoryFilter(filterKey);
+            setKeyword("");
+          }}
+        />
+      )}
 
       {/* 검색 결과 테이블 */}
       <section className="bg-white rounded-2xl border border-slate-300 shadow-sm overflow-hidden">
