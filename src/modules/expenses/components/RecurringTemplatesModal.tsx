@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Repeat, X } from "lucide-react";
-import { getChurchWeek } from "@/lib/church-week";
+import { getChurchWeek, getFinanceWeekBasis, sundayOfChurchWeek } from "@/lib/church-week";
 import {
   formatKRW,
   formatShortDate,
@@ -60,6 +60,7 @@ export function RecurringTemplatesModal({
   const [tab, setTab] = useState<ModalTab>("week");
   const [edits, setEdits] = useState<Record<string, RowEdit>>({});
 
+  const weekBasis = getFinanceWeekBasis(settings);
   const weekInfo = useMemo(() => getSundayWeekInfo(weekSunday), [weekSunday]);
   const catById = useMemo(
     () => new Map(settings.expenseCategories.map((c) => [c.id, c] as const)),
@@ -74,10 +75,10 @@ export function RecurringTemplatesModal({
             weekInfo.yearMonth,
             expenses,
             (id) => catById.get(id),
-            (d) => getChurchWeek(d).sundayISO
+            (d) => sundayOfChurchWeek(d, weekBasis)
           )
         : [],
-    [isOpen, recurringExpenseTemplates, weekInfo.yearMonth, expenses, catById]
+    [isOpen, recurringExpenseTemplates, weekInfo.yearMonth, expenses, catById, weekBasis]
   );
 
   // 열 때·주간이 바뀔 때·템플릿이 바뀔 때 기본값: 이번 주 + 미입력 + 사용 가능한 분류만 체크
@@ -208,7 +209,7 @@ export function RecurringTemplatesModal({
                 <strong className="text-rose-700">
                   {formatShortDate(weekSunday)} 주일 · {formatWeekInfoLabel(weekInfo)}
                 </strong>{" "}
-                ({getChurchWeek(weekSunday).shortRange})
+                ({getChurchWeek(weekSunday, weekBasis).shortRange})
               </p>
             </div>
           </div>

@@ -47,9 +47,9 @@ interface WeeklyAttendanceReportSheetProps {
   onSelectGroup?: (groupId: string, isNewcomerTeam: boolean) => void;
 }
 
-/** 교회 주간(월요일 ~ 주일) — 앱 공통 기준 (기준 주일 S → S-6 ~ S) */
+/** 심방 기간 — 주일에 지난 한 주를 돌아보므로 재정 주간 기준과 관계없이 늘 월요일(S-6) ~ 주일(S) */
 function getMonToSunRange(anchorISO: string) {
-  const wk = getChurchWeek(anchorISO);
+  const wk = getChurchWeek(anchorISO, "mon-sun");
   return { startISO: wk.startISO, endISO: wk.endISO };
 }
 

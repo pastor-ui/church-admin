@@ -66,7 +66,7 @@ export interface AuthContextValue {
     password: string,
     displayName: string,
     /** 설치 단추로 만든 교회에서 첫 담임목사 계정을 만들 때만 */
-    churchName?: string
+    firstSetup?: Pick<SignupRequest, "churchName" | "weekBasis">
   ) => Promise<AuthActionResult>;
   signOut: () => Promise<void>;
   /** 로그인한 본인 계정 비밀번호 변경 (클라우드 모드) */
@@ -435,7 +435,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       email: string,
       password: string,
       displayName: string,
-      churchName?: string
+      firstSetup?: Pick<SignupRequest, "churchName" | "weekBasis">
     ): Promise<AuthActionResult> => {
       if (!supabase) {
         return { ok: false, message: "Supabase 연결 설정이 없습니다." };
@@ -443,7 +443,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const name = displayName.replace(/\s+/g, " ").trim();
       // 설치 단추로 만든 교회: 앱 서버가 계정을 만든 뒤 바로 로그인
       if (MANAGED_INSTALL) {
-        const payload: SignupRequest = { email: email.trim(), password, name, churchName };
+        const payload: SignupRequest = { email: email.trim(), password, name, ...firstSetup };
         try {
           const res = await fetch("/api/signup", {
             method: "POST",

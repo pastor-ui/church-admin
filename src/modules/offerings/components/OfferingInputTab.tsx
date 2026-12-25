@@ -30,7 +30,11 @@ import {
   getTodayISO,
   useChurchStore,
 } from "@/lib/mock-store";
-import { churchSundaysFromDates, defaultChurchSunday } from "@/lib/church-week";
+import {
+  churchSundaysFromDates,
+  defaultChurchSunday,
+  getFinanceWeekBasis,
+} from "@/lib/church-week";
 import { DateBadgePicker } from "@/components/DateBadgePicker";
 import { setFinanceActiveMonth } from "@/modules/finance/active-month";
 import {
@@ -252,16 +256,17 @@ export function OfferingInputTab({
     updateSettings,
   } = useChurchStore();
 
-  // 최근 주일 단축 버튼 (월요일~주일 주간의 주일, 최신순) — 맨 앞 = 오늘 이하 가장 최근 주일(기본 선택)
+  // 최근 주일 단축 버튼 (기록이 있는 주간의 주일, 최신순) — 맨 앞 = 오늘 이하 가장 최근 주일(기본 선택)
   //  수입은 주일 날짜로 입력하므로 입력 날짜는 그대로 정확한 날짜를 씀 (다른 날짜는 날짜 선택으로)
+  const weekBasis = getFinanceWeekBasis(settings);
   const recentSundayDates = useMemo(() => {
     const today = getTodayISO();
     const base = defaultChurchSunday(today);
     const dates: string[] = [];
     for (const s of sundayMorningAttendance) dates.push(s.date);
     for (const o of offerings) dates.push(o.date);
-    return churchSundaysFromDates(dates, today).filter((d) => d <= base);
-  }, [sundayMorningAttendance, offerings]);
+    return churchSundaysFromDates(dates, weekBasis, today).filter((d) => d <= base);
+  }, [sundayMorningAttendance, offerings, weekBasis]);
 
   const [date, setDate] = useState<string>(
     () => initialDate || defaultChurchSunday()

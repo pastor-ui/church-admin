@@ -72,8 +72,14 @@ as $$
   );
 $$;
 
--- 첫 담임목사 지정 (한 번만 성공) + 교회 이름 저장
-create or replace function public.app_claim_first_pastor(p_user_id uuid, p_church_name text)
+-- 첫 담임목사 지정 (한 번만 성공) + 교회 이름 · 재정 주간 기준 저장
+--   p_week_basis 기본값이 있어, 배포가 끝나기 전의 이전 버전이 두 값만 보내도 그대로 동작합니다.
+drop function if exists public.app_claim_first_pastor(uuid, text);
+create or replace function public.app_claim_first_pastor(
+  p_user_id uuid,
+  p_church_name text,
+  p_week_basis text default 'mon-sun'
+)
 returns boolean
 language plpgsql
 security definer
@@ -102,7 +108,8 @@ begin
       'officialName', v_name,
       'shortName', v_name,
       'representativeName', coalesce(nullif(v_pastor_name, ''), '담임목사'),
-      'viewerPastoralAccess', false
+      'viewerPastoralAccess', false,
+      'financeWeekBasis', case when p_week_basis = 'sun-sat' then 'sun-sat' else 'mon-sun' end
     ))
     on conflict (id) do nothing;
   end if;
@@ -112,9 +119,9 @@ $$;
 
 -- 위 두 함수는 앱 서버(비밀 키)만 부를 수 있음
 revoke execute on function public.app_setup_status() from public, anon, authenticated;
-revoke execute on function public.app_claim_first_pastor(uuid, text) from public, anon, authenticated;
+revoke execute on function public.app_claim_first_pastor(uuid, text, text) from public, anon, authenticated;
 grant execute on function public.app_setup_status() to service_role;
-grant execute on function public.app_claim_first_pastor(uuid, text) to service_role;
+grant execute on function public.app_claim_first_pastor(uuid, text, text) to service_role;
 
 commit;
 

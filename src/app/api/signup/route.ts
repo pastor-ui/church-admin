@@ -13,7 +13,7 @@ const clean = (value: unknown, max: number) =>
  * 설치 단추로 만든 교회의 가입 처리
  *  - 새 Supabase 저장소는 인증 메일이 켜져 있지만 기본 메일은 교회 직분자에게 도착하지 않습니다.
  *    그래서 앱 서버가 인증이 끝난 계정으로 만들고, 승인은 담임목사가 합니다.
- *  - 담임목사가 아직 없으면 교회 이름과 함께 첫 담임목사 계정을 만듭니다. 그 뒤에는 모두 승인 대기입니다.
+ *  - 담임목사가 아직 없으면 교회 이름 · 재정 주간 기준과 함께 첫 담임목사 계정을 만듭니다. 그 뒤에는 모두 승인 대기입니다.
  */
 export async function POST(request: Request) {
   const admin = getSupabaseAdmin();
@@ -23,6 +23,7 @@ export async function POST(request: Request) {
   const email = clean(body?.email, 254).toLowerCase();
   const name = clean(body?.name, 30);
   const churchName = clean(body?.churchName, 60);
+  const weekBasis = body?.weekBasis === "sun-sat" ? "sun-sat" : "mon-sun";
   const password = typeof body?.password === "string" ? body.password : "";
   if (!/^\S+@\S+\.\S+$/.test(email)) return reply(400, "이메일 주소 형식을 확인해 주세요.");
   if (name.length < 2) return reply(400, "이름(실명)을 2자 이상 입력해 주세요.");
@@ -64,6 +65,7 @@ export async function POST(request: Request) {
     const { data: claimed, error: claimError } = await admin.rpc("app_claim_first_pastor", {
       p_user_id: userId,
       p_church_name: churchName,
+      p_week_basis: weekBasis,
     });
     if (claimError) return reply(502, "계정을 마무리하지 못했습니다. 같은 내용으로 한 번 더 눌러 주세요.");
     if (!claimed) return reply(409, "다른 분이 먼저 담임목사 계정을 만들었습니다. 이 계정은 승인 대기로 등록되었습니다.");

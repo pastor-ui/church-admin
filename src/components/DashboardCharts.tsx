@@ -17,8 +17,10 @@ import {
 import {
   defaultChurchSunday,
   getChurchWeek,
+  getFinanceWeekBasis,
   isInChurchWeek,
   recentChurchSundays,
+  WEEK_BASIS_LABELS,
 } from "@/lib/church-week";
 import { countVisitors } from "@/modules/attendance/visitors";
 import { getSafeCellGroupStyle, isNewcomerTeamGroup } from "@/modules/groups";
@@ -41,8 +43,10 @@ interface WeeklyPoint {
 interface WeeklyOfferingPoint {
   date: string;
   shortLabel: string;
-  /** 주간 기간 `12.07~12.13` (월요일~주일) */
+  /** 주간 기간 `12.07~12.13` */
   rangeLabel: string;
+  /** `월요일~주일` · `주일~토요일` (교회 설정) */
+  daysLabel: string;
   donationAmount: number;
   nonDonationAmount: number;
   totalAmount: number;
@@ -207,13 +211,15 @@ export function DashboardCharts() {
     });
   }, [cellGroups, members, latestPresentSet, settings]);
 
+  const weekBasis = getFinanceWeekBasis(settings);
+
   // Right Tab 1: 최근 8주 헌금 (헌금 vs 헌금 외 수입 구분)
   //  - 오늘 이하 가장 최근 주일부터 과거로 연속 8개 주일(7일 간격)을 고정 생성
-  //  - 각 막대 = 그 주의 월요일(S-6) ~ 주일(S)(연·월·일 비교) 사이 헌금 + 헌금 외 수입 → 과거 연도 날짜가 섞이지 않음
+  //  - 각 막대 = 그 주일의 주간(교회 설정의 재정 주간 기준, 연·월·일 비교) 사이 헌금 + 헌금 외 수입 → 과거 연도 날짜가 섞이지 않음
   const weeklyOfferings = useMemo<WeeklyOfferingPoint[]>(() => {
     const sundays = recentChurchSundays(getTodayISO(), 8);
     return sundays.map((d) => {
-      const wk = getChurchWeek(d);
+      const wk = getChurchWeek(d, weekBasis);
       const recs = offerings.filter((o) => isInChurchWeek(o.date, wk));
       let donationAmount = 0;
       let nonDonationAmount = 0;
@@ -234,13 +240,14 @@ export function DashboardCharts() {
         date: d,
         shortLabel: formatShortDate(d),
         rangeLabel: wk.shortRange,
+        daysLabel: wk.daysLabel,
         donationAmount,
         nonDonationAmount,
         totalAmount: donationAmount + nonDonationAmount,
         count: recs.length,
       };
     });
-  }, [offerings, settings.offeringCategories]);
+  }, [offerings, settings.offeringCategories, weekBasis]);
 
   const latestOfferingWeek =
     weeklyOfferings[weeklyOfferings.length - 1] ?? null;
@@ -275,9 +282,9 @@ export function DashboardCharts() {
     const opOfferings = offerings.filter((o) => !buildingIds.has(o.accountId));
     const opExpenses = expenses.filter((e) => !buildingIds.has(e.accountId));
 
-    // 주간 = 오늘 이하 가장 최근 주일 S의 교회 주간(월요일 S-6 ~ 주일 S) — 2026-12-18(금) → 12.07~12.13
+    // 주간 = 오늘 이하 가장 최근 주일의 주간 — 2026-12-18(금) → 12.07~12.13 (주일~토요일 교회는 12.13~12.19)
     const anchorSunday = defaultChurchSunday(getTodayISO());
-    const wk = getChurchWeek(anchorSunday);
+    const wk = getChurchWeek(anchorSunday, weekBasis);
     const weekRange = { startISO: wk.startISO, endISO: wk.endISO, shortRange: wk.shortRange };
 
     const lastWeekIncome = opOfferings
@@ -725,7 +732,7 @@ export function DashboardCharts() {
               </div>
               <div className="text-xs text-slate-600">
                 <span
-                  title={`최근 연속 8주(월요일~주일) 중 수입이 입력된 ${avgOfferingWeeks}주 평균`}
+                  title={`최근 연속 8주(${WEEK_BASIS_LABELS[weekBasis]}) 중 수입이 입력된 ${avgOfferingWeeks}주 평균`}
                 >
                   8주 평균
                   {avgOfferingWeeks > 0 && avgOfferingWeeks < 8
@@ -752,7 +759,7 @@ export function DashboardCharts() {
                   </thead>
                   <tbody className="divide-y divide-slate-200 tabular-nums">
                     {[...weeklyOfferings].reverse().map((pt) => (
-                      <tr key={pt.date} title={`${pt.rangeLabel} (월요일~주일)`}>
+                      <tr key={pt.date} title={`${pt.rangeLabel} (${pt.daysLabel})`}>
                         <td className="py-2 px-3 font-semibold text-slate-800">
                           {pt.shortLabel}{" "}
                           <span className="text-slate-400 font-normal">
@@ -832,7 +839,7 @@ export function DashboardCharts() {
                               {pt.shortLabel} 주일 · {pt.count}건
                             </p>
                             <p className="text-[11px] text-slate-500 tabular-nums">
-                              기간 {pt.rangeLabel} (월~주일)
+                              기간 {pt.rangeLabel} ({pt.daysLabel})
                             </p>
                             <div className="flex items-center justify-between text-slate-600 tabular-nums">
                               <span>헌금</span>
@@ -907,7 +914,7 @@ export function DashboardCharts() {
           <div className="flex-1 min-h-0 flex flex-col gap-3">
             {/* 상단 2x2 지표 (남는 높이는 이 그리드가 가져감) */}
             <div className="flex-1 min-h-0 grid grid-cols-2 auto-rows-fr gap-2.5 text-xs">
-              {/* 1) 주간 수입 (월요일~주일) */}
+              {/* 1) 주간 수입 */}
               <div className="rounded-xl border border-slate-300 bg-slate-50/60 px-3 sm:px-4 py-3 flex flex-col justify-center gap-1.5 min-w-0">
                 <span className="text-slate-500 font-semibold truncate shrink-0 leading-4">
                   주간 수입 ({churchFinanceSummary.weekRangeLabel})

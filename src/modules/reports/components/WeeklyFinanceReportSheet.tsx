@@ -1,6 +1,11 @@
 "use client";
 
-import { addDaysISO, getChurchWeek } from "@/lib/church-week";
+import {
+  addDaysISO,
+  getChurchWeek,
+  getFinanceWeekBasis,
+  type WeekBasis,
+} from "@/lib/church-week";
 import React, {
   forwardRef,
   useImperativeHandle,
@@ -52,15 +57,17 @@ interface WeeklyFinanceReportSheetProps {
 type WeeklyPrintMode = "ledger" | "detail";
 
 /**
- * 기준 주간 계산 규칙 (교회 주간: 월요일 ~ 주일, 4-2.39)
- * - 선택한 기준 주일 S (예: 2026-12-13) → 기간 S-6(월) ~ S(주일) (12.07 ~ 12.13)
- * - 금주 수입·지출 모두 S-6 ~ S 사이 발생분
- * - 전주 이월금: S-7(전주 주일) 마감 누적 주통장 잔액 (수입·지출 모두 < S-6)
+ * 기준 주간 계산 규칙 (교회 설정의 재정 주간 기준)
+ * - 선택한 기준 주일 S (예: 2026-12-13) → 월요일~주일이면 12.07 ~ 12.13, 주일~토요일이면 12.13 ~ 12.19
+ * - 금주 수입·지출 모두 그 주간의 시작일 ~ 끝날 사이 발생분
+ * - 전주 이월금: 시작일 전날까지의 누적 주통장 잔액
  *   => 전주 이월금 + 금주 수입 - 금주 지출 === 금주 마감 잔액(차기 이월금)
+ * - 예산 · 연초누계는 기준 주일 S의 해 1월 1일부터 주간 끝날까지. 주일~토요일 교회의 연말 주간(12.27 ~ 1.2)은
+ *   끝날이 새해로 넘어가므로 12월 31일까지만 더함 (새해 1~2일 내역은 새해 누계에 들어감)
  * (함수 이름은 호환을 위해 유지, exp* 필드도 같은 주간 범위를 가리킵니다)
  */
-export function getWeeklyAccountingRangeA(anchorISO: string) {
-  const wk = getChurchWeek(anchorISO);
+export function getWeeklyAccountingRangeA(anchorISO: string, basis: WeekBasis) {
+  const wk = getChurchWeek(anchorISO, basis);
   const sundayISO = wk.sundayISO;
   const year = Number(sundayISO.slice(0, 4));
   return {
@@ -71,9 +78,13 @@ export function getWeeklyAccountingRangeA(anchorISO: string) {
     expEndISO: wk.endISO,
     year,
     yearStartISO: `${year}-01-01`,
+    /** 연초누계 마감일 — 주간 끝날과 그해 12월 31일 중 이른 날 */
+    ytdEndISO: wk.endISO.slice(0, 4) === String(year) ? wk.endISO : `${year}-12-31`,
+    /** 두 해에 걸친 주간 (12.28 ~ 1.3 또는 12.27 ~ 1.2) */
+    crossesYear: wk.startISO.slice(0, 4) !== wk.endISO.slice(0, 4),
     periodSummaryLabel: `기준 주일: ${formatDotDate(sundayISO)} · 기간 ${wk.shortRange}`,
-    /** 전주 주일 S-7 (전주 이월금 마감일) */
-    prevSundayISO: addDaysISO(sundayISO, -7),
+    /** 시작일 전날 (전주 이월금 마감일) */
+    prevEndISO: addDaysISO(wk.startISO, -1),
     weekShortRange: wk.shortRange,
     expShortRange: wk.shortRange,
   };
@@ -115,9 +126,10 @@ export const WeeklyFinanceReportSheet = forwardRef<
   const [weeklyNote, setWeeklyNote] = useState("");
   const [drilldown, setDrilldown] = useState<DrilldownModalState | null>(null);
 
+  const weekBasis = getFinanceWeekBasis(settings);
   const range = useMemo(
-    () => getWeeklyAccountingRangeA(sundayDate),
-    [sundayDate]
+    () => getWeeklyAccountingRangeA(sundayDate, weekBasis),
+    [sundayDate, weekBasis]
   );
 
   const { primaryAccount, buildingFundAccount, operatingBalance } = useMemo(
@@ -139,9 +151,9 @@ export const WeeklyFinanceReportSheet = forwardRef<
     const opOfferings = offerings.filter((o) => isOp(o.accountId));
     const opExpenses = expenses.filter((e) => isOp(e.accountId));
 
-    // 전주 이월금 = 전주 주일(S-7) 마감 누적 잔액 (수입·지출 모두 < 월요일 S-6)
+    // 전주 이월금 = 시작일 전날까지의 누적 잔액 (수입·지출 모두 < 시작일)
     //  - 연초 확정 이월금이 있는 연도는 그 금액 + 그해 1/1 이후 흐름으로 계산 (과거 연도 오차 미반영)
-    //  - 확정 이월금 기준점은 기준 주일 S까지 시작된 연도 → 차기 이월금(S 마감)이 현재 잔액 체계와 같은 기준이 됨
+    //  - 확정 이월금 기준점은 주간 끝날까지 시작된 연도 → 차기 이월금(끝날 마감)이 현재 잔액 체계와 같은 기준이 됨
     const openingBalance = computeOperatingBalance({
       initialBalance: operatingInitial,
       yearlyOpeningBalances: settings.yearlyOpeningBalances,
@@ -150,7 +162,7 @@ export const WeeklyFinanceReportSheet = forwardRef<
       include: () => true,
       incomeBefore: range.weekStartISO,
       expenseBefore: range.expStartISO,
-      anchorLimit: range.sundayISO,
+      anchorLimit: range.weekEndISO,
     }).balance;
 
     // 연초 이월금 (1월 1일 시작 주통장 잔액 — 확정값이 있으면 확정값)
@@ -165,7 +177,7 @@ export const WeeklyFinanceReportSheet = forwardRef<
       anchorLimit: range.yearStartISO,
     }).balance;
 
-    // 금주 수입·지출 (월요일 S-6 ~ 주일 S)
+    // 금주 수입·지출 (주간 시작일 ~ 끝날)
     const weekOfferings = opOfferings
       .filter((o) => o.date >= range.weekStartISO && o.date <= range.weekEndISO)
       .sort((a, b) => a.date.localeCompare(b.date));
@@ -177,12 +189,12 @@ export const WeeklyFinanceReportSheet = forwardRef<
 
     const reportYear = Number(range.sundayISO.slice(0, 4));
 
-    // 연초 누계 (수입·지출: 1/1 ~ 주일 S)
+    // 연초 누계 (수입·지출: 1/1 ~ 주간 끝날, 그해 12/31까지)
     const ytdOfferings = opOfferings.filter(
-      (o) => o.date >= range.yearStartISO && o.date <= range.weekEndISO
+      (o) => o.date >= range.yearStartISO && o.date <= range.ytdEndISO
     );
     const ytdExpenses = opExpenses.filter(
-      (e) => e.date >= range.yearStartISO && e.date <= range.expEndISO
+      (e) => e.date >= range.yearStartISO && e.date <= range.ytdEndISO
     );
 
     // 설정 항목 + 삭제된 구 항목 모두 보존
@@ -392,6 +404,11 @@ export const WeeklyFinanceReportSheet = forwardRef<
     const ytdExpense = ytdExpenses.reduce((s, e) => s + e.amount, 0);
     const weekNet = weekIncome - weekExpense;
     const closingBalance = openingBalance + weekIncome - weekExpense;
+    // 연초누계 칸의 차기 이월금: 주간이 새해로 넘어가면 그해 12월 31일 잔액 (좌우 합계가 맞도록)
+    const ytdClosingBalance =
+      range.ytdEndISO === range.weekEndISO
+        ? closingBalance
+        : yearOpeningBalance + ytdIncome - ytdExpense;
 
     // 현재 시점 주통장 실시간 잔액과 비교
     const currentOperatingBalance = operatingBalance;
@@ -409,7 +426,7 @@ export const WeeklyFinanceReportSheet = forwardRef<
       offerings: opOfferings,
       expenses: opExpenses,
       include: () => true,
-      anchorLimit: range.sundayISO,
+      anchorLimit: range.weekEndISO,
     }).balance;
     const nowWithAnchors = computeOperatingBalance({
       initialBalance: operatingInitial,
@@ -463,6 +480,7 @@ export const WeeklyFinanceReportSheet = forwardRef<
       ytdExpense,
       weekNet,
       closingBalance,
+      ytdClosingBalance,
       currentOperatingBalance,
       postPeriodNet,
       exactMatchNow,
@@ -482,6 +500,7 @@ export const WeeklyFinanceReportSheet = forwardRef<
     range.weekStartISO,
     range.weekEndISO,
     range.yearStartISO,
+    range.ytdEndISO,
     settings,
     settings.offeringCategories,
     settings.expenseCategories,
@@ -624,7 +643,7 @@ export const WeeklyFinanceReportSheet = forwardRef<
         "차기 이월금(주통장 잔액)",
         "",
         reportData.closingBalance,
-        reportData.closingBalance,
+        reportData.ytdClosingBalance,
         "",
       ]
         .map(esc)
@@ -635,7 +654,7 @@ export const WeeklyFinanceReportSheet = forwardRef<
         "지출 합계 (소계+차기이월금)",
         "",
         reportData.weekExpense + reportData.closingBalance,
-        reportData.ytdExpense + reportData.closingBalance,
+        reportData.ytdExpense + reportData.ytdClosingBalance,
         "",
       ]
         .map(esc)
@@ -768,6 +787,11 @@ export const WeeklyFinanceReportSheet = forwardRef<
                 <p className="text-[13px] text-slate-500 tabular-nums">
                   {range.periodSummaryLabel}
                 </p>
+                {range.crossesYear && (
+                  <p className="text-[13px] font-semibold text-amber-800 break-keep">
+                    해가 바뀌는 주입니다. 예산과 연초누계는 {range.year}년 내역만 더합니다.
+                  </p>
+                )}
               </div>
             </div>
 
@@ -797,7 +821,7 @@ export const WeeklyFinanceReportSheet = forwardRef<
                 {formatKRW(reportData.openingBalance)}
               </p>
               <p className="text-[12px] text-slate-500 mt-0.5 tabular-nums">
-                {formatShortDate(range.prevSundayISO)} 마감 주통장 잔액
+                {formatShortDate(range.prevEndISO)} 마감 주통장 잔액
               </p>
             </div>
 
@@ -1585,7 +1609,7 @@ export const WeeklyFinanceReportSheet = forwardRef<
                       {fmtNum(reportData.closingBalance)}
                     </td>
                     <td className="border border-slate-400 py-1 px-1.5 text-right whitespace-nowrap">
-                      {fmtNum(reportData.closingBalance)}
+                      {fmtNum(reportData.ytdClosingBalance)}
                     </td>
                     <td className="border border-slate-400 py-1 px-1.5 text-right text-slate-400">
                       -
@@ -1605,7 +1629,7 @@ export const WeeklyFinanceReportSheet = forwardRef<
                     </td>
                     <td className="border border-slate-500 py-1 px-1.5 text-right whitespace-nowrap">
                       {fmtNum(
-                        reportData.ytdExpense + reportData.closingBalance
+                        reportData.ytdExpense + reportData.ytdClosingBalance
                       )}
                     </td>
                     <td className="border border-slate-500 py-1 px-1.5 text-right text-slate-500">

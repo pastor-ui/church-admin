@@ -11,10 +11,11 @@ import {
 } from "@/lib/mock-store";
 import { RecurringTemplateManager } from "@/modules/expenses/components/RecurringTemplateManager";
 import { findOpeningAnchor } from "@/modules/finance/opening-balance";
+import { WeekBasisCard } from "./WeekBasisCard";
 import { YearlyOpeningBalanceCard } from "./YearlyOpeningBalanceCard";
 import { kstTodayISO } from "@/lib/church-week";
 
-/** 재정 · 예산 설정 > 고정 지출 · 통장 · 이월금 (4-2.42에서 소탭으로 분리) */
+/** 재정 · 예산 설정 > 주간 기준 · 고정 지출 · 통장 · 이월금 (4-2.42에서 소탭으로 분리) */
 export function FinanceAccountsPanel({ onNotice }: { onNotice: (msg: string) => void }) {
   const {
     settings,
@@ -98,7 +99,10 @@ export function FinanceAccountsPanel({ onNotice }: { onNotice: (msg: string) => 
 
   return (
     <div className="space-y-6">
-      {/* 1. 고정 지출 템플릿 (지출 입력 [고정 지출 불러오기] > 템플릿 관리와 같은 편집기) */}
+      {/* 1. 한 주의 기준 */}
+      <WeekBasisCard onNotice={onNotice} />
+
+      {/* 2. 고정 지출 템플릿 (지출 입력 [고정 지출 불러오기] > 템플릿 관리와 같은 편집기) */}
       <section className="bg-white rounded-2xl border border-slate-300 shadow-sm p-5 space-y-4">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center">
@@ -118,7 +122,7 @@ export function FinanceAccountsPanel({ onNotice }: { onNotice: (msg: string) => 
         <RecurringTemplateManager />
       </section>
 
-      {/* 2. 통장(계좌) 관리 */}
+      {/* 3. 통장(계좌) 관리 */}
       <section className="bg-white rounded-2xl border border-slate-300 shadow-sm p-5 space-y-4">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center">
@@ -303,7 +307,7 @@ export function FinanceAccountsPanel({ onNotice }: { onNotice: (msg: string) => 
         </form>
       </section>
 
-      {/* 3. 연초 확정 이월금 */}
+      {/* 4. 연초 확정 이월금 */}
       <section className="bg-white rounded-2xl border border-slate-300 shadow-sm p-5">
         <YearlyOpeningBalanceCard />
       </section>

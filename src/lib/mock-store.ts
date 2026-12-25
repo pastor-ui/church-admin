@@ -83,7 +83,14 @@ import {
 import { applyAccessView } from "@/modules/auth/access-view";
 import { DATA_MODE, type DataMode } from "@/lib/supabase/client";
 import { buildSnapshotKey } from "@/lib/supabase/snapshot-cache";
-import { kstDateOf, kstTodayISO, parseISO } from "./church-week";
+import {
+  getFinanceWeekBasis,
+  kstDateOf,
+  kstTodayISO,
+  parseISO,
+  WEEK_BASIS_LABELS,
+  type WeekBasis,
+} from "./church-week";
 import {
   useCloudSync,
   type CloudSyncState,
@@ -2119,6 +2126,8 @@ export interface ChurchStoreContextValue extends ChurchStoreData {
   updateBankAccount: (id: string, patch: Partial<BankAccount>) => void;
   /** 연초 확정 이월금(주통장) 설정 — amount가 null이면 해제(자동 이월로 복귀) */
   setYearlyOpeningBalance: (year: number, amount: number | null) => void;
+  /** 재정 주간 기준 변경 (변경 이력에 남김, 저장된 날짜는 그대로) */
+  setFinanceWeekBasis: (basis: WeekBasis) => void;
   deleteBankAccount: (id: string) => void;
   // Offerings & External Donors
   addOffering: (input: Omit<OfferingRecord, "id" | "createdAt">) => OfferingRecord;
@@ -4314,6 +4323,37 @@ export function ChurchStoreProvider({
     [canWriteKey, logAudit, setData]
   );
 
+  const setFinanceWeekBasis = useCallback(
+    (basis: WeekBasis) => {
+      const before = getFinanceWeekBasis(dataRef.current.settings);
+      if (before === basis) return;
+      if (canWriteKey("settings")) {
+        logAudit([
+          {
+            area: "account",
+            action: "update",
+            targetId: "finance-week-basis",
+            summary: `재정 주간 기준 변경 (${WEEK_BASIS_LABELS[before]} → ${WEEK_BASIS_LABELS[basis]})`,
+            changes: [
+              {
+                field: "financeWeekBasis",
+                label: "한 주의 기준",
+                before: WEEK_BASIS_LABELS[before],
+                after: WEEK_BASIS_LABELS[basis],
+              },
+            ],
+            note: "지난 주간까지 새 기준으로 다시 묶습니다. 기록된 날짜와 금액은 바뀌지 않습니다",
+          },
+        ]);
+      }
+      setData((prev) => ({
+        ...prev,
+        settings: { ...prev.settings, financeWeekBasis: basis },
+      }));
+    },
+    [canWriteKey, logAudit, setData]
+  );
+
   const deleteBankAccount = useCallback((id: string) => {
     setData((prev) => {
       if (prev.settings.bankAccounts.length <= 1) return prev;
@@ -6099,6 +6139,7 @@ export function ChurchStoreProvider({
       addBankAccount,
       updateBankAccount,
       setYearlyOpeningBalance,
+      setFinanceWeekBasis,
       deleteBankAccount,
       addOffering,
       addOfferingsBulk,
@@ -6217,6 +6258,7 @@ export function ChurchStoreProvider({
       addBankAccount,
       updateBankAccount,
       setYearlyOpeningBalance,
+      setFinanceWeekBasis,
       deleteBankAccount,
       addOffering,
       addOfferingsBulk,

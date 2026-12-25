@@ -2,7 +2,9 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { ArrowRight, Clock, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
+import type { WeekBasis } from "@/lib/church-week";
 import type { SetupStatus } from "@/lib/managed-install";
+import { WeekBasisOptions } from "@/modules/settings/components/WeekBasisOptions";
 import { useAuth } from "../AuthProvider";
 import { PASSWORD_MIN_LENGTH } from "../types";
 
@@ -59,6 +61,7 @@ export function FirstSetup({
   const [churchName, setChurchName] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [weekBasis, setWeekBasis] = useState<WeekBasis>("mon-sun");
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
   const [busy, setBusy] = useState(false);
@@ -97,7 +100,7 @@ export function FirstSetup({
     }
     setBusy(true);
     setProblem(null);
-    const result = await signUp(email, password, name, churchName);
+    const result = await signUp(email, password, name, { churchName, weekBasis });
     // 성공하면 로그인되어 첫 화면으로 넘어가므로 단추를 다시 켜지 않음
     if (!result.ok) {
       setProblem(result.message);
@@ -166,6 +169,14 @@ export function FirstSetup({
         autoComplete="new-password"
         onChange={(e) => setPasswordConfirm(e.target.value)}
       />
+
+      <div className="space-y-1.5">
+        <p className="text-sm font-bold text-slate-800">수입 · 지출을 묶는 한 주</p>
+        <WeekBasisOptions value={weekBasis} onChange={setWeekBasis} />
+        <p className="text-xs text-slate-500 break-keep">
+          잘 모르시면 그대로 두세요. 나중에 <strong>교회 설정</strong>에서 바꿀 수 있습니다.
+        </p>
+      </div>
 
       {problem && (
         <p

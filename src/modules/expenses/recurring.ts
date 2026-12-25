@@ -5,7 +5,7 @@
  *  - monthly : 매월 N주 (1~4주, 5 = 마지막 주)
  *  - months  : 지정 월(분기 3·6·9·12월 등) N주
  *
- * 주차 = 교회 주간(월요일~주일) 기준: 그 달의 N번째 주일로 끝나는 주.
+ * 주차 = 그 달의 N번째 주일이 든 주 (한 주의 시작 · 끝은 교회 설정의 재정 주간 기준).
  * 저장은 기존 `recurring_expense_templates`(JSON 행) 컬렉션 그대로 — 예전 템플릿(dayOfMonth만 있음)은
  * 불러올 때 `매월 N주`로 자동 해석(normalizeRecurringTemplate)하고, 수정할 때만 새 필드로 다시 저장됨.
  */

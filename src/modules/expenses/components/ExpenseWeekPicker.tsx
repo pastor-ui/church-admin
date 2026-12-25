@@ -2,17 +2,12 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Calendar, ChevronDown } from "lucide-react";
-import { getChurchWeek } from "@/lib/church-week";
+import { getChurchWeek, type WeekBasis } from "@/lib/church-week";
 import {
   UI_DATE_PICKER_BASE,
   UI_DATE_PICKER_FIXED_MIN_W,
   UI_DATE_PICKER_ICON,
 } from "@/lib/ui-tokens";
-
-/** 지출 주간 라벨 (교회 주간 월요일~주일): `2026.12.13 주간 (12.07~12.13)` */
-export function expenseWeekLabel(sundayISO: string): string {
-  return getChurchWeek(sundayISO).label;
-}
 
 function shiftWeekBack(sundayISO: string) {
   const [y, m, d] = sundayISO.split("-").map(Number);
@@ -27,8 +22,10 @@ interface ExpenseWeekPickerProps {
   weekSunday: string;
   /** 고를 수 있는 주일 목록 (최신순) */
   sundays: string[];
-  /** 다가오는 주일 = 오늘이 속한 주간(월~주일)의 주일 (이번 주 배지 기준) */
+  /** 오늘이 속한 주간의 주일 (이번 주 배지 기준) */
   latestSunday: string;
+  /** 교회 설정의 재정 주간 기준 */
+  weekBasis: WeekBasis;
   /** 월간 전체 보기 중이면 월 라벨 표시 */
   monthLabel?: string;
   onSelect: (sundayISO: string) => void;
@@ -42,9 +39,12 @@ export function ExpenseWeekPicker({
   weekSunday,
   sundays,
   latestSunday,
+  weekBasis,
   monthLabel,
   onSelect,
 }: ExpenseWeekPickerProps) {
+  /** `2026.12.13 주간 (12.07~12.13)` */
+  const weekLabel = (sundayISO: string) => getChurchWeek(sundayISO, weekBasis).label;
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -81,10 +81,10 @@ export function ExpenseWeekPicker({
             <>
               {/* 모바일은 연도를 빼고 짧게 */}
               <span className="truncate md:hidden">
-                {expenseWeekLabel(weekSunday).replace(/^\d{4}\./, "")}
+                {weekLabel(weekSunday).replace(/^\d{4}\./, "")}
               </span>
               <span className="truncate hidden md:inline">
-                {expenseWeekLabel(weekSunday)}
+                {weekLabel(weekSunday)}
               </span>
             </>
           )}
@@ -125,7 +125,7 @@ export function ExpenseWeekPicker({
                       : "text-slate-700 hover:bg-slate-50 font-medium"
                   }`}
                 >
-                  <span className="whitespace-nowrap shrink-0">{expenseWeekLabel(s)}</span>
+                  <span className="whitespace-nowrap shrink-0">{weekLabel(s)}</span>
                   {s === latestSunday ? (
                     <span className="whitespace-nowrap shrink-0 text-[11px] font-bold text-rose-700">이번 주</span>
                   ) : s === shiftWeekBack(latestSunday) ? (

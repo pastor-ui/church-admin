@@ -1,3 +1,5 @@
+import type { WeekBasis } from "./church-week";
+
 /**
  * 설치 단추로 만든 교회인지 (빌드할 때 next.config.ts 가 정해 굳히는 값)
  *  - true : 첫 화면에서 교회 이름과 담임목사 계정을 만들고, 가입은 앱 서버(/api/signup)를 거칩니다.
@@ -20,6 +22,8 @@ export interface SignupRequest {
   name: string;
   /** 첫 담임목사 계정을 만들 때만 보냄 */
   churchName?: string;
+  /** 첫 화면에서 고른 재정 주간 기준 (교회 이름과 함께만 보냄) */
+  weekBasis?: WeekBasis;
 }
 
 /** 요람 앱 설치 화면 주소 — 교적 앱과 같은 저장소(Supabase)를 고르게 합니다 */

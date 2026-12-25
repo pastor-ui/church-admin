@@ -11,7 +11,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { getChurchWeek, isInChurchWeek } from "@/lib/church-week";
+import { getChurchWeek, getFinanceWeekBasis, isInChurchWeek } from "@/lib/church-week";
 import {
   formatDotDate,
   formatKRW,
@@ -34,7 +34,7 @@ import { getExpenseSubItem } from "@/modules/expenses/memo";
  * 재정 관리 메인(통계) 카드 행 클릭 시 여는 상세 모달 3종
  *  - 지출 대분류 상세 (지출 대분류별 집행 비중 · 예산 대비 실적 `지출 대분류별` 행)
  *  - 수입 항목 상세 (예산 대비 실적 `수입 항목별` 행)
- *  - 주간(월요일~주일) 수입·지출 요약 (최근 주간 수입·지출 요약 행)
+ *  - 주간 수입·지출 요약 (최근 주간 수입·지출 요약 행)
  * 집계 기준은 재정 관리 메인과 같음: 주통장 운영분(건축기금 등 별도 적립 통장 제외).
  */
 
@@ -614,7 +614,7 @@ export function IncomeCategoryDetailModal({
   );
 }
 
-/* ─────────────────────── 3) 주간(월요일~주일) 수입·지출 요약 ─────────────────────── */
+/* ─────────────────────── 3) 주간 수입·지출 요약 ─────────────────────── */
 
 export function WeeklyFlowDetailModal({
   sundayISO,
@@ -625,7 +625,8 @@ export function WeeklyFlowDetailModal({
 }) {
   const { opOfferings, opExpenses, settings } = useOperatingRecords();
   const nav = useSafeNavigate();
-  const wk = useMemo(() => getChurchWeek(sundayISO), [sundayISO]);
+  const weekBasis = getFinanceWeekBasis(settings);
+  const wk = useMemo(() => getChurchWeek(sundayISO, weekBasis), [sundayISO, weekBasis]);
 
   const data = useMemo(() => {
     const catMap = new Map(settings.offeringCategories.map((c) => [c.id, c]));
@@ -660,7 +661,7 @@ export function WeeklyFlowDetailModal({
   return (
     <DetailModalShell
       title={`${formatShortDate(wk.sundayISO)} (주일) 주간 요약`}
-      subtitle={`${wk.shortRange} (월요일~주일) · 주통장 운영 수입·지출`}
+      subtitle={`${wk.shortRange} (${wk.daysLabel}) · 주통장 운영 수입·지출`}
       icon={<CalendarRange className="w-4 h-4" />}
       iconTone="bg-slate-100 text-slate-700"
       onClose={onClose}

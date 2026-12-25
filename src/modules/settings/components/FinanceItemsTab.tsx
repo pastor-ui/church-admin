@@ -11,7 +11,7 @@ const SUB_TABS = [
   { key: "budget", label: "연간 예산 편성", Panel: BudgetPlanPanel },
   { key: "income", label: "헌금 · 기타수입 항목", Panel: IncomeItemsPanel },
   { key: "expense", label: "지출 항목 관리", Panel: ExpenseCategoryPanel },
-  { key: "accounts", label: "고정 지출 · 통장 · 이월금", Panel: FinanceAccountsPanel },
+  { key: "accounts", label: "주간 기준 · 고정 지출 · 통장 · 이월금", Panel: FinanceAccountsPanel },
 ] as const;
 
 /** 교회 설정 > 재정 · 예산 설정 — 4개 소탭 */

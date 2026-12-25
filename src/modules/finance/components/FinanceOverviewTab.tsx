@@ -1,6 +1,11 @@
 "use client";
 
-import { getChurchWeek, isInChurchWeek, recentChurchSundays } from "@/lib/church-week";
+import {
+  getChurchWeek,
+  getFinanceWeekBasis,
+  isInChurchWeek,
+  recentChurchSundays,
+} from "@/lib/church-week";
 import { EXEC_BADGE, EXEC_TEXT, formatExecRate, getExecStatus } from "@/modules/reports/budget-exec";
 import React, { useMemo, useState } from "react";
 import {
@@ -270,12 +275,13 @@ export function FinanceOverviewTab({ onNavigateTab }: FinanceOverviewTabProps) {
       .filter((r) => r.budget > 0 || r.monthActual > 0 || r.ytdActual > 0);
   }, [settings, selectedYear, yearExpenses, monthPrefix]);
 
-  // 4) 최근 8주 주간 수입 · 지출 요약 — 교회 주간(월요일 ~ 주일) 기준
-  //    오늘 이하 가장 최근 주일부터 과거로 연속 8개 주일, 각 행 = 월요일(S-6) <= date <= 주일(S) (수입·지출 모두)
+  // 4) 최근 8주 주간 수입 · 지출 요약 — 교회 설정의 재정 주간 기준
+  //    오늘 이하 가장 최근 주일부터 과거로 연속 8개 주일, 각 행 = 그 주일의 주간 시작일 <= date <= 끝날 (수입·지출 모두)
+  const weekBasis = getFinanceWeekBasis(settings);
   const recentWeeklyFlow = useMemo(() => {
     const sundays = recentChurchSundays(getTodayISO(), 8).reverse(); // 최신순
     return sundays.map((sunISO) => {
-      const wk = getChurchWeek(sunISO);
+      const wk = getChurchWeek(sunISO, weekBasis);
       const wkInc = offerings
         .filter((o) => !buildingIds.has(o.accountId) && isInChurchWeek(o.date, wk))
         .reduce((s, o) => s + o.amount, 0);
@@ -285,13 +291,13 @@ export function FinanceOverviewTab({ onNavigateTab }: FinanceOverviewTabProps) {
       return {
         sundayISO: sunISO,
         sundayLabel: `${formatShortDate(sunISO)} (주일)`,
-        expRangeTooltip: `${wk.shortRange} (월요일~주일) 수입·지출`,
+        expRangeTooltip: `${wk.shortRange} (${wk.daysLabel}) 수입·지출`,
         income: wkInc,
         expense: wkExp,
         net: wkInc - wkExp,
       };
     });
-  }, [offerings, expenses, buildingIds]);
+  }, [offerings, expenses, buildingIds, weekBasis]);
 
   const activeBudgetRows =
     budgetTableMode === "income" ? incomeBudgetRows : expenseGroupBudgetRows;
@@ -784,7 +790,7 @@ export function FinanceOverviewTab({ onNavigateTab }: FinanceOverviewTabProps) {
           </div>
         </section>
 
-        {/* 오른쪽 (46%): 최근 8주 주간 수입 · 지출 요약 (월요일~주일 기준) */}
+        {/* 오른쪽 (46%): 최근 8주 주간 수입 · 지출 요약 (교회 설정의 재정 주간 기준) */}
         <section className="h-full flex flex-col bg-white rounded-2xl border border-slate-300 shadow-sm overflow-hidden min-w-0">
           <div className="px-5 py-3.5 border-b border-slate-300 flex items-center justify-between gap-2 bg-slate-50/70 shrink-0">
             <div className="flex items-center gap-2">

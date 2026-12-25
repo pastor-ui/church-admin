@@ -101,7 +101,9 @@ church-admin/
 | `src/modules/reports/sunday-attendance.ts` | 주일 출석 현황의 기간 · 필터 · 정렬 · 합계 · CSV, 직분별 비교 |
 | `src/modules/reports/components/attendance/` | 주일 출석 현황 탭 · 도장표 · A4 가로 인쇄, 소그룹별·직분별 비교 카드와 상세 팝업 |
 | `src/components/PrintPortal.tsx` | 팝업 안에서 쓰는 인쇄 전용 서식 |
+| `src/lib/church-week.ts` | 한 주의 기준(월요일~주일 · 주일~토요일)과 주간 계산 |
 | `src/modules/finance/opening-balance.ts` | 이월금 · 운영 잔액 계산 |
+| `src/modules/finance/week-basis-change.ts` | 주간 기준을 바꾸기 전에 합계가 달라지는 주간 계산 |
 | `src/modules/receipts/receipt-content.ts` | 기부금 영수증 출력 내용 · 근거법령 표기 |
 | `src/modules/receipts/serial-number.ts` | 일련번호 규칙(발급 연도 · 다음 번호 · 중복 확인), 입력 상태는 `use-serial-draft.ts` |
 | `src/modules/receipts/components/OfficialReceiptSheet.tsx` | 별지 제45호의2서식(개정 2026. 1. 2.) 앞쪽 A4 1장 인쇄 양식, 화면은 축소 표시 |

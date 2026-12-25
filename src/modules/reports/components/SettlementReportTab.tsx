@@ -4,7 +4,11 @@ import { EXEC_BADGE, EXEC_BAR, EXEC_TEXT, formatExecRate, getExecStatus } from "
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useRememberedState } from "@/lib/view-memory";
-import { churchSundaysFromDates, defaultChurchSunday } from "@/lib/church-week";
+import {
+  churchSundaysFromDates,
+  defaultChurchSunday,
+  getFinanceWeekBasis,
+} from "@/lib/church-week";
 import {
   Printer,
   Download,
@@ -97,8 +101,9 @@ export function SettlementReportTab() {
   const { settings, offerings, expenses, sundayMorningAttendance } =
     useChurchStore();
 
-  // 기준 주일 목록 (월요일~주일 주간의 주일, 최신순) — 맨 앞 = 오늘 이하 가장 최근 주일(기본 선택)
+  // 기준 주일 목록 (기록이 있는 주간의 주일, 최신순) — 맨 앞 = 오늘 이하 가장 최근 주일(기본 선택)
   //  다가오는 주(이번 주)는 날짜 선택으로 고를 수 있음
+  const weekBasis = getFinanceWeekBasis(settings);
   const availableSundays = useMemo(() => {
     const today = getTodayISO();
     const base = defaultChurchSunday(today);
@@ -106,8 +111,8 @@ export function SettlementReportTab() {
     for (const s of sundayMorningAttendance) dates.push(s.date);
     for (const o of offerings) dates.push(o.date);
     for (const e of expenses) dates.push(e.date);
-    return churchSundaysFromDates(dates, today).filter((d) => d <= base);
-  }, [sundayMorningAttendance, offerings, expenses]);
+    return churchSundaysFromDates(dates, weekBasis, today).filter((d) => d <= base);
+  }, [sundayMorningAttendance, offerings, expenses, weekBasis]);
 
   const [granularity, setGranularity] = useRememberedState<ReportGranularity>(
     "settlement:granularity",
@@ -166,8 +171,8 @@ export function SettlementReportTab() {
   const [isSimulatorOpen, setIsSimulatorOpen] = useState(false);
   const weeklyFinanceRef = useRef<WeeklyFinanceReportHandle>(null);
   const weeklyRange = useMemo(
-    () => getWeeklyAccountingRangeA(weeklySundayDate),
-    [weeklySundayDate]
+    () => getWeeklyAccountingRangeA(weeklySundayDate, weekBasis),
+    [weeklySundayDate, weekBasis]
   );
   const [drilldownModal, setDrilldownModal] = useState<{
     title: string;

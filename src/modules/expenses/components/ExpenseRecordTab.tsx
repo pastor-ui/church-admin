@@ -4,7 +4,10 @@ import {
   churchWeekSundayOptions,
   defaultChurchSunday,
   getChurchWeek,
-  upcomingChurchSunday,
+  getFinanceWeekBasis,
+  sundayOfChurchWeek,
+  type ChurchWeek,
+  type WeekBasis,
 } from "@/lib/church-week";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -50,9 +53,9 @@ import { ExpenseEditModal } from "./ExpenseEditModal";
 import { ExpenseTrashModal } from "./ExpenseTrashModal";
 import { RecurringTemplatesModal } from "./RecurringTemplatesModal";
 
-/** 교회 주간(월요일~주일) — 주간은 끝나는 주일로 부름(S-6 ~ S), 월(yearMonth)도 주일 기준 */
-function getWeekBounds(anchorISO: string) {
-  const wk = getChurchWeek(anchorISO);
+/** 교회 주간 — 주간은 그 안의 주일로 부르고, 월(yearMonth)도 주일 기준 */
+function getWeekBounds(anchorISO: string, basis: WeekBasis) {
+  const wk = getChurchWeek(anchorISO, basis);
   return {
     sundayISO: wk.sundayISO,
     startISO: wk.startISO,
@@ -60,6 +63,29 @@ function getWeekBounds(anchorISO: string) {
     yearMonth: wk.sundayISO.slice(0, 7),
     label: wk.label,
   };
+}
+
+/** 날짜 칸을 치는 도중의 값(예: 0002년)은 빼고, 실제로 쓸 수 있는 날짜인지 */
+function isUsableDate(iso: string): boolean {
+  return /^(19|20)\d{2}-\d{2}-\d{2}$/.test(iso);
+}
+
+/**
+ * 해가 바뀌는 주간이면 두 해의 날짜 선택지 (아니면 null)
+ *  - 주일이 든 해는 그 주일, 다른 해는 12월 31일 또는 1월 1일. 이미 적힌 날짜의 해는 그 날짜 그대로
+ */
+function getNewYearChoices(dateISO: string, week: ChurchWeek) {
+  const [oldYear, newYear] = [week.startISO.slice(0, 4), week.endISO.slice(0, 4)];
+  if (oldYear === newYear) return null;
+  const pick = (year: string, boundaryISO: string) => ({
+    year,
+    date: dateISO.startsWith(year)
+      ? dateISO
+      : week.sundayISO.startsWith(year)
+      ? week.sundayISO
+      : boundaryISO,
+  });
+  return [pick(oldYear, `${oldYear}-12-31`), pick(newYear, `${newYear}-01-01`)];
 }
 
 type InlineEditField = "memo" | "amount";
@@ -99,22 +125,27 @@ export function ExpenseRecordTab({
     guardFinanceDates,
   } = useChurchStore();
 
-  // 주간 선택 목록 (월요일~주일): 맨 위 다가오는 주일(`이번 주`) + 기본 주일(오늘 이하 가장 최근 주일)부터 과거 16주
-  //  - 2026-12-18(금) → 12.20(이번 주) · 12.13(기본 선택) · 12.06 …
+  // 주간 선택 목록: 맨 위 오늘이 속한 주간(`이번 주`) + 기본 주일(오늘 이하 가장 최근 주일)부터 과거 16주
+  //  - 월요일~주일 교회, 2026-12-18(금) → 12.20(이번 주) · 12.13(기본 선택) · 12.06 …
+  //  - 주일~토요일 교회, 2026-12-18(금) → 12.13(이번 주 · 기본 선택) · 12.06 …
+  const weekBasis = getFinanceWeekBasis(settings);
   const { latestSunday, defaultSunday, weekSundays } = useMemo(() => {
     const today = getTodayISO();
     return {
-      latestSunday: upcomingChurchSunday(today),
+      latestSunday: sundayOfChurchWeek(today, weekBasis),
       defaultSunday: defaultChurchSunday(today),
-      weekSundays: churchWeekSundayOptions(16, today),
+      weekSundays: churchWeekSundayOptions(16, weekBasis, today),
     };
-  }, []);
+  }, [weekBasis]);
   const [weekAnchor, setWeekAnchor] = useState<string>(defaultSunday);
   const [scopeMode, setScopeMode] = useState<"week" | "month">("week");
   const [searchQuery, setSearchQuery] = useState("");
   const [groupFilter, setGroupFilter] = useState<string>("all");
 
-  const weekBounds = useMemo(() => getWeekBounds(weekAnchor), [weekAnchor]);
+  const weekBounds = useMemo(
+    () => getWeekBounds(weekAnchor, weekBasis),
+    [weekAnchor, weekBasis]
+  );
   const defaultAccountId = getDefaultBankAccountId(settings.bankAccounts);
   const inlineAmountCommittedRef = useRef(false);
   const [editingDateId, setEditingDateId] = useState<string | null>(null);
@@ -270,13 +301,31 @@ export function ExpenseRecordTab({
   };
 
   // 주간 선택·전환(드롭다운·최근 4주·날짜 점프·메인 모달 연동) 시 빠른 입력 날짜 = 선택한 기준 주일
-  //  (날짜 칸에서 직접 바꾸는 것은 그대로 허용)
   const selectWeek = (anyDateISO: string) => {
-    const sunday = getWeekBounds(anyDateISO).sundayISO;
+    const sunday = sundayOfChurchWeek(anyDateISO, weekBasis);
     setWeekAnchor(sunday);
     setRowDate(sunday);
     setScopeMode("week");
   };
+
+  // 날짜 칸에서 직접 바꾸면 그 날짜가 들어가는 주간으로 화면도 함께 이동 (방금 적은 지출이 표에서 사라져 보이지 않게)
+  const changeRowDate = (next: string) => {
+    setRowDate(next);
+    if (!isUsableDate(next)) return;
+    const sunday = sundayOfChurchWeek(next, weekBasis);
+    if (scopeMode === "month" && next.slice(0, 7) === weekBounds.yearMonth) {
+      // 월간 보기 중 같은 달 안의 날짜면 월간 표를 그대로 둠
+      if (sunday.slice(0, 7) === weekBounds.yearMonth) setWeekAnchor(sunday);
+      return;
+    }
+    setWeekAnchor(sunday);
+    setScopeMode("week");
+  };
+
+  // 입력할 날짜의 주간 안내: 주일 날짜면 위의 주간 표시로 충분하므로 평일 날짜이거나 해가 바뀌는 주일 때만
+  const rowWeek = isUsableDate(rowDate) ? getChurchWeek(rowDate, weekBasis) : null;
+  const rowYear = rowDate.slice(0, 4);
+  const newYearChoices = rowWeek ? getNewYearChoices(rowDate, rowWeek) : null;
 
   useEffect(() => {
     if (initialDate) selectWeek(initialDate);
@@ -457,6 +506,18 @@ export function ExpenseRecordTab({
     }
   };
 
+  const saveInlineDate = (ex: ExpenseRecord, next: string) => {
+    if (!next) return;
+    setEditingDateId(null);
+    if (!updateExpense(ex.id, { date: next })) return;
+    const wk = getChurchWeek(next, weekBasis);
+    showToast(
+      scopeMode === "week" && wk.sundayISO !== weekBounds.sundayISO
+        ? `지출 일자를 바꿔 ${wk.label}으로 옮겼습니다.`
+        : "지출 일자가 저장되었습니다."
+    );
+  };
+
   const saveInlineMemo = (ex: ExpenseRecord) => {
     const next = sanitizeExpenseMemo(inlineText, ex.categoryName);
     setEditingCell(null);
@@ -492,6 +553,7 @@ export function ExpenseRecordTab({
                 weekSunday={weekBounds.sundayISO}
                 sundays={weekSundays}
                 latestSunday={latestSunday}
+                weekBasis={weekBasis}
                 monthLabel={
                   scopeMode === "month"
                     ? `${weekBounds.yearMonth.replace("-", "년 ")}월 전체`
@@ -691,10 +753,49 @@ export function ExpenseRecordTab({
               <input
                 type="date"
                 value={rowDate}
-                onChange={(e) => setRowDate(e.target.value)}
+                onChange={(e) => changeRowDate(e.target.value)}
+                aria-label="지출 날짜"
                 className="w-full h-[46px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold tabular-nums text-slate-800 focus:outline-none focus:border-slate-700"
               />
             </div>
+            {/* 이 날짜가 들어가는 주간 — 모바일은 날짜 바로 아래, PC는 입력 줄 아래 */}
+            {newYearChoices ? (
+              <div
+                role="group"
+                aria-label="어느 해 지출인지 고르기"
+                className="md:order-last md:col-span-12 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-950"
+              >
+                <span className="font-semibold break-keep">
+                  해가 바뀌는 주입니다. 어느 해 지출인가요?
+                </span>
+                {newYearChoices.map((c) => {
+                  const active = c.year === rowYear;
+                  return (
+                    <button
+                      key={c.year}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => changeRowDate(c.date)}
+                      className={`rounded-lg border px-2.5 py-1 font-bold tabular-nums whitespace-nowrap transition-colors ${
+                        active
+                          ? "bg-amber-700 border-amber-700 text-white"
+                          : "bg-white border-amber-300 text-amber-900 hover:bg-amber-100"
+                      }`}
+                    >
+                      {c.year}년 ({formatShortDate(c.date)})
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              rowWeek &&
+              rowDate !== rowWeek.sundayISO && (
+                <p className="md:order-last md:col-span-12 text-[13px] font-semibold text-slate-600 tabular-nums break-keep">
+                  {formatShortDate(rowDate)} 지출은{" "}
+                  <strong className="text-rose-700">{rowWeek.label}</strong>에 들어갑니다.
+                </p>
+              )
+            )}
 
             <div className="md:col-span-5">
               <input
@@ -816,10 +917,7 @@ export function ExpenseRecordTab({
                         value={ex.date}
                         onBlur={() => setEditingDateId(null)}
                         onChange={(e) => {
-                          if (!e.target.value) return;
-                          updateExpense(ex.id, { date: e.target.value });
-                          setEditingDateId(null);
-                          showToast("지출 일자가 저장되었습니다.");
+                          saveInlineDate(ex, e.target.value);
                         }}
                         className="shrink-0 w-[132px] rounded-lg border border-rose-400 bg-white px-1.5 py-1 text-xs font-semibold tabular-nums text-slate-800 focus:outline-none"
                       />
@@ -1043,10 +1141,7 @@ export function ExpenseRecordTab({
                             value={ex.date}
                             onBlur={() => setEditingDateId(null)}
                             onChange={(e) => {
-                              if (!e.target.value) return;
-                              updateExpense(ex.id, { date: e.target.value });
-                              setEditingDateId(null);
-                              showToast("지출 일자가 저장되었습니다.");
+                              saveInlineDate(ex, e.target.value);
                             }}
                             className="rounded-lg border border-rose-400 bg-white px-1.5 py-1 text-xs font-semibold tabular-nums text-slate-800 focus:outline-none"
                           />
