@@ -23,6 +23,7 @@ import {
   UI_SEGMENT_GROUP,
   UI_SEGMENT_ITEM,
   UI_TOOLBAR_BTN,
+  UI_TOOLBAR_BTN_COMPACT,
   UI_TOOLBAR_ICON,
   UI_TOOLBAR_INPUT,
   UI_TOOLBAR_SELECT,
@@ -388,7 +389,7 @@ export function LedgerSearchTab() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <style>{`
         @media print {
           @page {
@@ -414,7 +415,7 @@ export function LedgerSearchTab() {
       </div>
 
       {/* 상단 필터 바 (인쇄 시 숨김) */}
-      <div className="no-print bg-white rounded-2xl border border-slate-300 shadow-sm p-4 space-y-3">
+      <div className="no-print bg-white rounded-2xl border border-slate-300 shadow-sm px-4 py-3 space-y-2.5">
         {/* 1줄: 기간 선택 */}
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2">
@@ -476,9 +477,9 @@ export function LedgerSearchTab() {
         </div>
 
         {/* 2줄: 구분 + 분류 드롭다운 + 키워드 검색 (44px 통일) */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 pt-2 border-t border-slate-200 items-center">
+        <div className="flex flex-col md:flex-row md:items-center gap-2.5">
           {/* 구분 */}
-          <div className={`md:col-span-3 ${UI_SEGMENT_GROUP} w-full`}>
+          <div className={`${UI_SEGMENT_GROUP} w-full md:w-60`}>
             {(
               [
                 { id: "all", label: "전체" },
@@ -506,7 +507,7 @@ export function LedgerSearchTab() {
           </div>
 
           {/* 분류 드롭다운 */}
-          <div className="md:col-span-4">
+          <div className="md:flex-[4] min-w-0">
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
@@ -548,7 +549,7 @@ export function LedgerSearchTab() {
           </div>
 
           {/* 키워드 검색 */}
-          <div className="md:col-span-5 relative">
+          <div className="md:flex-[5] min-w-0 relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
@@ -561,105 +562,106 @@ export function LedgerSearchTab() {
         </div>
       </div>
 
-      {/* 검색 결과 상단 요약 바 + 인쇄/CSV */}
-      <div className="bg-white rounded-2xl border border-slate-300 shadow-sm px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm tabular-nums">
-          <span className="font-bold text-slate-900">
-            검색 결과{" "}
-            <strong className="text-teal-800 text-base">
-              {summary.count.toLocaleString("ko-KR")}건
-            </strong>
-          </span>
-
-          {kindFilter === "all" ? (
-            <>
-              <span className="text-slate-300">|</span>
-              <span className="text-slate-700 font-semibold">
-                수입 합계{" "}
-                <strong className="text-teal-800 font-extrabold">
-                  +{formatKRW(summary.incomeTotal)}
-                </strong>
-                <span className="text-xs text-slate-500 ml-1">
-                  ({summary.incomeCount}건)
-                </span>
-              </span>
-              <span className="text-slate-300">|</span>
-              <span className="text-slate-700 font-semibold">
-                지출 합계{" "}
-                <strong className="text-rose-800 font-extrabold">
-                  -{formatKRW(summary.expenseTotal)}
-                </strong>
-                <span className="text-xs text-slate-500 ml-1">
-                  ({summary.expenseCount}건)
-                </span>
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="text-slate-300">|</span>
-              <span className="font-bold text-slate-900">
-                총 합계{" "}
-                <strong
-                  className={`text-base font-extrabold ${
-                    kindFilter === "income" ? "text-teal-800" : "text-rose-800"
-                  }`}
-                >
-                  {formatKRW(summary.displayTotal)}
-                </strong>
-              </span>
-            </>
-          )}
-        </div>
-
-        <div className="no-print flex flex-wrap items-center gap-2 min-w-0 max-w-full md:shrink-0">
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className={`${UI_TOOLBAR_BTN} border border-slate-300 bg-white hover:bg-slate-50 text-slate-800`}
-          >
-            <Printer className={UI_TOOLBAR_ICON} />
-            검색 결과 인쇄
-          </button>
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className={`${UI_TOOLBAR_BTN} bg-teal-700 hover:bg-teal-800 text-white`}
-          >
-            <Download className={UI_TOOLBAR_ICON} />
-            CSV 내보내기
-          </button>
-        </div>
-      </div>
-
-      {/* 고른 항목의 예산 대비 상태 (인쇄에도 나옴) */}
-      {ledgerBudget && (
-        <LedgerBudgetSummary
-          data={ledgerBudget}
-          budgetNote={
-            getBudgetSource(settings, ledgerBudget.year) === "carryover"
-              ? ` (${ledgerBudget.year}년 예산을 아직 편성하지 않아 ${getBudgetYear(
-                  settings
-                )}년 예산과 비교)`
-              : ""
-          }
-          isPartialSearch={
-            keyword.trim() !== "" ||
-            activeRange.start > `${ledgerBudget.year}-01-01` ||
-            activeRange.end < `${ledgerBudget.year}-12-31`
-          }
-          years={budgetYears}
-          onYearChange={setPickedBudgetYear}
-          onSelect={(filterKey) => {
-            setCategoryFilter(filterKey);
-            setKeyword("");
-          }}
-        />
-      )}
-
-      {/* 검색 결과 테이블 */}
+      {/* 검색 결과: 합계 줄 → 예산 대비 → 목록을 한 칸에 이어서 보여 줌 */}
       <section className="bg-white rounded-2xl border border-slate-300 shadow-sm overflow-hidden">
+        {/* 합계 줄 + 인쇄/CSV */}
+        <div className="px-4 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm tabular-nums">
+            <span className="font-bold text-slate-900">
+              검색 결과{" "}
+              <strong className="text-teal-800 text-base">
+                {summary.count.toLocaleString("ko-KR")}건
+              </strong>
+            </span>
+
+            {kindFilter === "all" ? (
+              <>
+                <span className="text-slate-300">|</span>
+                <span className="text-slate-700 font-semibold">
+                  수입 합계{" "}
+                  <strong className="text-teal-800 font-extrabold">
+                    +{formatKRW(summary.incomeTotal)}
+                  </strong>
+                  <span className="text-xs text-slate-500 ml-1">
+                    ({summary.incomeCount}건)
+                  </span>
+                </span>
+                <span className="text-slate-300">|</span>
+                <span className="text-slate-700 font-semibold">
+                  지출 합계{" "}
+                  <strong className="text-rose-800 font-extrabold">
+                    -{formatKRW(summary.expenseTotal)}
+                  </strong>
+                  <span className="text-xs text-slate-500 ml-1">
+                    ({summary.expenseCount}건)
+                  </span>
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="text-slate-300">|</span>
+                <span className="font-bold text-slate-900">
+                  총 합계{" "}
+                  <strong
+                    className={`text-base font-extrabold ${
+                      kindFilter === "income" ? "text-teal-800" : "text-rose-800"
+                    }`}
+                  >
+                    {formatKRW(summary.displayTotal)}
+                  </strong>
+                </span>
+              </>
+            )}
+          </div>
+
+          <div className="no-print flex flex-wrap items-center gap-2 min-w-0 max-w-full md:shrink-0">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className={`${UI_TOOLBAR_BTN_COMPACT} border border-slate-300 bg-white hover:bg-slate-50 text-slate-800`}
+            >
+              <Printer className={UI_TOOLBAR_ICON} />
+              검색 결과 인쇄
+            </button>
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className={`${UI_TOOLBAR_BTN_COMPACT} bg-teal-700 hover:bg-teal-800 text-white`}
+            >
+              <Download className={UI_TOOLBAR_ICON} />
+              CSV 내보내기
+            </button>
+          </div>
+        </div>
+
+        {/* 고른 항목의 예산 대비 상태 (인쇄에도 나옴) */}
+        {ledgerBudget && (
+          <LedgerBudgetSummary
+            data={ledgerBudget}
+            budgetNote={
+              getBudgetSource(settings, ledgerBudget.year) === "carryover"
+                ? ` (${ledgerBudget.year}년 예산을 아직 편성하지 않아 ${getBudgetYear(
+                    settings
+                  )}년 예산과 비교)`
+                : ""
+            }
+            isPartialSearch={
+              keyword.trim() !== "" ||
+              activeRange.start > `${ledgerBudget.year}-01-01` ||
+              activeRange.end < `${ledgerBudget.year}-12-31`
+            }
+            years={budgetYears}
+            onYearChange={setPickedBudgetYear}
+            onSelect={(filterKey) => {
+              setCategoryFilter(filterKey);
+              setKeyword("");
+            }}
+          />
+        )}
+
+        {/* 목록 */}
         {/* 모바일(md 미만): 거래별 카드 (1줄 일자·구분 + 금액 / 2줄 항목 / 3줄 상세 내용) */}
-        <ul className="md:hidden print:hidden divide-y divide-slate-200 tabular-nums">
+        <ul className="md:hidden print:hidden border-t border-slate-300 divide-y divide-slate-200 tabular-nums">
           {filteredRows.length === 0 ? (
             <li className="py-12 text-center text-sm text-slate-400">
               선택한 조건에 해당하는 거래 내역이 없습니다.
@@ -707,23 +709,23 @@ export function LedgerSearchTab() {
           )}
         </ul>
 
-        <div className="hidden md:block print:block overflow-x-auto print:overflow-visible">
+        <div className="hidden md:block print:block border-t border-slate-300 overflow-x-auto print:overflow-visible">
           <table className="w-full text-left border-collapse text-sm print:text-xs">
             <thead>
               <tr className="bg-slate-100 border-b border-slate-300 text-xs text-slate-700">
-                <th className="py-3 px-4 font-bold whitespace-nowrap w-28">
+                <th className="py-2 px-4 font-bold whitespace-nowrap w-28">
                   일자
                 </th>
-                <th className="py-3 px-3 font-bold whitespace-nowrap w-24">
+                <th className="py-2 px-3 font-bold whitespace-nowrap w-24">
                   구분
                 </th>
-                <th className="py-3 px-3 font-bold whitespace-nowrap">
+                <th className="py-2 px-3 font-bold whitespace-nowrap">
                   항목 (대분류 &gt; 중분류)
                 </th>
-                <th className="py-3 px-3 font-bold">
+                <th className="py-2 px-3 font-bold">
                   상세 내용 / 헌금자 · 비고
                 </th>
-                <th className="py-3 px-4 text-right font-bold whitespace-nowrap w-32">
+                <th className="py-2 px-4 text-right font-bold whitespace-nowrap w-32">
                   금액
                 </th>
               </tr>
@@ -744,10 +746,10 @@ export function LedgerSearchTab() {
                     key={r.id}
                     className="hover:bg-slate-50/80 transition-colors"
                   >
-                    <td className="py-2.5 px-4 text-slate-600 whitespace-nowrap font-medium">
+                    <td className="py-1.5 px-4 text-slate-600 whitespace-nowrap font-medium">
                       {formatDotDate(r.date)}
                     </td>
-                    <td className="py-2.5 px-3 whitespace-nowrap">
+                    <td className="py-1.5 px-3 whitespace-nowrap">
                       {r.kind === "income" ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-teal-50 text-teal-800 border border-teal-200">
                           <ArrowDownLeft className="w-3 h-3" />
@@ -760,10 +762,10 @@ export function LedgerSearchTab() {
                         </span>
                       )}
                     </td>
-                    <td className="py-2.5 px-3 font-semibold text-slate-800 whitespace-nowrap">
+                    <td className="py-1.5 px-3 font-semibold text-slate-800 whitespace-nowrap">
                       {r.categoryPath}
                     </td>
-                    <td className="py-2.5 px-3 text-slate-900">
+                    <td className="py-1.5 px-3 text-slate-900">
                       <span className="font-semibold">{r.detailText}</span>
                       {r.subText && (
                         <span className="ml-2 text-xs text-slate-500">
@@ -772,7 +774,7 @@ export function LedgerSearchTab() {
                       )}
                     </td>
                     <td
-                      className={`py-2.5 px-4 text-right font-extrabold whitespace-nowrap ${
+                      className={`py-1.5 px-4 text-right font-extrabold whitespace-nowrap ${
                         r.kind === "income" ? "text-teal-800" : "text-rose-800"
                       }`}
                     >
