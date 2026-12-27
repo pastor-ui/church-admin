@@ -454,3 +454,11 @@ export interface YoramBibleFinisher {
   ot_done_at: string | null;
   nt_done_at: string | null;
 }
+
+/** 한 해에 읽은 장 수와 마지막으로 체크한 때 (한 장이라도 체크한 성도만) */
+export interface YoramBibleProgress {
+  member_id: string;
+  ot_count: number;
+  nt_count: number;
+  last_checked_at: string;
+}

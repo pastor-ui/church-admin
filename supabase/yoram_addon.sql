@@ -1322,12 +1322,14 @@ begin
 end;
 $$;
 
--- 5-6b. 한 해에 구약(929장) · 신약(260장)을 다 읽은 성도와 마지막 장을 읽은 때 (다 읽지 않았으면 빈 값)
-create or replace function public._yoram_bible_finishers(p_year integer)
+-- 5-6b. 한 해에 읽은 장 수 (구약 929장 · 신약 260장)와 마지막으로 체크한 때, 체크한 성도만
+create or replace function public._yoram_bible_counts(p_year integer)
 returns table (
   member_id text,
-  ot_done_at timestamptz,
-  nt_done_at timestamptz
+  ot_count integer,
+  nt_count integer,
+  ot_last_at timestamptz,
+  nt_last_at timestamptz
 )
 language sql
 stable
@@ -1352,21 +1354,36 @@ as $$
       end as testament
     from public.yoram_bible_progress bp
    where bp.plan_year = p_year
-  ), counted as (
-    select
-      rc.member_id,
-      count(*) filter (where rc.testament = 'OT') as ot_count,
-      count(*) filter (where rc.testament = 'NT') as nt_count,
-      max(rc.checked_at) filter (where rc.testament = 'OT') as ot_last,
-      max(rc.checked_at) filter (where rc.testament = 'NT') as nt_last
-    from read_chapters rc
-   group by rc.member_id
   )
   select
+    rc.member_id,
+    (count(*) filter (where rc.testament = 'OT'))::integer,
+    (count(*) filter (where rc.testament = 'NT'))::integer,
+    max(rc.checked_at) filter (where rc.testament = 'OT'),
+    max(rc.checked_at) filter (where rc.testament = 'NT')
+  from read_chapters rc
+ where rc.testament is not null
+ group by rc.member_id;
+$$;
+revoke execute on function public._yoram_bible_counts(integer) from public, anon, authenticated;
+
+-- 그 가운데 구약이나 신약을 다 읽은 성도와 마지막 장을 읽은 때 (다 읽지 않았으면 빈 값)
+create or replace function public._yoram_bible_finishers(p_year integer)
+returns table (
+  member_id text,
+  ot_done_at timestamptz,
+  nt_done_at timestamptz
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select
     c.member_id,
-    case when c.ot_count >= 929 then c.ot_last end,
-    case when c.nt_count >= 260 then c.nt_last end
-  from counted c
+    case when c.ot_count >= 929 then c.ot_last_at end,
+    case when c.nt_count >= 260 then c.nt_last_at end
+  from public._yoram_bible_counts(p_year) c
  where c.ot_count >= 929 or c.nt_count >= 260;
 $$;
 revoke execute on function public._yoram_bible_finishers(integer) from public, anon, authenticated;
@@ -1446,6 +1463,34 @@ end;
 $$;
 revoke execute on function public.yoram_list_bible_finishers(integer) from public, anon;
 grant execute on function public.yoram_list_bible_finishers(integer) to authenticated;
+
+-- 5-6e. 한 해의 성도별 읽기 현황 (담임목사 전용)
+--   ※ 성도가 고른 읽기 범위(전체 · 구약 · 신약)는 그 휴대폰에만 있어, 구약과 신약을 나누어 셉니다.
+create or replace function public.yoram_list_bible_progress(p_year integer)
+returns table (
+  member_id text,
+  ot_count integer,
+  nt_count integer,
+  last_checked_at timestamptz
+)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+#variable_conflict use_column
+begin
+  if not coalesce(public.app_has_role('pastor'), false) then
+    raise exception '담임목사만 성경읽기 현황을 볼 수 있습니다.' using errcode = '42501';
+  end if;
+
+  return query
+  select c.member_id, c.ot_count, c.nt_count, greatest(c.ot_last_at, c.nt_last_at)
+    from public._yoram_bible_counts(p_year) c;
+end;
+$$;
+revoke execute on function public.yoram_list_bible_progress(integer) from public, anon;
+grant execute on function public.yoram_list_bible_progress(integer) to authenticated;
 
 -- 5-7. 실시간 기도요청 제출
 create or replace function public.yoram_submit_prayer(

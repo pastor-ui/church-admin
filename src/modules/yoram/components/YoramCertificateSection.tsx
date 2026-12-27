@@ -1,14 +1,13 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { Award, RefreshCw, Stamp } from "lucide-react";
+import { Award, Stamp } from "lucide-react";
 import { useChurchStore } from "@/lib/mock-store";
-import { kstDateOf, kstTodayISO } from "@/lib/church-week";
+import { kstDateOf } from "@/lib/church-week";
 import { MemberSearchBox } from "@/modules/members/components/MemberSearchBox";
 import type { CertificateScope } from "../certificate-generator";
 import type { YoramBibleFinisher } from "../types";
-import { loadBibleFinishers } from "../yoram-api";
 
 // 인증서 글꼴 목록이 길어서, 창을 열 때 따로 받습니다
 const CertificateModal = dynamic(
@@ -21,9 +20,6 @@ const SCOPES: { scope: CertificateScope; label: string }[] = [
   { scope: "NT", label: "신약" },
   { scope: "ALL", label: "성경 전체" },
 ];
-
-/** 인증서가 처음 생긴 해. 그 전 기록은 없습니다 */
-const FIRST_YEAR = 2026;
 
 interface Recipient {
   id: string;
@@ -40,36 +36,22 @@ function doneAt(f: YoramBibleFinisher, scope: CertificateScope): string | null {
 }
 
 /** 성경을 다 읽은 성도의 인증서를 목사님이 인쇄하는 화면 (교회 설정 > 요람 앱 관리) */
-export function YoramCertificateSection({ startYear }: { startYear: number }) {
-  const { dataMode, members, cellGroups, settings, updateSettings } =
-    useChurchStore();
-  const thisYear = Number(kstTodayISO().slice(0, 4));
-  const [year, setYear] = useState(Math.max(startYear, thisYear));
-  const [finishers, setFinishers] = useState<YoramBibleFinisher[] | null>(null);
-  const [loadError, setLoadError] = useState("");
+export function YoramCertificateSection({
+  year,
+  finishers,
+  loadError,
+}: {
+  year: number;
+  finishers: YoramBibleFinisher[] | null;
+  loadError: string;
+}) {
+  const { members, cellGroups, settings, updateSettings } = useChurchStore();
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Recipient | null>(null);
   const [target, setTarget] = useState<{
     recipient: Recipient;
     scope: CertificateScope;
   } | null>(null);
-
-  const load = useCallback(async () => {
-    setFinishers(null);
-    setLoadError("");
-    try {
-      setFinishers(await loadBibleFinishers(dataMode, year));
-    } catch (e) {
-      setFinishers([]);
-      setLoadError(
-        `완독 명단을 불러오지 못했습니다. ${e instanceof Error ? e.message : ""}`.trim()
-      );
-    }
-  }, [dataMode, year]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   const rows = useMemo(() => {
     const byId = new Map(members.map((m) => [m.id, m]));
@@ -81,61 +63,30 @@ export function YoramCertificateSection({ startYear }: { startYear: number }) {
       .sort((a, b) => a.member.name.localeCompare(b.member.name, "ko"));
   }, [finishers, members]);
 
-  const lastYear = Math.max(startYear, thisYear);
-  const years = Array.from(
-    { length: lastYear - FIRST_YEAR + 1 },
-    (_, i) => lastYear - i
-  );
   const hasSeal = Boolean(settings.sealImageDataUrl);
   const sealOnPhone = settings.certificateSealOnPhone === true;
 
   return (
     <div className="space-y-5">
       <section className="bg-white rounded-2xl border border-slate-300 shadow-sm p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 bg-amber-50 text-amber-700">
-              <Award className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <h3 className="text-base font-bold text-slate-900">
-                9. 완독 인증서 인쇄
-              </h3>
-              <p className="text-xs text-slate-500 break-keep">
-                요람에서 구약이나 신약을 다 읽은 성도가 여기에 나옵니다. 범위를
-                누르면 A4로 인쇄하거나 사진으로 저장할 수 있습니다.
-              </p>
-            </div>
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 bg-amber-50 text-amber-700">
+            <Award className="w-4 h-4" />
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <select
-              aria-label="읽은 해"
-              value={year}
-              onChange={(e) => {
-                setYear(Number(e.target.value));
-              }}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900"
-            >
-              {years.map((y) => (
-                <option key={y} value={y}>
-                  {y}년
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => void load()}
-              aria-label="완독 명단 새로고침"
-              className="p-2 rounded-xl text-slate-500 hover:bg-slate-100"
-            >
-              <RefreshCw className="w-4 h-4" />
-            </button>
+          <div className="min-w-0">
+            <h3 className="text-base font-bold text-slate-900">
+              10. 완독 인증서 인쇄
+            </h3>
+            <p className="text-xs text-slate-500 break-keep">
+              요람에서 구약이나 신약을 다 읽은 성도가 여기에 나옵니다. 범위를
+              누르면 A4로 인쇄하거나 사진으로 저장할 수 있습니다.
+            </p>
           </div>
         </div>
 
         {loadError ? (
           <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 break-keep">
-            {loadError}
+            완독 명단을 {loadError}
           </p>
         ) : finishers === null ? (
           <p className="px-1 text-sm text-slate-500">확인하는 중…</p>
@@ -218,7 +169,7 @@ export function YoramCertificateSection({ startYear }: { startYear: number }) {
             <Stamp className="w-4 h-4" />
           </div>
           <div className="min-w-0 space-y-2">
-            <h3 className="text-base font-bold text-slate-900">10. 교회 직인</h3>
+            <h3 className="text-base font-bold text-slate-900">11. 교회 직인</h3>
             <p className="text-sm text-slate-600 leading-relaxed break-keep">
               {hasSeal
                 ? "이 화면에서 인쇄하는 인증서에는 등록된 직인이 찍힙니다. 성도가 휴대폰으로 받는 인증서에는 기본으로 넣지 않습니다. 사진 속 직인은 누구나 오려 쓸 수 있고, 기부금 영수증에 찍는 직인과 같은 그림이기 때문입니다."

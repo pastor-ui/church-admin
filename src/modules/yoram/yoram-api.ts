@@ -11,6 +11,7 @@ import {
   parseBulletinSplitConfig,
   serializeBulletinSplitConfig,
   type YoramBibleFinisher,
+  type YoramBibleProgress,
   type YoramBulletin,
   type YoramBulletinCoverSheet,
   type YoramBulletinSplitMode,
@@ -1091,4 +1092,43 @@ export async function loadBibleFinishers(
   });
   if (error) throw pastorRpcError(error);
   return (data ?? []) as YoramBibleFinisher[];
+}
+
+/** 로컬 체험용: 성도별 읽은 장 수(구약, 신약)와 며칠 전에 체크했는지 */
+const SAMPLE_BIBLE_PROGRESS: [string, number, number, number][] = [
+  ["m-01", 929, 260, 0],
+  ["m-02", 611, 260, 1],
+  ["m-05", 402, 38, 0],
+  ["m-06", 187, 0, 3],
+  ["m-09", 0, 143, 1],
+  ["m-10", 96, 12, 16],
+  ["m-12", 7, 0, 34],
+];
+
+/** 그해에 요람에서 성경읽기를 체크한 성도의 읽기 현황 (담임목사 전용) */
+export async function loadBibleProgress(
+  dataMode: DataMode,
+  year: number
+): Promise<YoramBibleProgress[]> {
+  if (dataMode === "local") {
+    return SAMPLE_BIBLE_PROGRESS.map(
+      ([member_id, ot_count, nt_count, daysAgo]) => ({
+        member_id,
+        ot_count,
+        nt_count,
+        last_checked_at: new Date(
+          Date.now() - daysAgo * 86_400_000
+        ).toISOString(),
+      })
+    );
+  }
+
+  const client = getSupabaseClient();
+  if (!client) throw new Error("Supabase 연결을 찾을 수 없습니다.");
+
+  const { data, error } = await client.rpc("yoram_list_bible_progress", {
+    p_year: year,
+  });
+  if (error) throw pastorRpcError(error);
+  return (data ?? []) as YoramBibleProgress[];
 }

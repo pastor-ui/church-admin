@@ -42,7 +42,7 @@ import {
 } from "@/modules/yoram/components/YoramAuthCheckCard";
 import { YoramPasswordCard } from "@/modules/yoram/components/YoramPasswordCard";
 import { YoramSessionsCard } from "@/modules/yoram/components/YoramSessionsCard";
-import { YoramCertificateSection } from "@/modules/yoram/components/YoramCertificateSection";
+import { YoramReadingTab } from "@/modules/yoram/components/YoramReadingTab";
 import { YoramInstallCard } from "@/modules/setup/YoramInstallCard";
 import {
   YoramPrayerModal,
@@ -55,14 +55,14 @@ type YoramSubTabKey =
   | "bulletin"
   | "media"
   | "authCheck"
-  | "certificate";
+  | "reading";
 
 const YORAM_SUB_TABS: { key: YoramSubTabKey; label: string }[] = [
   { key: "basic", label: "기본 · 공지 · 메뉴" },
   { key: "bulletin", label: "주보 · 바탕 합성" },
   { key: "media", label: "유튜브 · 링크 · 계좌" },
   { key: "authCheck", label: "교인 인증 점검" },
-  { key: "certificate", label: "완독 인증서" },
+  { key: "reading", label: "성경읽기 · 완독 인증서" },
 ];
 
 /** 변경사항 비교용 정규화 직렬화 (updated_at 제외) */
@@ -546,9 +546,9 @@ export function YoramManagementTab() {
         </div>
       )}
 
-      {/* 서브 탭 5: 완독 인증서 */}
-      {activeSubTab === "certificate" && (
-        <YoramCertificateSection startYear={settings.bible_plan_year} />
+      {/* 서브 탭 5: 성경읽기 현황 · 완독 인증서 */}
+      {activeSubTab === "reading" && (
+        <YoramReadingTab startYear={settings.bible_plan_year} />
       )}
 
       <YoramPrayerModal
