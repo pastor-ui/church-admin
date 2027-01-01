@@ -250,8 +250,8 @@ export function OfficialReceiptSheet({
         <p className="text-[8.5pt]">
           ■ 소득세법 시행규칙 [별지 제45호의2서식] &lt;개정 2026. 1. 2.&gt;
         </p>
-        {/* 일련번호 칸은 서식 머리 바로 아래, 제목부터는 표에서 줄인 빈 줄 2개(16mm)만큼 아래로 */}
-        <div className="relative mt-[3.5mm] h-[23mm]">
+        {/* 일련번호 칸은 서식 머리 바로 아래, 제목은 그 바로 아래에 두어 페이지 아래 여백을 넉넉히 남김 */}
+        <div className="relative mt-[3.5mm] h-[16mm]">
           <div
             className="absolute left-[1mm] top-0 flex h-[7mm] w-[40.6mm]"
             style={{ border: SEC }}
@@ -267,7 +267,7 @@ export function OfficialReceiptSheet({
             </span>
           </div>
           <h1
-            className="absolute inset-x-0 top-[15.4mm] pl-[13mm] text-center text-[19pt] leading-[1.3] tracking-[0.06em] whitespace-nowrap"
+            className="absolute inset-x-0 top-[8.4mm] pl-[13mm] text-center text-[19pt] leading-[1.3] tracking-[0.06em] whitespace-nowrap"
             style={TITLE}
           >
             기 부 금<span className="inline-block w-[5mm]" />영 수 증
