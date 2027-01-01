@@ -4,6 +4,13 @@ import React, { useEffect, useRef, useState } from "react";
 import { maskResidentId } from "@/modules/members/resident-id";
 import type { ChurchSettings } from "@/modules/settings/types";
 import { formatLegalBasis } from "../receipt-content";
+import {
+  DEFAULT_PERSONAL_SEAL_MM,
+  DEFAULT_SEAL_MM,
+  MAX_PERSONAL_SEAL_MM,
+  clampSealMm,
+  useSizedSeal,
+} from "../seal-image";
 import type { ReceiptFinalContent } from "../types";
 
 /**
@@ -34,11 +41,15 @@ interface OfficialReceiptSheetProps {
     | "legalBasis"
     | "representativeName"
     | "representativeTitle"
+    | "sealSizeMm"
+    | "personalSealSizeMm"
   >;
   /** 신청·발급 날짜 `YYYY-MM-DD` */
   dateISO: string;
   sealUrl: string | null;
   onSealError: () => void;
+  /** 대표자 개인 도장 (등록한 교회만) */
+  personalSealUrl?: string | null;
 }
 
 /** 인쇄 기준 서식 폭 (A4 210mm 안의 서식 본문 폭) */
@@ -181,6 +192,7 @@ export function OfficialReceiptSheet({
   dateISO,
   sealUrl,
   onSealError,
+  personalSealUrl,
 }: OfficialReceiptSheetProps) {
   // 화면에서는 미리보기 칸 폭에 맞춰 서식 전체를 같은 비율로 축소 (인쇄는 원래 크기)
   const frameRef = useRef<HTMLDivElement>(null);
@@ -198,6 +210,16 @@ export function OfficialReceiptSheet({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  // 직인이 기본(15mm)보다 크면 오른쪽·아래 여백 쪽으로 조금씩 내보내 이름과 날짜를 덜 가림
+  const sealMm = clampSealMm(settings.sealSizeMm, DEFAULT_SEAL_MM);
+  const sizedSealUrl = useSizedSeal(sealUrl, settings.sealSizeMm !== undefined);
+  const sealGrow = Math.max(0, sealMm - DEFAULT_SEAL_MM);
+  const personalSealMm = clampSealMm(
+    settings.personalSealSizeMm,
+    DEFAULT_PERSONAL_SEAL_MM,
+    MAX_PERSONAL_SEAL_MM
+  );
 
   const legalBasis = formatLegalBasis(settings.legalBasis);
   const representative = [settings.representativeTitle, settings.representativeName]
@@ -456,7 +478,23 @@ export function OfficialReceiptSheet({
                   </span>
                   {representative && (
                     <span className="mt-[0.6mm] break-keep leading-[1.35]" style={SIGNER}>
-                      {representative}
+                      {/* 대표자 도장: 이름 끝 글자에 반쯤 걸쳐 찍음 */}
+                      <span className="relative inline-block">
+                        {representative}
+                        {personalSealUrl && (
+                          <img
+                            src={personalSealUrl}
+                            alt="대표자 도장"
+                            className="pointer-events-none absolute left-full top-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 object-contain opacity-90 mix-blend-multiply"
+                            style={{
+                              width: `${personalSealMm}mm`,
+                              height: `${personalSealMm}mm`,
+                              // 큰 도장은 아래(종이 끝) 대신 위로 커지게 함
+                              marginTop: `${-1 - Math.max(0, personalSealMm - DEFAULT_PERSONAL_SEAL_MM) / 2}mm`,
+                            }}
+                          />
+                        )}
+                      </span>
                     </span>
                   )}
                 </span>
@@ -464,12 +502,18 @@ export function OfficialReceiptSheet({
               {/* 직인: 있으면 `(서명 또는 인)` 위에 겹쳐 날인, 없으면 직접 날인할 여백만 */}
               <span className="relative inline-flex w-[20mm] shrink-0 justify-end pr-[3mm]">
                 <span className="whitespace-nowrap text-[8pt]">{SIGN_NOTE}</span>
-                {sealUrl && (
+                {sizedSealUrl && (
                   <img
-                    src={sealUrl}
+                    src={sizedSealUrl}
                     alt="교회 직인"
                     onError={onSealError}
-                    className="pointer-events-none absolute bottom-[-1.5mm] right-[3.5mm] h-[15mm] w-[15mm] object-contain opacity-90 mix-blend-multiply"
+                    className="pointer-events-none absolute max-w-none object-contain opacity-90 mix-blend-multiply"
+                    style={{
+                      width: `${sealMm}mm`,
+                      height: `${sealMm}mm`,
+                      right: `${3.5 - sealGrow * 0.54}mm`,
+                      bottom: `${-1.5 - sealGrow * 0.15}mm`,
+                    }}
                   />
                 )}
               </span>

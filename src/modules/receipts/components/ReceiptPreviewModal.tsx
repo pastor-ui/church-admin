@@ -45,6 +45,8 @@ import { DonorOfferingListModal } from "./DonorOfferingListModal";
 import { OfficialReceiptSheet } from "./OfficialReceiptSheet";
 import { SerialNumberField } from "./SerialNumberField";
 import { useSerialDraft } from "../use-serial-draft";
+import { printWithFileName, receiptFileTitle } from "../print-file-name";
+import { usePersonalSeal } from "../seal-image";
 import {
   docPageCount,
   hasDocFile,
@@ -175,6 +177,9 @@ export function ReceiptPreviewModal({
     };
   }, [isOpen, settings.supportingDocuments, docRetry]);
 
+  // 대표자 도장 (교회 설정에서 등록한 경우)
+  const personalSeal = usePersonalSeal(settings, isOpen, docRetry);
+
   /** 붙일 수 있는 서류: 파일이 등록되어 있고, 받아 본 결과 실제로 있는 것 */
   const isAttachable = useCallback(
     (d: SupportingDocumentSlot) =>
@@ -280,13 +285,21 @@ export function ReceiptPreviewModal({
       )
     )
       return;
+    if (
+      (personalSeal.state === "error" || personalSeal.state === "missing") &&
+      !window.confirm(
+        "대표자 도장을 불러오지 못했습니다.\n도장 없이 인쇄할까요?"
+      )
+    )
+      return;
     document.body.classList.add("printing-receipt");
     const cleanup = () => {
       document.body.classList.remove("printing-receipt");
       window.removeEventListener("afterprint", cleanup);
     };
     window.addEventListener("afterprint", cleanup);
-    window.print();
+    // PDF로 저장할 때 파일 이름이 기부자 이름이 되도록 함
+    printWithFileName(receiptFileTitle(content.donorName));
     setTimeout(cleanup, 1500);
   };
 
@@ -470,7 +483,7 @@ export function ReceiptPreviewModal({
             <button
               type="button"
               onClick={handlePrintReceipt}
-              disabled={docsLoading}
+              disabled={docsLoading || personalSeal.state === "loading"}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-500 text-white text-xs font-bold"
             >
               {docsLoading ? (
@@ -533,6 +546,7 @@ export function ReceiptPreviewModal({
                 dateISO={today}
                 sealUrl={sealUrl}
                 onSealError={() => sealUrl && setBrokenSealUrl(sealUrl)}
+                personalSealUrl={personalSeal.url}
               />
             </div>
             {remarkText && (

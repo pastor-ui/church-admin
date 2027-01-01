@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Stamp,
   Upload,
@@ -20,6 +20,17 @@ import {
   includedPageIds,
   saveDocPages,
 } from "@/modules/receipts/receipt-docs";
+import {
+  DEFAULT_PERSONAL_SEAL_MM,
+  DEFAULT_SEAL_MM,
+  MAX_PERSONAL_SEAL_MM,
+  MAX_SEAL_MM,
+  MIN_SEAL_MM,
+  PERSONAL_SEAL_SLOT_ID,
+  clampSealMm,
+  fileToStamp,
+  usePersonalSeal,
+} from "@/modules/receipts/seal-image";
 import type { SupportingDocumentSlot } from "../types";
 
 function formatBytes(bytes?: number): string {
@@ -27,6 +38,59 @@ function formatBytes(bytes?: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+/** 영수증에 찍는 도장 크기(mm). 입력을 마치면(Enter · 다른 곳 누르기) 저장 */
+function SealSizeField({
+  label,
+  value,
+  fallback,
+  max = MAX_SEAL_MM,
+  onSave,
+}: {
+  label: string;
+  value?: number;
+  fallback: number;
+  max?: number;
+  onSave: (mm: number) => void;
+}) {
+  const shown = clampSealMm(value, fallback, max);
+  const [text, setText] = useState(String(shown));
+  useEffect(() => setText(String(shown)), [shown]);
+  const commit = () => {
+    const typed = Number(text);
+    if (!text.trim() || !Number.isFinite(typed)) {
+      setText(String(shown));
+      return;
+    }
+    const mm = clampSealMm(Math.round(typed * 2) / 2, fallback, max);
+    setText(String(mm));
+    if (mm !== shown) onSave(mm);
+  };
+  return (
+    <div>
+      <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
+        {label}
+        <input
+          type="number"
+          inputMode="decimal"
+          min={MIN_SEAL_MM}
+          max={max}
+          step={0.5}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => e.key === "Enter" && commit()}
+          className="w-20 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-right tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+        />
+        mm
+      </label>
+      <p className="mt-1 text-xs text-slate-500">
+        종이에 찍은 도장의 가로를 자로 재어 적으면 같은 크기로 인쇄됩니다 (
+        {MIN_SEAL_MM}~{max}mm)
+      </p>
+    </div>
+  );
 }
 
 export function SealAndDocsTab() {
@@ -65,6 +129,43 @@ export function SealAndDocsTab() {
     };
     reader.readAsDataURL(file);
     e.target.value = "";
+  };
+
+  // 대표자 도장: 그림은 설정이 아니라 증빙 서류처럼 따로 저장
+  const personalSeal = usePersonalSeal(settings);
+  const [personalBusy, setPersonalBusy] = useState(false);
+  const [personalError, setPersonalError] = useState<string | null>(null);
+
+  const handlePersonalSealUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || personalBusy) return;
+    setPersonalBusy(true);
+    setPersonalError(null);
+    try {
+      const previousId = settings.personalSealPageId;
+      const [pageId] = await saveDocPages(PERSONAL_SEAL_SLOT_ID, [
+        await fileToStamp(file),
+      ]);
+      updateSettings({ personalSealPageId: pageId });
+      if (previousId) void deleteDocPages([previousId]);
+      showTempNotice("대표자 도장을 등록했습니다. 이제 영수증에 함께 찍힙니다.");
+    } catch (err) {
+      setPersonalError(
+        err instanceof Error ? err.message : "도장을 등록하지 못했습니다."
+      );
+    } finally {
+      setPersonalBusy(false);
+    }
+  };
+
+  const removePersonalSeal = () => {
+    const previousId = settings.personalSealPageId;
+    if (!previousId || !window.confirm("대표자 도장을 지울까요?")) return;
+    updateSettings({ personalSealPageId: undefined });
+    void deleteDocPages([previousId]);
   };
 
   const handleDocUpload = async (
@@ -162,7 +263,7 @@ export function SealAndDocsTab() {
           </div>
           <div>
             <h2 className="text-base font-bold text-slate-900">
-              교회 직인 이미지
+              교회 직인 · 대표자 도장
             </h2>
             <p className="text-xs text-slate-500">
               기부금 영수증 PDF 발급 시 대표자 성명 옆에 자동으로 날인됩니다
@@ -226,6 +327,102 @@ export function SealAndDocsTab() {
                 </button>
               )}
             </div>
+            {settings.sealImageDataUrl && (
+              <SealSizeField
+                label="영수증에 찍히는 크기"
+                value={settings.sealSizeMm}
+                fallback={DEFAULT_SEAL_MM}
+                onSave={(mm) => {
+                  updateSettings({ sealSizeMm: mm });
+                  showTempNotice(`직인 크기를 ${mm}mm로 저장했습니다.`);
+                }}
+              />
+            )}
+          </div>
+        </div>
+
+        {/* 대표자 개인 도장 (선택) */}
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 p-4 rounded-2xl bg-slate-50 border border-slate-300">
+          <div className="w-28 h-28 rounded-2xl border-2 border-dashed border-slate-300 bg-white flex items-center justify-center overflow-hidden shrink-0">
+            {personalSeal.url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={personalSeal.url}
+                alt="대표자 도장 미리보기"
+                className="w-20 h-20 object-contain"
+              />
+            ) : personalBusy || personalSeal.state === "loading" ? (
+              <Loader2 className="w-5 h-5 text-slate-400 animate-spin" />
+            ) : (
+              <div className="text-center px-2">
+                <Stamp className="w-6 h-6 text-slate-300 mx-auto mb-1" />
+                <span className="text-[13px] text-slate-400">미등록</span>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-3 flex-1">
+            <div>
+              <p className="text-sm font-bold text-slate-800">
+                대표자 도장 (선택)
+              </p>
+              <p className="text-xs text-slate-500 mt-0.5">
+                등록하면 기부금 영수증의 대표자 이름 끝에 함께 찍힙니다. 흰 종이에
+                찍어 스캔하거나 밝은 곳에서 찍은 사진(PNG, JPG)이면 됩니다.
+              </p>
+              {(personalError ||
+                personalSeal.state === "missing" ||
+                personalSeal.state === "error") && (
+                <p className="mt-1 text-xs font-medium text-rose-700">
+                  {personalError ??
+                    (personalSeal.state === "missing"
+                      ? "저장된 도장 그림을 찾을 수 없습니다. 다시 등록해 주세요."
+                      : "도장 그림을 불러오지 못했습니다. 화면을 새로 열어 주세요.")}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <label
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-700 text-white text-xs font-semibold transition-colors ${
+                  personalBusy
+                    ? "opacity-50 cursor-not-allowed"
+                    : "hover:bg-teal-800 cursor-pointer"
+                }`}
+              >
+                <Upload className="w-3.5 h-3.5" />
+                {settings.personalSealPageId ? "도장 교체" : "도장 그림 등록"}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  disabled={personalBusy}
+                  onChange={(e) => void handlePersonalSealUpload(e)}
+                  className="hidden"
+                />
+              </label>
+              {settings.personalSealPageId && (
+                <button
+                  type="button"
+                  disabled={personalBusy}
+                  onClick={removePersonalSeal}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-600 hover:text-rose-600 hover:border-rose-200 text-xs font-semibold"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  도장 삭제
+                </button>
+              )}
+            </div>
+            {settings.personalSealPageId && (
+              <SealSizeField
+                label="영수증에 찍히는 크기"
+                value={settings.personalSealSizeMm}
+                fallback={DEFAULT_PERSONAL_SEAL_MM}
+                max={MAX_PERSONAL_SEAL_MM}
+                onSave={(mm) => {
+                  updateSettings({ personalSealSizeMm: mm });
+                  showTempNotice(`대표자 도장 크기를 ${mm}mm로 저장했습니다.`);
+                }}
+              />
+            )}
           </div>
         </div>
       </section>
@@ -373,8 +570,8 @@ export function SealAndDocsTab() {
         </div>
 
         <p className="text-xs text-slate-500">
-          PDF, JPG, PNG 파일을 20MB, 10쪽까지 등록할 수 있습니다. 서류 파일은 백업
-          파일에 들어가지 않으니 원본은 따로 보관해 주세요.
+          PDF, JPG, PNG 파일을 20MB, 10쪽까지 등록할 수 있습니다. 서류 파일과 대표자 도장은
+          백업 파일에 들어가지 않으니 원본은 따로 보관해 주세요.
         </p>
 
         {/* Add New Supporting Document Slot */}

@@ -210,6 +210,7 @@ export function applyAccessView(
       address: "",
       sealImageDataUrl: undefined,
       sealFileName: undefined,
+      personalSealPageId: undefined,
       supportingDocuments: [],
       bankAccounts: [],
       offeringCategories: [],

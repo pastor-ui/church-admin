@@ -116,6 +116,15 @@ export interface ChurchSettings {
   birthdayMessageTemplate?: string;
   sealImageDataUrl?: string;
   sealFileName?: string;
+  /** 영수증에 찍는 직인의 실제 크기(mm, 긴 변). 없으면 예전처럼 그림 전체를 15mm 칸에 넣음 */
+  sealSizeMm?: number;
+  /**
+   * 대표자 개인 도장을 저장한 행의 id (receipts/seal-image.ts). 없으면 찍지 않음
+   * 그림은 여기에 넣지 않음 — 이 설정은 목장 리더 화면에도 일부가 전달됨
+   */
+  personalSealPageId?: string;
+  /** 대표자 도장의 실제 크기(mm, 긴 변, 없으면 15mm) */
+  personalSealSizeMm?: number;
   /** 성도가 휴대폰으로 받는 완독 인증서에도 직인을 넣을지 (기본 꺼짐, yoram_get_certificate 가 읽음) */
   certificateSealOnPhone?: boolean;
   supportingDocuments: SupportingDocumentSlot[];
