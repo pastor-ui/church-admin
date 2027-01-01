@@ -108,6 +108,7 @@ church-admin/
 | `src/modules/receipts/receipt-content.ts` | 기부금 영수증 출력 내용 · 근거법령 표기 |
 | `src/modules/receipts/serial-number.ts` | 일련번호 규칙(발급 연도 · 다음 번호 · 중복 확인), 입력 상태는 `use-serial-draft.ts` |
 | `src/modules/receipts/components/OfficialReceiptSheet.tsx` | 별지 제45호의2서식(개정 2026. 1. 2.) 앞쪽 A4 1장 인쇄 양식, 화면은 축소 표시 |
+| `src/modules/receipts/receipt-docs.ts` | 영수증 뒤에 붙는 증빙 서류: PDF·사진을 쪽 그림으로 바꾸기 · 저장 · 불러오기 (`public/pdf-cmaps/`는 한글 PDF용 글자표) |
 | `src/modules/receipts/components/ReceiptPreviewModal.tsx` | 영수증 미리보기 · 출력 내용 직접 수정(일련번호 포함) · 이메일 발송 준비 |
 | `src/modules/receipts/components/ManualReceiptModal.tsx` | 수기 영수증 작성 (일련번호 입력 포함) |
 | `src/modules/settings/components/YoramManagementTab.tsx` | `교회 설정 > 요람 앱 관리` 탭(담임목사 전용) — 5개 서브 탭(`기본 · 공지 · 메뉴` · `주보 · 바탕 합성` · `유튜브 · 링크 · 계좌` · `교인 인증 점검` · `성경읽기 · 완독 인증서`) 및 미저장 변경사항 감지 |

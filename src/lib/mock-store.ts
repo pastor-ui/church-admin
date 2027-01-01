@@ -302,6 +302,7 @@ export const INITIAL_SETTINGS: ChurchSettings = {
   supportingDocuments: [
     { id: "doc-reg", label: "고유번호증 사본" },
     { id: "doc-presbytery", label: "소속증명서 (노회·지방회 등)" },
+    { id: "doc-foundation", label: "비영리법인 설립허가증 사본" },
   ],
   bankAccounts: INITIAL_BANK_ACCOUNTS,
   offeringCategories: INITIAL_OFFERING_CATEGORIES,

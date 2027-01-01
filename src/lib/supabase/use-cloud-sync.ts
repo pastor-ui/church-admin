@@ -14,6 +14,7 @@ import {
   countPendingDiff,
   isSameSyncedState,
   isSyncTable,
+  RECEIPT_DOC_ROW_PREFIX,
   pullCloudData,
   pullCloudTables,
   pushChanges,
@@ -677,6 +678,7 @@ export function useCloudSync(params: UseCloudSyncParams): UseCloudSyncResult {
       client,
       ({ table, id }) => {
         if (!isSyncTable(table)) return; // 감사 로그·프로필 등은 데이터 수신 대상 아님
+        if (id?.startsWith(RECEIPT_DOC_ROW_PREFIX)) return; // 증빙 서류 그림은 영수증 창에서만 받음
         if (id) {
           const until = recentWritesRef.current.get(`${table}|${id}`);
           if (until && until > Date.now()) return;

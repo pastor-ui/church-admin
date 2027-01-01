@@ -421,6 +421,20 @@ table tbody tr:hover > td {
     padding: 0 1px !important;
     backdrop-filter: none !important;
   }
+  /* 영수증 뒤의 증빙 서류: 한 장에 한 쪽, 종이 안에 꽉 차게 (A4 297mm - 여백 20mm) */
+  .receipt-doc-page {
+    break-before: page;
+    break-inside: avoid;
+    margin: 0 !important;
+  }
+  .receipt-doc-page img {
+    width: 100% !important;
+    height: 275mm !important;
+    object-fit: contain;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
   body.printing-directory main *:has(.directory-modal-backdrop) > *:not(.directory-modal-backdrop):not(:has(.directory-modal-backdrop)),
   body.printing-directory main > *:not(:has(.directory-modal-backdrop)) {
     display: none !important;

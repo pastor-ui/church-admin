@@ -7,6 +7,11 @@ export interface SupportingDocumentSlot {
   fileName?: string;
   fileSize?: number;
   uploadedAt?: string;
+  /** 쪽마다 저장한 그림의 id (receipts/receipt-docs.ts). 영수증 뒤에 이 순서로 붙음 */
+  pageIds?: string[];
+  /** 등록은 했지만 영수증 뒤에 넣지 않을 쪽의 id */
+  excludedPageIds?: string[];
+  /** 예전 버전에서 등록한 사진 원본 (새로 등록하면 pageIds 로 바뀜) */
   previewDataUrl?: string;
 }
 

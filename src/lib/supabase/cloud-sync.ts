@@ -35,6 +35,8 @@ interface TableDef {
    * 테이블이 없으면 읽기는 빈 목록으로 처리해 앱 로딩을 막지 않음
    */
   optional?: boolean;
+  /** 이 id 의 행만 받음 (같은 테이블에 따로 불러오는 큰 행이 있을 때) */
+  onlyIds?: readonly string[];
 }
 
 /** 겸직: 권한 합집합 중 하나라도 허용되면 읽기/쓰기 (서버 RLS 도 같은 합집합 기준) */
@@ -325,11 +327,12 @@ export const SYNC_TABLES: TableDef[] = [
       });
     },
   },
-  // 교회 설정 · 검산 기록 (단일 행 × 2)
+  // 교회 설정 · 검산 기록 (단일 행 × 2). 증빙 서류 그림(receiptDoc:…)은 영수증 창에서만 따로 받음
   {
     table: "church_meta",
     read: FINANCE_READERS,
     write: FINANCE_WRITERS,
+    onlyIds: ["settings", "verifiedOfferingDates"],
     extract: (d) => [
       { id: "settings", data: d.settings },
       { id: "verifiedOfferingDates", data: d.verifiedOfferingDates },
@@ -343,6 +346,9 @@ export const SYNC_TABLES: TableDef[] = [
     },
   },
 ];
+
+/** church_meta 안에서 영수증 증빙 서류 그림 한 쪽을 담은 행 (modules/receipts/receipt-docs.ts) */
+export const RECEIPT_DOC_ROW_PREFIX = "receiptDoc:";
 
 const PAGE_SIZE = 1000;
 const UPSERT_CHUNK = 100;
@@ -449,11 +455,13 @@ async function fetchCursorPage(
   client: SupabaseClient,
   table: string,
   lastId: string | null,
-  size: number
+  size: number,
+  onlyIds?: readonly string[]
 ): Promise<{ rows: CloudRow[] | null; error: PostgrestLikeError | null }> {
   try {
     let query = client.from(table).select("*").order("id", { ascending: true });
     if (lastId !== null) query = query.gt("id", lastId);
+    if (onlyIds) query = query.in("id", [...onlyIds]);
     const res = await query.limit(size);
     if (res.error) return { rows: null, error: res.error };
     return { rows: (res.data ?? []) as CloudRow[], error: null };
@@ -477,7 +485,8 @@ async function fetchCursorPage(
 async function fetchAllRows(
   client: SupabaseClient,
   table: string,
-  optional = false
+  optional = false,
+  onlyIds?: readonly string[]
 ): Promise<CloudRow[]> {
   const out: CloudRow[] = [];
   let lastId: string | null = null;
@@ -486,7 +495,7 @@ async function fetchAllRows(
     let attempt = 0;
     let page: CloudRow[] | null = null;
     for (;;) {
-      const res = await fetchCursorPage(client, table, lastId, size);
+      const res = await fetchCursorPage(client, table, lastId, size, onlyIds);
       if (!res.error) {
         page = res.rows ?? [];
         break;
@@ -552,7 +561,10 @@ async function fetchTablesLimited(
       if (!job) return;
       if (job.isHeavy) heavyRunning += 1;
       try {
-        results.set(job.def, await fetchAllRows(client, job.def.table, job.def.optional));
+        results.set(
+          job.def,
+          await fetchAllRows(client, job.def.table, job.def.optional, job.def.onlyIds)
+        );
       } catch (err) {
         if (!failed) failed = err;
         return;

@@ -8,8 +8,19 @@ import {
   FileText,
   Plus,
   CheckCircle2,
+  AlertTriangle,
+  Loader2,
 } from "lucide-react";
 import { getTodayISO, useChurchStore } from "@/lib/mock-store";
+import {
+  convertFileToPages,
+  defaultExcludedPageIds,
+  deleteDocPages,
+  hasDocFile,
+  includedPageIds,
+  saveDocPages,
+} from "@/modules/receipts/receipt-docs";
+import type { SupportingDocumentSlot } from "../types";
 
 function formatBytes(bytes?: number): string {
   if (!bytes) return "";
@@ -29,6 +40,8 @@ export function SealAndDocsTab() {
 
   const [newSlotLabel, setNewSlotLabel] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+  const [busySlotId, setBusySlotId] = useState<string | null>(null);
+  const [docError, setDocError] = useState<{ slotId: string; message: string } | null>(null);
 
   const showTempNotice = (msg: string) => {
     setNotice(msg);
@@ -54,36 +67,75 @@ export function SealAndDocsTab() {
     e.target.value = "";
   };
 
-  const handleDocUpload = (
-    slotId: string,
+  const handleDocUpload = async (
+    slot: SupportingDocumentSlot,
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-
-    const isImage = file.type.startsWith("image/");
-    if (isImage && file.size <= 800 * 1024) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        updateSupportingDocument(slotId, {
-          fileName: file.name,
-          fileSize: file.size,
-          uploadedAt: getTodayISO(),
-          previewDataUrl: String(reader.result),
-        });
-        showTempNotice(`${file.name} 파일이 등록되었습니다.`);
-      };
-      reader.readAsDataURL(file);
-    } else {
-      updateSupportingDocument(slotId, {
+    e.target.value = "";
+    if (!file || busySlotId) return;
+    setBusySlotId(slot.id);
+    setDocError(null);
+    try {
+      const pages = await convertFileToPages(file);
+      const pageIds = await saveDocPages(slot.id, pages);
+      const excludedPageIds = defaultExcludedPageIds(slot.label, pageIds);
+      updateSupportingDocument(slot.id, {
         fileName: file.name,
         fileSize: file.size,
         uploadedAt: getTodayISO(),
+        pageIds,
+        excludedPageIds,
         previewDataUrl: undefined,
       });
-      showTempNotice(`${file.name} 메타데이터가 등록되었습니다.`);
+      void deleteDocPages(slot.pageIds);
+      showTempNotice(
+        excludedPageIds
+          ? `${slot.label}을(를) 등록했습니다. ${pages.length}쪽 중 1쪽만 영수증 뒤에 함께 나옵니다.`
+          : `${slot.label} ${pages.length}장을 등록했습니다. 이제 영수증 뒤에 함께 나옵니다.`
+      );
+    } catch (err) {
+      setDocError({
+        slotId: slot.id,
+        message:
+          err instanceof Error ? err.message : "파일을 등록하지 못했습니다.",
+      });
+    } finally {
+      setBusySlotId(null);
     }
-    e.target.value = "";
+  };
+
+  /** 영수증 뒤에 넣을 쪽 고르기 (마지막 한 쪽은 뺄 수 없음) */
+  const togglePage = (slot: SupportingDocumentSlot, pageId: string) => {
+    const excluded = slot.excludedPageIds ?? [];
+    updateSupportingDocument(slot.id, {
+      excludedPageIds: excluded.includes(pageId)
+        ? excluded.filter((id) => id !== pageId)
+        : [...excluded, pageId],
+    });
+  };
+
+  const clearDoc = (slot: SupportingDocumentSlot) => {
+    if (!window.confirm(`${slot.label} 파일을 지울까요?`)) return;
+    updateSupportingDocument(slot.id, {
+      fileName: undefined,
+      fileSize: undefined,
+      uploadedAt: undefined,
+      pageIds: undefined,
+      excludedPageIds: undefined,
+      previewDataUrl: undefined,
+    });
+    void deleteDocPages(slot.pageIds);
+  };
+
+  const removeSlot = (slot: SupportingDocumentSlot) => {
+    if (
+      slot.fileName &&
+      !window.confirm(`${slot.label} 항목과 등록한 파일을 지울까요?`)
+    )
+      return;
+    deleteSupportingDocumentSlot(slot.id);
+    void deleteDocPages(slot.pageIds);
   };
 
   const handleAddSlot = (e: React.FormEvent) => {
@@ -189,8 +241,8 @@ export function SealAndDocsTab() {
               연말정산 첨부 증빙 서류
             </h2>
             <p className="text-xs text-slate-500">
-              기부금 영수증 이메일 발송 시 함께 첨부할 교회 법정 서류(고유번호증
-              사본, 교단 소속증명서 등)를 관리합니다
+              고유번호증, 소속증명서, 법인설립허가증을 등록해 두면 기부금 영수증을
+              인쇄하거나 PDF로 저장할 때 영수증 뒤에 이 순서대로 함께 나옵니다
             </p>
           </div>
         </div>
@@ -218,42 +270,89 @@ export function SealAndDocsTab() {
                   <p className="text-sm font-bold text-slate-900">
                     {slot.label}
                   </p>
-                  {slot.fileName ? (
+                  {busySlotId === slot.id ? (
+                    <p className="text-xs text-slate-600 font-medium">
+                      인쇄용으로 바꾸어 저장하는 중입니다…
+                    </p>
+                  ) : docError?.slotId === slot.id ? (
+                    <p className="text-xs text-rose-700 font-medium">
+                      {docError.message}
+                      {hasDocFile(slot) &&
+                        ` 전에 등록한 ${slot.fileName} 파일은 그대로 있습니다.`}
+                    </p>
+                  ) : slot.fileName && !hasDocFile(slot) ? (
+                    <p className="text-xs text-amber-800 font-medium flex items-start gap-1">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" />
+                      <span className="break-all">
+                        {slot.fileName} · 이름만 저장되어 있습니다. 파일을 다시
+                        등록해 주세요.
+                      </span>
+                    </p>
+                  ) : slot.fileName ? (
                     <p className="text-xs text-emerald-700 font-medium truncate">
                       {slot.fileName}{" "}
                       {slot.fileSize ? `(${formatBytes(slot.fileSize)})` : ""}{" "}
-                      · 등록 {slot.uploadedAt}
+                      · {slot.pageIds?.length ?? 1}장 · 등록 {slot.uploadedAt}
                     </p>
                   ) : (
                     <p className="text-xs text-slate-400">
                       아직 파일이 등록되지 않았습니다 (PDF / JPG / PNG)
                     </p>
                   )}
+                  {(slot.pageIds?.length ?? 0) > 1 && busySlotId !== slot.id && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-700">
+                      <span className="font-semibold">영수증에 넣을 쪽</span>
+                      {slot.pageIds?.map((id, i) => {
+                        const included = includedPageIds(slot);
+                        const checked = included.includes(id);
+                        return (
+                          <label
+                            key={id}
+                            className="inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              disabled={checked && included.length === 1}
+                              onChange={() => togglePage(slot, id)}
+                              className="rounded border-slate-300 text-teal-700 focus:ring-teal-500"
+                            />
+                            {i + 1}쪽
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">
-                  <Upload className="w-3.5 h-3.5" />
+                <label
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 ${
+                    busySlotId
+                      ? "opacity-50 cursor-not-allowed"
+                      : "hover:bg-slate-100 cursor-pointer"
+                  }`}
+                >
+                  {busySlotId === slot.id ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="w-3.5 h-3.5" />
+                  )}
                   {slot.fileName ? "파일 교체" : "파일 등록"}
                   <input
                     type="file"
                     accept=".pdf,image/png,image/jpeg"
-                    onChange={(e) => handleDocUpload(slot.id, e)}
+                    disabled={Boolean(busySlotId)}
+                    onChange={(e) => void handleDocUpload(slot, e)}
                     className="hidden"
                   />
                 </label>
                 {slot.fileName && (
                   <button
                     type="button"
-                    onClick={() =>
-                      updateSupportingDocument(slot.id, {
-                        fileName: undefined,
-                        fileSize: undefined,
-                        uploadedAt: undefined,
-                        previewDataUrl: undefined,
-                      })
-                    }
+                    disabled={Boolean(busySlotId)}
+                    onClick={() => clearDoc(slot)}
                     className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-rose-600 hover:bg-rose-50"
                   >
                     파일 비우기
@@ -261,7 +360,8 @@ export function SealAndDocsTab() {
                 )}
                 <button
                   type="button"
-                  onClick={() => deleteSupportingDocumentSlot(slot.id)}
+                  disabled={Boolean(busySlotId)}
+                  onClick={() => removeSlot(slot)}
                   title="슬롯 삭제"
                   className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
                 >
@@ -272,13 +372,18 @@ export function SealAndDocsTab() {
           ))}
         </div>
 
+        <p className="text-xs text-slate-500">
+          PDF, JPG, PNG 파일을 20MB, 10쪽까지 등록할 수 있습니다. 서류 파일은 백업
+          파일에 들어가지 않으니 원본은 따로 보관해 주세요.
+        </p>
+
         {/* Add New Supporting Document Slot */}
         <form onSubmit={handleAddSlot} className="flex gap-2 pt-2">
           <input
             type="text"
             value={newSlotLabel}
             onChange={(e) => setNewSlotLabel(e.target.value)}
-            placeholder="새 증빙 서류 슬롯 이름 (예: 법인설립허가증 사본)"
+            placeholder="새 증빙 서류 슬롯 이름 (예: 정관 사본)"
             className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
           />
           <button

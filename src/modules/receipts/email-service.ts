@@ -28,10 +28,7 @@ export function buildReceiptEmailDraft(params: {
   const docListText =
     selectedDocs.length > 0
       ? selectedDocs
-          .map(
-            (d, i) =>
-              `  ${i + 1}. ${d.label}${d.fileName ? ` (${d.fileName})` : ""}`
-          )
+          .map((d, i) => `  ${i + 1}. ${d.label}`)
           .join("\n")
       : "  (첨부 증빙 서류 없음)";
 

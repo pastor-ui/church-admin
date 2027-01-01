@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   X,
   Printer,
@@ -16,6 +16,7 @@ import {
   ChevronUp,
   RotateCcw,
   ListChecks,
+  Loader2,
 } from "lucide-react";
 import {
   isValidResidentIdInput,
@@ -38,11 +39,18 @@ import {
   isContentModified,
 } from "../receipt-content";
 import type { AggregatedReceiptDonor, ReceiptFinalContent } from "../types";
+import type { SupportingDocumentSlot } from "@/modules/settings/types";
 import { SealMissingNotice } from "./ChurchInfoMissingBanner";
 import { DonorOfferingListModal } from "./DonorOfferingListModal";
 import { OfficialReceiptSheet } from "./OfficialReceiptSheet";
 import { SerialNumberField } from "./SerialNumberField";
 import { useSerialDraft } from "../use-serial-draft";
+import {
+  docPageCount,
+  hasDocFile,
+  loadDocPages,
+  type ReceiptDocPage,
+} from "../receipt-docs";
 
 interface ReceiptPreviewModalProps {
   donor: AggregatedReceiptDonor | null;
@@ -144,10 +152,54 @@ export function ReceiptPreviewModal({
   const isAlreadyHometax =
     donor?.issuance?.channel === "홈택스 전자발급 완료";
 
+  // 영수증 뒤에 붙일 증빙 서류 그림 (창을 열 때 한 번만 받음)
+  const isOpen = Boolean(donor);
+  const [docPages, setDocPages] = useState<Record<string, ReceiptDocPage[]>>({});
+  const [docState, setDocState] = useState<"loading" | "ready" | "error">("loading");
+  const [docRetry, setDocRetry] = useState(0);
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    setDocState("loading");
+    loadDocPages(settings.supportingDocuments)
+      .then((pages) => {
+        if (cancelled) return;
+        setDocPages(pages);
+        setDocState("ready");
+      })
+      .catch(() => {
+        if (!cancelled) setDocState("error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, settings.supportingDocuments, docRetry]);
+
+  /** 붙일 수 있는 서류: 파일이 등록되어 있고, 받아 본 결과 실제로 있는 것 */
+  const isAttachable = useCallback(
+    (d: SupportingDocumentSlot) =>
+      hasDocFile(d) && (docState !== "ready" || Boolean(docPages[d.id])),
+    [docPages, docState]
+  );
   const selectedDocs = useMemo(
     () =>
-      settings.supportingDocuments.filter((d) => selectedDocIds.includes(d.id)),
-    [settings.supportingDocuments, selectedDocIds]
+      settings.supportingDocuments.filter(
+        (d) => selectedDocIds.includes(d.id) && isAttachable(d)
+      ),
+    [settings.supportingDocuments, selectedDocIds, isAttachable]
+  );
+  const attachedPages = useMemo(
+    () =>
+      docState === "ready"
+        ? selectedDocs.flatMap((d) =>
+            (docPages[d.id] ?? []).map((page, i, all) => ({
+              key: `${d.id}-${i}`,
+              label: all.length > 1 ? `${d.label} (${i + 1}/${all.length})` : d.label,
+              page,
+            }))
+          )
+        : [],
+    [docPages, docState, selectedDocs]
   );
 
   // 다른 영수증을 열 때만 받는 사람·첨부 선택을 새로 채우고,
@@ -161,7 +213,7 @@ export function ReceiptPreviewModal({
     if (donorChanged) {
       setRecipientEmail(donor.email || "");
       setSelectedDocIds(settings.supportingDocuments.map((d) => d.id));
-      docs = settings.supportingDocuments;
+      docs = settings.supportingDocuments.filter(isAttachable);
       setShowDuplicateWarning(false);
       setPendingAction(null);
     }
@@ -175,7 +227,7 @@ export function ReceiptPreviewModal({
     setEmailSubject(draft.subject);
     setEmailBody(draft.body);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [donorKeyForDraft, effectiveSerial, settings, content?.donorName, content?.amount]);
+  }, [donorKeyForDraft, effectiveSerial, settings, content?.donorName, content?.amount, isAttachable]);
 
   // Sync draft body when attachments toggle
   const toggleDoc = (docId: string) => {
@@ -184,8 +236,8 @@ export function ReceiptPreviewModal({
       ? selectedDocIds.filter((id) => id !== docId)
       : [...selectedDocIds, docId];
     setSelectedDocIds(nextIds);
-    const nextDocs = settings.supportingDocuments.filter((d) =>
-      nextIds.includes(d.id)
+    const nextDocs = settings.supportingDocuments.filter(
+      (d) => nextIds.includes(d.id) && isAttachable(d)
     );
     const draft = buildReceiptEmailDraft({
       donor: emailDonor,
@@ -220,6 +272,14 @@ export function ReceiptPreviewModal({
 
   const handlePrintReceipt = () => {
     if (typeof window === "undefined") return;
+    if (
+      docState === "error" &&
+      selectedDocs.length > 0 &&
+      !window.confirm(
+        "증빙 서류를 불러오지 못했습니다.\n서류 없이 영수증만 인쇄할까요?"
+      )
+    )
+      return;
     document.body.classList.add("printing-receipt");
     const cleanup = () => {
       document.body.classList.remove("printing-receipt");
@@ -322,6 +382,9 @@ export function ReceiptPreviewModal({
     void executeIssue(mode);
   };
 
+  const docsLoading =
+    docState === "loading" && settings.supportingDocuments.some(hasDocFile);
+
   const serialEditor = (
     <SerialNumberField
       year={serialDraft.year}
@@ -407,10 +470,19 @@ export function ReceiptPreviewModal({
             <button
               type="button"
               onClick={handlePrintReceipt}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
+              disabled={docsLoading}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-500 text-white text-xs font-bold"
             >
-              <Printer className="w-3.5 h-3.5" />
-              영수증 인쇄 / PDF 저장
+              {docsLoading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Printer className="w-3.5 h-3.5" />
+              )}
+              {docsLoading
+                ? "증빙 서류 불러오는 중"
+                : attachedPages.length > 0
+                ? `영수증 + 서류 ${attachedPages.length}장 인쇄 / PDF 저장`
+                : "영수증 인쇄 / PDF 저장"}
             </button>
             <button
               type="button"
@@ -468,6 +540,23 @@ export function ReceiptPreviewModal({
                 비고(인쇄되지 않음 · 발급대장에 보관): {remarkText}
               </p>
             )}
+            {/* 증빙 서류: 영수증 다음 장부터 한 쪽에 한 장씩 인쇄 */}
+            {attachedPages.map(({ key, label, page }) => (
+              <figure key={key} className="receipt-doc-page mt-4">
+                <figcaption className="no-print mb-1 px-1 text-xs font-semibold text-slate-600">
+                  {label}
+                </figcaption>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={page.dataUrl}
+                  width={page.width}
+                  height={page.height}
+                  alt={label}
+                  decoding="sync"
+                  className="block w-full h-auto rounded-xl border border-slate-300 bg-white shadow-sm"
+                />
+              </figure>
+            ))}
           </div>
 
           {/* RIGHT: Email Dispatch Preparation Panel (hidden on print) */}
@@ -667,11 +756,73 @@ export function ReceiptPreviewModal({
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">
-                    이메일 발송 준비 &amp; 증빙 첨부
+                    증빙 서류 &amp; 이메일 발송 준비
                   </h3>
                   <p className="text-[13px] text-slate-500">
-                    설정 &gt; 직인·증빙 서류 항목이 자동 연동됩니다
+                    서류 파일은 교회 설정 &gt; 직인 · 증빙 서류에서 등록합니다
                   </p>
+                </div>
+              </div>
+
+              {/* Supporting Documents Checkboxes */}
+              <div className="space-y-2">
+                <p className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                  <Paperclip className="w-3.5 h-3.5 text-slate-400" />
+                  영수증 뒤에 함께 나올 서류
+                </p>
+                {docState === "error" && (
+                  <p className="text-[13px] text-rose-700">
+                    서류를 불러오지 못했습니다.{" "}
+                    <button
+                      type="button"
+                      onClick={() => setDocRetry((n) => n + 1)}
+                      className="font-bold underline"
+                    >
+                      다시 불러오기
+                    </button>
+                  </p>
+                )}
+                <div className="space-y-1.5">
+                  {settings.supportingDocuments.map((doc) => {
+                    const attachable = isAttachable(doc);
+                    const checked = attachable && selectedDocIds.includes(doc.id);
+                    return (
+                      <label
+                        key={doc.id}
+                        className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs transition-colors ${
+                          attachable ? "cursor-pointer" : "cursor-default"
+                        } ${
+                          checked
+                            ? "bg-teal-50/60 border-teal-200 text-teal-950"
+                            : "bg-slate-50 border-slate-300 text-slate-600"
+                        }`}
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={!attachable}
+                            onChange={() => toggleDoc(doc.id)}
+                            className="rounded border-slate-300 text-teal-700 focus:ring-teal-500"
+                          />
+                          <span className="font-semibold truncate">
+                            {doc.label}
+                          </span>
+                        </span>
+                        <span
+                          className={`text-[12px] shrink-0 ${
+                            attachable ? "text-slate-500" : "text-amber-700"
+                          }`}
+                        >
+                          {attachable
+                            ? `${docPageCount(doc)}장`
+                            : doc.fileName
+                            ? "파일을 다시 등록해 주세요"
+                            : "파일 없음"}
+                        </span>
+                      </label>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -693,44 +844,6 @@ export function ReceiptPreviewModal({
                     주세요.
                   </p>
                 )}
-              </div>
-
-              {/* Supporting Documents Checkboxes */}
-              <div className="space-y-2">
-                <p className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                  <Paperclip className="w-3.5 h-3.5 text-slate-400" />
-                  함께 첨부할 교회 증빙 서류
-                </p>
-                <div className="space-y-1.5">
-                  {settings.supportingDocuments.map((doc) => {
-                    const checked = selectedDocIds.includes(doc.id);
-                    return (
-                      <label
-                        key={doc.id}
-                        className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs cursor-pointer transition-colors ${
-                          checked
-                            ? "bg-teal-50/60 border-teal-200 text-teal-950"
-                            : "bg-slate-50 border-slate-300 text-slate-600"
-                        }`}
-                      >
-                        <span className="flex items-center gap-2 min-w-0">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => toggleDoc(doc.id)}
-                            className="rounded border-slate-300 text-teal-700 focus:ring-teal-500"
-                          />
-                          <span className="font-semibold truncate">
-                            {doc.label}
-                          </span>
-                        </span>
-                        <span className="text-[12px] text-slate-400 shrink-0">
-                          {doc.fileName ? doc.fileName : "미업로드"}
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
               </div>
 
               {/* Email Draft Preview */}
@@ -811,9 +924,9 @@ export function ReceiptPreviewModal({
                   인쇄·전달 완료 (PDF 발급 완료 상태로만 기록)
                 </button>
                 )}
-                <p className="text-[12px] text-slate-400 text-center">
-                  * 4단계 클라우드 연동 시 PDF·증빙 첨부 자동 이메일 발송 API로
-                  즉시 연결됩니다.
+                <p className="text-[13px] text-slate-600 leading-relaxed">
+                  메일에 파일이 저절로 붙지는 않습니다. 위의 인쇄 / PDF 저장으로
+                  파일을 먼저 저장한 뒤, 열린 메일에 그 파일을 첨부해 주세요.
                 </p>
               </div>
             </div>
