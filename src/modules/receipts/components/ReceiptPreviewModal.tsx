@@ -45,6 +45,7 @@ import { DonorOfferingListModal } from "./DonorOfferingListModal";
 import { OfficialReceiptSheet } from "./OfficialReceiptSheet";
 import { SerialNumberField } from "./SerialNumberField";
 import { useSerialDraft } from "../use-serial-draft";
+import { loadUncheckedDocIds, rememberDocChoice } from "../doc-choice";
 import { printWithFileName, receiptFileTitle } from "../print-file-name";
 import { usePersonalSeal } from "../seal-image";
 import {
@@ -207,7 +208,7 @@ export function ReceiptPreviewModal({
     [docPages, docState, selectedDocs]
   );
 
-  // 다른 영수증을 열 때만 받는 사람·첨부 선택을 새로 채우고,
+  // 다른 영수증을 열 때만 받는 사람·서류 선택을 새로 채우고,
   // 일련번호·성명·금액만 바뀌면 메일 제목·본문만 다시 만듦 (입력한 이메일 주소는 유지)
   const emailDraftKeyRef = useRef("");
   useEffect(() => {
@@ -217,8 +218,11 @@ export function ReceiptPreviewModal({
     let docs = selectedDocs;
     if (donorChanged) {
       setRecipientEmail(donor.email || "");
-      setSelectedDocIds(settings.supportingDocuments.map((d) => d.id));
-      docs = settings.supportingDocuments.filter(isAttachable);
+      // 서류 선택은 앞 영수증에서 고른 그대로 이어감
+      const unchecked = loadUncheckedDocIds();
+      const chosen = settings.supportingDocuments.filter((d) => !unchecked.includes(d.id));
+      setSelectedDocIds(chosen.map((d) => d.id));
+      docs = chosen.filter(isAttachable);
       setShowDuplicateWarning(false);
       setPendingAction(null);
     }
@@ -241,6 +245,7 @@ export function ReceiptPreviewModal({
       ? selectedDocIds.filter((id) => id !== docId)
       : [...selectedDocIds, docId];
     setSelectedDocIds(nextIds);
+    rememberDocChoice(docId, nextIds.includes(docId));
     const nextDocs = settings.supportingDocuments.filter(
       (d) => nextIds.includes(d.id) && isAttachable(d)
     );
@@ -298,8 +303,8 @@ export function ReceiptPreviewModal({
       window.removeEventListener("afterprint", cleanup);
     };
     window.addEventListener("afterprint", cleanup);
-    // PDF로 저장할 때 파일 이름이 기부자 이름이 되도록 함
-    printWithFileName(receiptFileTitle(content.donorName));
+    // PDF로 저장할 때 파일 이름이 일련번호-기부자 이름이 되도록 함
+    printWithFileName(receiptFileTitle(effectiveSerial, content.donorName));
     setTimeout(cleanup, 1500);
   };
 

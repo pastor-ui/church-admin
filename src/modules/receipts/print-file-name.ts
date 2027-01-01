@@ -1,12 +1,15 @@
-/** PDF로 저장할 때의 기본 파일 이름 (예: `기부금영수증 홍길동`) */
-export function receiptFileTitle(donorName: string): string {
-  const name = donorName
+/** PDF로 저장할 때의 기본 파일 이름 (예: `2027-0001-홍길동`) */
+export function receiptFileTitle(serialNumber: string, donorName: string): string {
+  return [serialNumber, donorName].map(cleanFilePart).filter(Boolean).join("-");
+}
+
+function cleanFilePart(text: string): string {
+  return text
     // 파일 이름에 쓸 수 없는 글자는 빈칸으로
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     .replace(/\.+$/, "");
-  return name ? `기부금영수증 ${name}` : "기부금영수증";
 }
 
 let restoreTitle: (() => void) | null = null;

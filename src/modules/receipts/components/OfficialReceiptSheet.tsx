@@ -360,13 +360,13 @@ export function OfficialReceiptSheet({
           <SectionHead>❹ 기부내용</SectionHead>
           <table className="w-full table-fixed border-collapse text-center text-[9pt]">
             <colgroup>
-              <col style={{ width: "15.6%" }} />
-              <col style={{ width: "16.9%" }} />
-              <col style={{ width: "14.3%" }} />
-              <col style={{ width: "11.2%" }} />
-              <col style={{ width: "16.2%" }} />
-              <col style={{ width: "12.9%" }} />
-              <col style={{ width: "12.9%" }} />
+              <col style={{ width: "13%" }} />
+              <col style={{ width: "16%" }} />
+              <col style={{ width: "24%" }} />
+              <col style={{ width: "10.5%" }} />
+              <col style={{ width: "7.5%" }} />
+              <col style={{ width: "11%" }} />
+              <col style={{ width: "18%" }} />
             </colgroup>
             <thead>
               <tr style={{ backgroundColor: "transparent" }}>
@@ -413,7 +413,7 @@ export function OfficialReceiptSheet({
                   {isInKind ? "현 물" : "금 전"}
                 </td>
                 <td
-                  className="px-[0.5mm] text-[9pt] leading-[1.2] whitespace-nowrap tabular-nums"
+                  className="px-[0.5mm] text-[10pt] leading-[1.2] whitespace-nowrap tabular-nums"
                   style={td()}
                 >
                   {compactPeriod(content.periodStart, content.periodEnd)}
@@ -424,9 +424,7 @@ export function OfficialReceiptSheet({
                 <td style={td()} />
                 <td style={td()} />
                 <td
-                  className={`pr-[1mm] text-right whitespace-nowrap tabular-nums ${
-                    content.amount >= 100_000_000 ? "text-[8.5pt]" : "text-[9.5pt]"
-                  }`}
+                  className="pr-[1.5mm] text-right text-[10pt] whitespace-nowrap tabular-nums"
                   style={td(true)}
                 >
                   {amountText}
