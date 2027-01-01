@@ -360,17 +360,17 @@ export function OfficialReceiptSheet({
           <SectionHead>❹ 기부내용</SectionHead>
           <table className="w-full table-fixed border-collapse text-center text-[9pt]">
             <colgroup>
+              <col style={{ width: "15.8%" }} />
+              <col style={{ width: "15.4%" }} />
+              <col style={{ width: "15.7%" }} />
               <col style={{ width: "13%" }} />
-              <col style={{ width: "16%" }} />
-              <col style={{ width: "24%" }} />
-              <col style={{ width: "10.5%" }} />
-              <col style={{ width: "7.5%" }} />
-              <col style={{ width: "11%" }} />
-              <col style={{ width: "18%" }} />
+              <col style={{ width: "12%" }} />
+              <col style={{ width: "13%" }} />
+              <col style={{ width: "15.1%" }} />
             </colgroup>
             <thead>
               <tr style={{ backgroundColor: "transparent" }}>
-                <th rowSpan={2} className="h-[7.6mm] font-normal" style={td()}>
+                <th rowSpan={2} className="font-normal" style={td()}>
                   코&nbsp;&nbsp;&nbsp;드
                 </th>
                 <th rowSpan={2} className="font-normal leading-[1.2]" style={td()}>
@@ -385,7 +385,8 @@ export function OfficialReceiptSheet({
                 <th rowSpan={2} className="font-normal" style={td()}>
                   연월일
                 </th>
-                <th colSpan={3} className="font-normal" style={td()}>
+                {/* `내용` 줄과 `품명·수량·단가` 줄은 같은 높이 */}
+                <th colSpan={3} className="h-[7mm] font-normal" style={td()}>
                   내&nbsp;&nbsp;&nbsp;용
                 </th>
                 <th rowSpan={2} className="font-normal" style={td(true)}>
@@ -393,13 +394,13 @@ export function OfficialReceiptSheet({
                 </th>
               </tr>
               <tr style={{ backgroundColor: "transparent" }}>
-                <th className="h-[8.8mm] text-[8.5pt] font-normal" style={td()}>
+                <th className="h-[7mm] font-normal" style={td()}>
                   품명
                 </th>
-                <th className="text-[8.5pt] font-normal" style={td()}>
+                <th className="font-normal" style={td()}>
                   수량
                 </th>
-                <th className="text-[8.5pt] font-normal" style={td()}>
+                <th className="font-normal" style={td()}>
                   단가
                 </th>
               </tr>
@@ -413,7 +414,7 @@ export function OfficialReceiptSheet({
                   {isInKind ? "현 물" : "금 전"}
                 </td>
                 <td
-                  className="px-[0.5mm] text-[10pt] leading-[1.2] whitespace-nowrap tabular-nums"
+                  className="px-[0.5mm] text-[9.5pt] leading-[1.2] whitespace-nowrap tabular-nums"
                   style={td()}
                 >
                   {compactPeriod(content.periodStart, content.periodEnd)}
@@ -424,7 +425,9 @@ export function OfficialReceiptSheet({
                 <td style={td()} />
                 <td style={td()} />
                 <td
-                  className="pr-[1.5mm] text-right text-[10pt] whitespace-nowrap tabular-nums"
+                  className={`pr-[1.2mm] text-right whitespace-nowrap tabular-nums ${
+                    content.amount >= 100_000_000 ? "text-[9pt]" : "text-[10pt]"
+                  }`}
                   style={td(true)}
                 >
                   {amountText}
