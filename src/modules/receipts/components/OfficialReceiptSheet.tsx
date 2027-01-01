@@ -177,7 +177,8 @@ function NoBreakSegments({ text }: { text: string }) {
       {parts.map((part, i) => (
         <React.Fragment key={i}>
           {i > 0 && " "}
-          <span className="whitespace-nowrap">{part}</span>
+          {/* 칸보다 긴 글은 넘치지 않도록 줄을 바꿈 */}
+          <span className={part.length <= 24 ? "whitespace-nowrap" : "break-all"}>{part}</span>
         </React.Fragment>
       ))}
     </span>
@@ -318,7 +319,7 @@ export function OfficialReceiptSheet({
         {/* ❷ 기부금 단체 — 지점(분사무소) 칸은 지점이 기부받은 경우에만 "추가로 기재할 수 있는" 칸이라 생략 */}
         <div className="mt-[4mm]" style={{ borderTop: SEC }}>
           <SectionHead>❷ 기부금 단체</SectionHead>
-          <div className="grid grid-cols-[58%_42%]" style={{ borderBottom: LINE }}>
+          <div className="grid grid-cols-2" style={{ borderBottom: LINE }}>
             <Cell label="단 체 명" className="min-h-[10mm]" style={{ borderBottom: LINE }}>
               {settings.officialName}
             </Cell>
@@ -330,17 +331,18 @@ export function OfficialReceiptSheet({
             >
               {settings.registrationNumber}
             </Cell>
-            <Cell label="소 재 지" className="min-h-[13mm]">
+            <Cell label="소 재 지" className="min-h-[11mm]">
               {settings.address}
             </Cell>
             <Cell
               label={"기부금공제대상\n기부금단체 근거법령"}
-              below
-              className="min-h-[13mm]"
+              className="min-h-[11mm]"
               style={{ borderLeft: LINE }}
               valueClassName="text-[10pt]"
             >
-              <NoBreakSegments text={legalBasis} />
+              <span style={MEDIUM}>
+                <NoBreakSegments text={legalBasis} />
+              </span>
             </Cell>
           </div>
         </div>
