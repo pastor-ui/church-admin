@@ -72,10 +72,11 @@ export function ManualReceiptModal({
   );
 
   // 부모가 열 때만 렌더링(조건부 마운트) → 열 때마다 새 입력 상태로 시작
-  const initialDate = (() => {
+  // 기부기간 기본값: 귀속 연도 1월 1일 ~ 12월 31일 (올해분은 오늘까지)
+  const defaultEndOf = (y: number) => {
     const today = getTodayISO();
-    return today.startsWith(`${defaultYear}-`) ? today : `${defaultYear}-12-31`;
-  })();
+    return today.startsWith(`${y}-`) ? today : `${y}-12-31`;
+  };
   const [year, setYear] = useState(defaultYear);
   const [lookup, setLookup] = useState("");
   const [linked, setLinked] = useState<LinkedDonor | null>(null);
@@ -85,8 +86,8 @@ export function ManualReceiptModal({
   const [email, setEmail] = useState("");
   const [form, setForm] = useState<ReceiptContributionForm>("현금");
   const [donationType, setDonationType] = useState(DEFAULT_DONATION_TYPE);
-  const [periodStart, setPeriodStart] = useState(initialDate);
-  const [periodEnd, setPeriodEnd] = useState(initialDate);
+  const [periodStart, setPeriodStart] = useState(`${defaultYear}-01-01`);
+  const [periodEnd, setPeriodEnd] = useState(() => defaultEndOf(defaultYear));
   const [amount, setAmount] = useState(0);
   const [itemDescription, setItemDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -135,6 +136,12 @@ export function ManualReceiptModal({
     setEmail(d.email);
     setLookup("");
     setFormKey((k) => k + 1);
+  };
+
+  const changeYear = (y: number) => {
+    setYear(y);
+    setPeriodStart(`${y}-01-01`);
+    setPeriodEnd(defaultEndOf(y));
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -287,7 +294,7 @@ export function ManualReceiptModal({
               <span className="block">귀속 연도</span>
               <select
                 value={year}
-                onChange={(e) => setYear(Number(e.target.value))}
+                onChange={(e) => changeYear(Number(e.target.value))}
                 className={`${inputCls} bg-white`}
               >
                 {yearOptions.map((y) => (
