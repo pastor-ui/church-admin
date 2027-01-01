@@ -8,12 +8,12 @@ import { loadDocPages, type ReceiptDocPage } from "./receipt-docs";
  * 영수증에 찍는 교회 직인 · 대표자 도장
  *
  *  - 크기는 mm 로 정하고, 그림 가장자리의 흰 여백을 뺀 도장 자체의 긴 변에 맞춥니다.
- *    크기를 정하지 않은 교회의 직인은 예전과 똑같이 그림 전체를 15mm 칸에 넣습니다.
+ *    크기를 정하지 않은 교회의 직인은 27mm(교회 직인의 흔한 실물 크기)로 찍습니다.
  *  - 대표자 도장 그림은 교회 설정에 넣지 않습니다. 설정은 목장 리더 화면에도 일부가 전달되므로,
  *    증빙 서류처럼 따로 저장하고(receipt-docs.ts) 설정에는 저장한 행의 id 만 둡니다.
  */
 
-export const DEFAULT_SEAL_MM = 15;
+export const DEFAULT_SEAL_MM = 27;
 export const DEFAULT_PERSONAL_SEAL_MM = 15;
 export const MIN_SEAL_MM = 8;
 export const MAX_SEAL_MM = 30;
@@ -122,11 +122,11 @@ export async function fileToStamp(file: File): Promise<ReceiptDocPage> {
   }
 }
 
-/** 크기를 정한 직인은 여백을 뺀 그림으로, 정하지 않았으면 등록한 그림 그대로 */
-export function useSizedSeal(src: string | null, sized: boolean): string | null {
+/** 여백을 뺀 직인 그림 (준비되기 전에는 등록한 그림 그대로) */
+export function useSizedSeal(src: string | null): string | null {
   const [trimmed, setTrimmed] = useState<{ src: string; url: string } | null>(null);
   useEffect(() => {
-    if (!src || !sized) return;
+    if (!src) return;
     let cancelled = false;
     trimStamp(src)
       .then((page) => !cancelled && setTrimmed({ src, url: page.dataUrl }))
@@ -134,8 +134,8 @@ export function useSizedSeal(src: string | null, sized: boolean): string | null 
     return () => {
       cancelled = true;
     };
-  }, [src, sized]);
-  return sized && trimmed && trimmed.src === src ? trimmed.url : src;
+  }, [src]);
+  return trimmed && trimmed.src === src ? trimmed.url : src;
 }
 
 export type PersonalSealState = "none" | "loading" | "ready" | "missing" | "error";

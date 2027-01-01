@@ -146,10 +146,14 @@ function compactPeriod(start: string, end: string): React.ReactNode {
 }
 
 /** 서식의 `년 월 일` 칸에 날짜를 채움 */
-function DateLine({ iso }: { iso: string }) {
+/** `rightMm`: 서식 오른쪽 끝에서 띄우는 거리 */
+function DateLine({ iso, rightMm = 3 }: { iso: string; rightMm?: number }) {
   const [y, m, d] = iso.split("-").map(Number);
   return (
-    <p className="flex justify-end whitespace-nowrap pr-[3mm] text-[10pt] tabular-nums">
+    <p
+      className="flex justify-end whitespace-nowrap text-[10pt] tabular-nums"
+      style={{ paddingRight: `${rightMm}mm` }}
+    >
       <span>{y}</span>
       <span className="ml-[1.5mm]">년</span>
       <span className="ml-[3mm] inline-block w-[5mm] text-right">{m}</span>
@@ -211,10 +215,13 @@ export function OfficialReceiptSheet({
     return () => ro.disconnect();
   }, []);
 
-  // 직인이 기본(15mm)보다 크면 오른쪽·아래 여백 쪽으로 조금씩 내보내 이름과 날짜를 덜 가림
+  // 직인이 15mm보다 크면 오른쪽·아래 여백 쪽으로 조금씩 내보내 이름을 덜 가림
   const sealMm = clampSealMm(settings.sealSizeMm, DEFAULT_SEAL_MM);
-  const sizedSealUrl = useSizedSeal(sealUrl, settings.sealSizeMm !== undefined);
-  const sealGrow = Math.max(0, sealMm - DEFAULT_SEAL_MM);
+  const sizedSealUrl = useSizedSeal(sealUrl);
+  const sealGrow = Math.max(0, sealMm - 15);
+  const sealRightMm = 3.5 - sealGrow * 0.54;
+  // 수령인 날짜는 직인 왼쪽에 적음 (직인이 없어도 같은 자리 — 직접 날인할 때도 가리지 않도록)
+  const receiverDateRightMm = sealRightMm + sealMm + 2.5;
   const personalSealMm = clampSealMm(
     settings.personalSealSizeMm,
     DEFAULT_PERSONAL_SEAL_MM,
@@ -462,7 +469,7 @@ export function OfficialReceiptSheet({
             위와 같이 기부금을 기부받았음을 증명합니다.
           </p>
           <div className="mt-[4mm]">
-            <DateLine iso={dateISO} />
+            <DateLine iso={dateISO} rightMm={receiverDateRightMm} />
           </div>
           <div
             className="mt-[4.5mm] flex items-end gap-[3mm] pb-[0.6mm] text-[10.5pt]"
@@ -511,7 +518,7 @@ export function OfficialReceiptSheet({
                     style={{
                       width: `${sealMm}mm`,
                       height: `${sealMm}mm`,
-                      right: `${3.5 - sealGrow * 0.54}mm`,
+                      right: `${sealRightMm}mm`,
                       bottom: `${-1.5 - sealGrow * 0.15}mm`,
                     }}
                   />
