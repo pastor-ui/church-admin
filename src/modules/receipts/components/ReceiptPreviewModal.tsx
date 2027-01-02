@@ -77,6 +77,8 @@ export function ReceiptPreviewModal({
 }: ReceiptPreviewModalProps) {
   const {
     settings,
+    members,
+    externalDonors,
     receiptIssuances,
     recordReceiptIssuance,
     updateReceiptSerialNumber,
@@ -303,8 +305,12 @@ export function ReceiptPreviewModal({
       window.removeEventListener("afterprint", cleanup);
     };
     window.addEventListener("afterprint", cleanup);
-    // PDF로 저장할 때 파일 이름이 일련번호-기부자 이름이 되도록 함
-    printWithFileName(receiptFileTitle(effectiveSerial, content.donorName));
+    // 수기 영수증은 교적·외부 주소록에서 불러온 사람이 있을 때만 기존 이름이 있음
+    const originalName = isManual
+      ? (members.find((m) => m.id === donor.memberId) ??
+          externalDonors.find((d) => d.id === donor.externalDonorId))?.name
+      : donor.donorName;
+    printWithFileName(receiptFileTitle(effectiveSerial, originalName, content.donorName));
     setTimeout(cleanup, 1500);
   };
 

@@ -1,6 +1,18 @@
-/** PDF로 저장할 때의 기본 파일 이름 (예: `2027-0001-홍길동`) */
-export function receiptFileTitle(serialNumber: string, donorName: string): string {
-  return [serialNumber, donorName].map(cleanFilePart).filter(Boolean).join("-");
+/**
+ * PDF로 저장할 때의 기본 파일 이름 `일련번호-기존 이름-발급 이름` (예: `2027-0001-홍길동-홍영희`)
+ *  - 기존 이름: 교적·외부 주소록(헌금 기록)의 이름, 발급 이름: 영수증에 찍힌 이름
+ *  - 두 이름이 같거나 기존 이름이 없으면 한 번만 적음 (예: `2027-0001-홍길동`)
+ */
+export function receiptFileTitle(
+  serialNumber: string,
+  originalName: string | undefined,
+  issuedName: string
+): string {
+  const issued = cleanFilePart(issuedName);
+  const original = cleanFilePart(originalName ?? "");
+  return [cleanFilePart(serialNumber), original === issued ? "" : original, issued]
+    .filter(Boolean)
+    .join("-");
 }
 
 function cleanFilePart(text: string): string {
